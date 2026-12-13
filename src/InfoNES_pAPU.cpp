@@ -415,7 +415,7 @@ static __attribute__((noinline)) int ApuRenderingTriangle( unsigned int from, un
     /* Wave Rendering: the phase is kept << 3 here, so that it wraps by itself */
     if ( sounding )
     {
-      if ( ApuC3SkipFreq != ApuC3Freq )
+      if ( ApuC3SkipFreq != (DWORD)ApuC3Freq )
       {
         ApuC3SkipFreq = ApuC3Freq;
         ApuC3Skip = APU_MAGIC / ApuC3SkipFreq;
