@@ -1081,12 +1081,24 @@ struct BgCell_tag
 #define NES_BG_ROW_CACHE 1
 #endif
 
+/* A row of an MMC2 or MMC4 game is kept too. The mapper switches the
+   pattern banks when it sees tile $FD or $FE fetched; the tiles behind one
+   are then from the other bank, which the kept pointers say ( a bank of
+   VROM has its pixels at one place for good: ChrCache ). What the mapper
+   was told is kept as well and told again after a scanline drawn from the
+   row, so that it ends the line as it would have. All of this holds while
+   the line starts with the same banks in place and the mapper's registers
+   are the same: its register writes count BgGen up. */
+#define BG_ROW_EVENTS 8
+
 static struct
 {
   uint32_t dwGen;             /* BgGen when it was made; 0: never */
   uint32_t dwPlace;           /* nX | nY << 8 */
   const BYTE *apbyName[ 2 ];  /* the left and the right name table */
   const BYTE *apbyBank[ 4 ];  /* the background's pattern banks */
+  uint32_t nEvents;           /* the MMC2 and MMC4 latches: what the mapper was told on the way */
+  WORD awEvent[ BG_ROW_EVENTS ];
   struct BgCell_tag aCell[ 33 ];
 } BgRow NES_DATA_IN( row );
 NES_DATA_PIECE( row, 1312 )
@@ -1114,6 +1126,12 @@ NES_DATA_PIECE( row, 1312 )
     { \
       /* Callback at PPU read/write: the pattern table address of the row */ \
       nLatch = nTile; \
+      if ( bBuild ) \
+      { \
+        if ( nEvents < BG_ROW_EVENTS ) \
+          BgRow.awEvent[ nEvents ] = (WORD)( ( nTable << 10 ) + ( nTile << 4 ) ); \
+        ++nEvents; \
+      } \
       MapperPPU( (WORD)( ( nTable << 10 ) + ( nTile << 4 ) + ( nYBit >> 2 ) ) ); \
     } \
   }
@@ -1148,6 +1166,7 @@ NES_DATA_PIECE( row, 1312 )
   }
 
 NES_HOT_IN( core ) static void InfoNES_DrawBgBuild();
+NES_HOT_IN( latch ) static void InfoNES_DrawBgBuildLatch();
 
 static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bBuild )
 {
@@ -1177,7 +1196,10 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   unsigned nLatch = 0;
   struct BgCell_tag *pCell = BgRow.aCell;
 
-  if ( NES_BG_ROW_CACHE && !bLatch )
+  unsigned nEvents = 0;
+
+  if ( NES_BG_ROW_CACHE &&
+       ( !bLatch || ( ChrCache != NULL && ( MapperPPU == Map9_PPU || MapperPPU == Map10_PPU ) ) ) )
   {
     const BYTE *pbyLeft = PPUBANK[ nNameTable ];
     const BYTE *pbyRight = PPUBANK[ nNameTable ^ NAME_TABLE_H_MASK ];
@@ -1192,7 +1214,10 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
            BgRow.apbyBank[ 2 ] != ppBank[ 2 ] || BgRow.apbyBank[ 3 ] != ppBank[ 3 ] )
       {
         // No: look it up, drawing
-        InfoNES_DrawBgBuild();
+        if ( bLatch )
+          InfoNES_DrawBgBuildLatch();
+        else
+          InfoNES_DrawBgBuild();
         return;
       }
 
@@ -1206,6 +1231,11 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
         pOut[ 1 ] = pRow[ 1 ] | dwAttr;
         pOut += 2;
       } while ( ++pFrom != pEnd );
+
+      // The mapper hears what it heard when the row was looked up
+      if ( bLatch )
+        for ( unsigned nEvent = 0; nEvent < BgRow.nEvents; ++nEvent )
+          MapperPPU( (WORD)( BgRow.awEvent[ nEvent ] + ( nYBit >> 2 ) ) );
       return;
     }
 
@@ -1230,11 +1260,24 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
 
   (void)nLatch;
   (void)pCell;
+
+  if ( bBuild )
+  {
+    // ( more told than there is room to keep: the row is looked up every time )
+    BgRow.nEvents = nEvents;
+    if ( nEvents > BG_ROW_EVENTS )
+      BgRow.dwGen = 0;
+  }
 }
 
 NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgBuild()
 {
   InfoNES_DrawBg( 0, 1 );
+}
+
+NES_HOT_IN( latch ) static __attribute__((noinline)) void InfoNES_DrawBgBuildLatch()
+{
+  InfoNES_DrawBg( 1, 1 );
 }
 
 NES_HOT_IN( latch ) static __attribute__((noinline)) void InfoNES_DrawBgLatch()

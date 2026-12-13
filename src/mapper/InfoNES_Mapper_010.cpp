@@ -82,6 +82,9 @@ void Map10_Init()
 /*-------------------------------------------------------------------*/
 void Map10_Write( WORD wAddr, BYTE byData )
 {
+  /* ( a background row looked up under the registers as they were is no longer good: InfoNES.cpp, BgRow ) */
+  ++BgGen;
+
   WORD wMapAddr;
 
   wMapAddr = wAddr & 0xf000;
