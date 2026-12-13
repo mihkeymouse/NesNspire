@@ -344,9 +344,12 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
               // to CHR ROM does nothing; it used to fall into the name
               // table case below and change the ROM image in memory, in
               // this page and in the one $1000 away. )
-              if ( byVramWriteEnable )
+              // ( a board with both, as TQROM: the RAM's pages take it, the ROM's never: a write never
+              // changes the cartridge's pattern ROM image )
+              BYTE *pbyPage = PPUBANK[ addr >> 10 ];
+              if ( byVramWriteEnable &&
+                   (uintptr_t)pbyPage - (uintptr_t)VROM >= (uintptr_t)NesHeader.byVRomSize * 0x2000 )
               {
-                BYTE *pbyPage = PPUBANK[ addr >> 10 ];
                 struct ChrRamPage_tag *pPage = &ChrRamPage[ CHR_RAM_PLACE( pbyPage ) ];
                 ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
                 ++BgGen;  // ( pattern RAM can be in place as a name table too )
