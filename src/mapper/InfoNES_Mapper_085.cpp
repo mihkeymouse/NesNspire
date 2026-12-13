@@ -77,6 +77,13 @@ void Map85_Init()
 /*-------------------------------------------------------------------*/
 void Map85_Write( WORD wAddr, BYTE byData )
 {
+  /* The second register of each pair is on A4 ( VRC7a, Lagrange Point )
+     or on A3 ( VRC7b, Tiny Toon Adventures 2 ) */
+  if ( wAddr & 0x0008 )
+  {
+    wAddr |= 0x0010;
+  }
+
   switch( wAddr & 0xf030 )
   {
     case 0x8000:
@@ -96,7 +103,10 @@ void Map85_Write( WORD wAddr, BYTE byData )
 
     case 0x9010:
     case 0x9030:
-      /* Extra Sound */
+      /* Extra Sound ( the FM sound chip: register number and data ).
+         Not emulated. ( This fell through into the next case: every note
+         of the music also switched the first tile bank. ) */
+      break;
 
     case 0xa000:
       PPUBANK[ 0 ] = Map85_VROMPAGE( byData );
