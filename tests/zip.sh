@@ -9,7 +9,8 @@
 #   tests/zip.sh               ROUNDS=300000 tests/zip.sh spoils that many of each (10000 without)
 #   ARM=1 tests/zip.sh         then the same, a tenth of the rounds, with the calculator build's own objects of
 #                              the reader and of zlib (the top Makefile's) on the calculator's CPU under qemu-arm:
-#                              the code NesNspire.tns has, but for the files, which are the PC's here
+#                              the code NesNspire.tns has, but for the files, which are the PC's here; and the
+#                              unit test's table of cases (tests/unit/zip_test.c) with that zlib
 # What a failing run was reading stays in build/zip/work.
 set -u
 cd "$(dirname "$0")/.."
@@ -74,7 +75,7 @@ if [ "${ARM:-0}" = 1 ]; then
     QEMU=${QEMU:-$HOME/nspire/build/tools/qemu-plugins/qemu-10.2.1/build/qemu-arm}
     command -v arm-none-eabi-gcc >/dev/null || . "$HOME/nspire/build/env.sh"
     # the objects the program is linked from: the top Makefile says which zlib ones there are and makes them
-    zlib=$(make -s --eval='print-zlib-objs: ; @echo $(ZLIB_OBJS)' print-zlib-objs) || exit 1
+    zlib=$(make -s --eval='print-zlib-objs: ; @echo $(ZLIB_OBJS)' print-zlib-objs | grep -o 'build/zlib/[^ ]*' | tr '\n' ' ')
     make -s src/ndless/rom_source.o src/ndless/rom_zip.o $zlib || exit 1
     arm-none-eabi-gcc -marm -march=armv5te -O2 -fno-builtin -c tests/newlib_shim.c -o $B/newlib_shim.o || exit 1
     # (the SDK's libz.a last: what is linked when the SDK has no zlib sources, nothing of it otherwise)
@@ -82,6 +83,16 @@ if [ "${ARM:-0}" = 1 ]; then
         tests/zip_fuzz.c src/ndless/rom_source.o src/ndless/rom_zip.o $zlib $B/newlib_shim.o \
         -L"$(nspire-tools path)lib" -lz || exit 1
     check arm $((ROUNDS / 10)) "$QEMU" -cpu arm926 $B/zip-arm
+    # the unit test's cases against the same zlib (the SDK's libz.a gives the test the deflate it makes its
+    # zips with)
+    arm-none-eabi-gcc -marm -march=armv5te -Os -std=gnu99 -Wall -Isrc/ndless -Itests/unit -I"$(nspire-tools path)include" \
+        -specs=rdimon.specs -Wl,--gc-sections -o $B/zip-test-arm tests/unit/zip_test.c $zlib $B/newlib_shim.o \
+        -L"$(nspire-tools path)lib" -lz || exit 1
+    if out=$(timeout 600 "$QEMU" -cpu arm926 $B/zip-test-arm 2>&1); then
+        summary="$summary arm: the unit test's $out;"
+    else
+        bad=$((bad + 1)); echo "arm: tests/unit/zip_test.c:"; echo "$out" | head -8
+    fi
 fi
 echo "zip:$summary $bad failing"
 [ $bad = 0 ]

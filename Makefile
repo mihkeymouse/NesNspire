@@ -97,6 +97,9 @@ ZLIB_DIR := $(shell dirname "$$(command -v $(GCC))")/../thirdparty/zlib
 ZLIB_OBJS := $(if $(wildcard $(ZLIB_DIR)/inflate.c),$(addprefix build/zlib/,inflate.o inffast.o inftrees.o zutil.o adler32.o crc32.o))
 ZLIB_FLAGS := -Os -marm -DNO_GZIP -DDYNAMIC_CRC_TABLE -DNOBYFOUR -DHAVE_HIDDEN -ffunction-sections -fdata-sections
 OBJS += src/ndless/rom_zip.o $(ZLIB_OBJS)
+ifeq ($(ZLIB_OBJS),)
+$(info zlib: no sources in the SDK ($(ZLIB_DIR)): its libz.a is linked, and NesNspire.tns is 15 KB bigger for it)
+endif
 src/ndless/rom_zip.o: CFLAGS := $(CFLAGS:-O3=-Os)
 build/zlib/%.o: $(ZLIB_DIR)/%.c
 	@mkdir -p build/zlib
