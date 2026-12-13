@@ -197,6 +197,8 @@ static const WORD ApuFreqLimit[8] =
    periods 8 to 4068 ( all below 1 << 29: the phase wraps once a sample at
    most ). At the first, the shortest period, the phase stands still. */
 #define APU_NOISE_SKIP( period )  ( APU_MAGIC / ( period ) )
+/* Nonzero if four of the largest steps, << 3, still fit 32 bits */
+#define APU_NOISE_AHEAD           ( APU_MAGIC < 0x40000000u )
 static const DWORD ApuNoiseSkip[ 16 ] =
 {
   0,                      APU_NOISE_SKIP(    8 ), APU_NOISE_SKIP(   16 ), APU_NOISE_SKIP(   32 ),
@@ -291,6 +293,20 @@ static __attribute__((noinline)) int ApuRenderingPulse( int ch, unsigned int fro
   /* Wave Rendering: the phase is kept << 3 here, so that it wraps by itself */
   BYTE *p = ApuWave( ch ) + from, *e = ApuWave( ch ) + to;
   DWORD index = c->Index << 3, skip = c->Skip << 3, duty = c->Duty;
+  const DWORD high4 = high * 0x01010101, skip4 = skip << 2;
+
+  /* A whole word is high if the phase is still below duty four steps on
+     ( index < highend ), and low if the phase is at duty or above and does
+     not wrap in four steps ( index - duty < lowspan ). Neither is looked
+     for at the three shortest periods, where four steps overflow. */
+  DWORD highend = 0, lowspan = 0;
+  if ( skip < ( (DWORD)1 << 30 ) )
+  {
+    if ( duty > skip4 )
+      highend = duty - skip4;
+    if ( 0 - skip4 > duty )
+      lowspan = 0 - skip4 - duty;
+  }
 
   ApuWaveAll[ ch ] = -1;
   for (;;)
@@ -304,11 +320,27 @@ static __attribute__((noinline)) int ApuRenderingPulse( int ch, unsigned int fro
       break;
     do
     {
-      DWORD w = 0;
-      index += skip; if ( index < duty ) w  = high;
-      index += skip; if ( index < duty ) w |= high << 8;
-      index += skip; if ( index < duty ) w |= high << 16;
-      index += skip; if ( index < duty ) w |= high << 24;
+      DWORD w;
+
+      if ( index < highend )
+      {
+        w = high4;
+        index += skip4;
+      }
+      else if ( index - duty < lowspan )
+      {
+        w = 0;
+        index += skip4;
+      }
+      else
+      {
+        w = 0;
+        index += skip; if ( index < duty ) w  = 0x000000ff;
+        index += skip; if ( index < duty ) w |= 0x0000ff00;
+        index += skip; if ( index < duty ) w |= 0x00ff0000;
+        index += skip; if ( index < duty ) w |= 0xff000000;
+        w &= high4;
+      }
       *(DWORD *)p = w;
       p += 4;
     } while ( e - p >= 4 );
@@ -415,16 +447,6 @@ static __attribute__((noinline)) int ApuRenderingTriangle( unsigned int from, un
 /* Rendering noise channel #4                                        */
 /*-------------------------------------------------------------------*/
 
-/* One step of the shift register */
-static inline DWORD ApuNoiseShift( DWORD sr, int small )
-{
-  if ( small )                 /* FIXME: may be wrong */
-    sr |= ( ( !( sr & 1 ) ) ^ ( !( sr & 4 ) ) ) << 5;
-  else
-    sr |= ( ( !( sr & 1 ) ) ^ ( !( sr & 16 ) ) ) << 9;
-  return sr >> 1;
-}
-
 static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsigned int to )
 {
   if ( !( ApuCtrlNew & 0x08 ) )
@@ -436,7 +458,11 @@ static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsi
   DWORD skip = ApuNoiseSkip[ ApuC4c & 0x0f ];
   DWORD sr = ApuC4Sr;
   DWORD vol = (BYTE)( ApuC4Env ? ApuC4EnvVol ^ 0x0f : ApuC4Vol );
-  int small = ApuC4Small;
+
+  /* One step of the shift register: bit 0 ^ bit 2 goes in above its 5 bits,
+     or bit 0 ^ bit 4 above its 9 bits         FIXME: may be wrong */
+  const int tap = ApuC4Small ? 2 : 4, top = ApuC4Small ? 5 : 9;
+#define APU_NOISE_SHIFT  sr = ( sr | ( ( ( sr ^ ( sr >> tap ) ) & 1 ) << top ) ) >> 1;
 
   if ( !ApuC4Atl || !vol )
   {
@@ -444,24 +470,30 @@ static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsi
     unsigned long long phase = (unsigned long long)( to - from ) * skip + ApuC4Index;
     ApuC4Index = (DWORD)phase & APU_PHASE_MASK;
     for ( unsigned int steps = (unsigned int)( phase >> 29 ); steps; steps-- )
-      sr = ApuNoiseShift( sr, small );
+    {
+      APU_NOISE_SHIFT
+    }
     ApuC4Sr = sr;
     ApuFill( 3, from, to, 0 );
     return;
   }
 
-  /* Wave Rendering: the phase is kept << 3 here, so that a wrap is a carry */
+  /* Wave Rendering: the phase is kept << 3 here, so that a wrap is a carry.
+     out4 is the sample the shift register gives, in each byte. */
   BYTE *p = ApuWave( 3 ) + from, *e = ApuWave( 3 ) + to;
   DWORD index = ApuC4Index << 3;
-  DWORD out = ( sr & 1 ) ? vol : 0;
+  const DWORD vol4 = vol * 0x01010101;
+  DWORD out4 = ( sr & 1 ) ? vol4 : 0;
   skip <<= 3;
+  const DWORD room = ~( skip << 2 );  /* the phase can take four steps from here down */
 
-#define APU_NOISE_STEP \
+#define APU_NOISE_STEP( wrapped ) \
   index += skip; \
   if ( index < skip ) \
   { \
-    sr = ApuNoiseShift( sr, small ); \
-    out = ( sr & 1 ) ? vol : 0; \
+    APU_NOISE_SHIFT \
+    out4 = ( sr & 1 ) ? vol4 : 0; \
+    wrapped; \
   }
 
   ApuWaveAll[ 3 ] = -1;
@@ -469,18 +501,28 @@ static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsi
   {
     while ( APU_BYTEWISE( p, e ) )
     {
-      APU_NOISE_STEP
-      *p++ = out;
+      APU_NOISE_STEP( ; )
+      *p++ = (BYTE)out4;
     }
     if ( p == e )
       break;
     do
     {
-      DWORD w;
-      APU_NOISE_STEP  w  = out;
-      APU_NOISE_STEP  w |= out << 8;
-      APU_NOISE_STEP  w |= out << 16;
-      APU_NOISE_STEP  w |= out << 24;
+      DWORD w = out4;
+
+      if ( APU_NOISE_AHEAD && index <= room )
+      {
+        /* No wrap in the next four samples */
+        index += skip << 2;
+      }
+      else
+      {
+        /* The samples from a wrap on take the new value */
+        APU_NOISE_STEP( w = out4 )
+        APU_NOISE_STEP( w ^= ( w ^ out4 ) & 0xffffff00 )
+        APU_NOISE_STEP( w ^= ( w ^ out4 ) & 0xffff0000 )
+        APU_NOISE_STEP( w ^= ( w ^ out4 ) & 0xff000000 )
+      }
       *(DWORD *)p = w;
       p += 4;
     } while ( e - p >= 4 );
