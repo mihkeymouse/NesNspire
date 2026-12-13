@@ -1092,9 +1092,7 @@ static struct
 NES_DATA_PIECE( row, 1312 )
 
 /* One background tile's row to pOut. bBuild: its place goes into BgRow
-   as well. bShift: a pixel further on ( the
-   line's first shown pixel is then at an even address whatever the
-   scroll ), the pixel pushed out of each word going into the next.
+   as well.
    bLatch: the mapper watches the fetches of tiles $FD and $FE ( the MMC2
    and MMC4 latches ) and may switch the pattern banks after one; it is
    told when the tile is not the one it was told last on this line. */
@@ -1109,18 +1107,8 @@ NES_DATA_PIECE( row, 1312 )
       pCell->dwAttr = ( dwAttr ); \
       ++pCell; \
     } \
-    if ( bShift ) \
-    { \
-      uint32_t dw0 = pRow[ 0 ] | ( dwAttr ), dw1 = pRow[ 1 ] | ( dwAttr ); \
-      pOut[ 0 ] = dwCarry | ( dw0 << 8 ); \
-      pOut[ 1 ] = ( dw0 >> 24 ) | ( dw1 << 8 ); \
-      dwCarry = dw1 >> 24; \
-    } \
-    else \
-    { \
-      pOut[ 0 ] = pRow[ 0 ] | ( dwAttr ); \
-      pOut[ 1 ] = pRow[ 1 ] | ( dwAttr ); \
-    } \
+    pOut[ 0 ] = pRow[ 0 ] | ( dwAttr ); \
+    pOut[ 1 ] = pRow[ 1 ] | ( dwAttr ); \
     pOut += 2; \
     if ( bLatch && __builtin_expect( nTile - 0xfd < 2, 0 ) && nTile != nLatch ) \
     { \
@@ -1160,9 +1148,8 @@ NES_DATA_PIECE( row, 1312 )
   }
 
 NES_HOT_IN( core ) static void InfoNES_DrawBgBuild();
-NES_HOT_IN( core ) static void InfoNES_DrawBgBuildShift();
 
-static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bShift, const int bBuild )
+static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bBuild )
 {
   int nNameTable = PPU_NameTableBank;
   int nY = PPU_Scr_V_Byte + ( PPU_Scanline >> 3 );
@@ -1187,7 +1174,6 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   int nY4 = ( ( nY & 2 ) << 1 );
   PIXWORD *pOut = (PIXWORD *)( LineBuf + LINE_PAD );
   BYTE **ppBank = &ChrBank[ nTable ];
-  uint32_t dwCarry = 0;
   unsigned nLatch = 0;
   struct BgCell_tag *pCell = BgRow.aCell;
 
@@ -1206,40 +1192,20 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
            BgRow.apbyBank[ 2 ] != ppBank[ 2 ] || BgRow.apbyBank[ 3 ] != ppBank[ 3 ] )
       {
         // No: look it up, drawing
-        if ( bShift )
-          InfoNES_DrawBgBuildShift();
-        else
-          InfoNES_DrawBgBuild();
+        InfoNES_DrawBgBuild();
         return;
       }
 
       const struct BgCell_tag *pFrom = BgRow.aCell;
       const struct BgCell_tag *const pEnd = pFrom + 33;
-      if ( bShift )
+      do
       {
-        do
-        {
-          const PIXWORD *pRow = (const PIXWORD *)( pFrom->pbyTile + nYBit );
-          const uint32_t dwAttr = pFrom->dwAttr;
-          const uint32_t dw0 = pRow[ 0 ] | dwAttr, dw1 = pRow[ 1 ] | dwAttr;
-          pOut[ 0 ] = dwCarry | ( dw0 << 8 );
-          pOut[ 1 ] = ( dw0 >> 24 ) | ( dw1 << 8 );
-          dwCarry = dw1 >> 24;
-          pOut += 2;
-        } while ( ++pFrom != pEnd );
-        pOut[ 0 ] = dwCarry;
-      }
-      else
-      {
-        do
-        {
-          const PIXWORD *pRow = (const PIXWORD *)( pFrom->pbyTile + nYBit );
-          const uint32_t dwAttr = pFrom->dwAttr;
-          pOut[ 0 ] = pRow[ 0 ] | dwAttr;
-          pOut[ 1 ] = pRow[ 1 ] | dwAttr;
-          pOut += 2;
-        } while ( ++pFrom != pEnd );
-      }
+        const PIXWORD *pRow = (const PIXWORD *)( pFrom->pbyTile + nYBit );
+        const uint32_t dwAttr = pFrom->dwAttr;
+        pOut[ 0 ] = pRow[ 0 ] | dwAttr;
+        pOut[ 1 ] = pRow[ 1 ] | dwAttr;
+        pOut += 2;
+      } while ( ++pFrom != pEnd );
       return;
     }
 
@@ -1262,33 +1228,18 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   // The right table: its first tiles, the last one shown in part
   BG_RUN( PPUBANK[ nNameTable ] + nY * 32, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8, 0, nX + 1 );
 
-  if ( bShift )
-    pOut[ 0 ] = dwCarry;
   (void)nLatch;
   (void)pCell;
 }
 
 NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgBuild()
 {
-  InfoNES_DrawBg( 0, 0, 1 );
+  InfoNES_DrawBg( 0, 1 );
 }
 
-NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgBuildShift()
+NES_HOT_IN( latch ) static __attribute__((noinline)) void InfoNES_DrawBgLatch()
 {
-  InfoNES_DrawBg( 0, 1, 1 );
-}
-
-NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgShift()
-{
-  InfoNES_DrawBg( 0, 1, 0 );
-}
-
-NES_HOT_IN( latch ) static __attribute__((noinline)) void InfoNES_DrawBgLatch( int bShift )
-{
-  if ( bShift )
-    InfoNES_DrawBg( 1, 1, 0 );
-  else
-    InfoNES_DrawBg( 1, 0, 0 );
+  InfoNES_DrawBg( 1, 0 );
 }
 
 NES_HOT_IN( core ) void InfoNES_DrawLine()
@@ -1314,28 +1265,21 @@ NES_HOT_IN( core ) void InfoNES_DrawLine()
   }
   else
   {
-    // The 256 pixels shown start at the fine scroll: at an even address
-    // ( the tiles are drawn a pixel further on for an odd one )
-    int bShift = PPU_Scr_H_Bit & 1;
-
     if ( MapperPPU != Map0_PPU )
-      InfoNES_DrawBgLatch( bShift );
+      InfoNES_DrawBgLatch();
     else
-    if ( bShift )
-      InfoNES_DrawBgShift();
-    else
-      InfoNES_DrawBg( 0, 0, 0 );
+      InfoNES_DrawBg( 0, 0 );
 
-    pLine += PPU_Scr_H_Bit + bShift;
+    // The 256 pixels shown start at the fine scroll ( at an odd address for
+    // an odd one: InfoNES_LineOut() takes either )
+    pLine += PPU_Scr_H_Bit;
 
     /*-------------------------------------------------------------------*/
     /*  Backgroud Clipping                                               */
     /*-------------------------------------------------------------------*/
     if ( !( PPU_R1 & R1_CLIP_BG ) )
     {
-      // ( the line starts at an even address )
-      ( (uint16_t *)pLine )[ 0 ] = ( (uint16_t *)pLine )[ 1 ] = ( (uint16_t *)pLine )[ 2 ] = ( (uint16_t *)pLine )[ 3 ] =
-        PIX_BLACK | ( PIX_BLACK << 8 );
+      pLine[ 0 ] = pLine[ 1 ] = pLine[ 2 ] = pLine[ 3 ] = pLine[ 4 ] = pLine[ 5 ] = pLine[ 6 ] = pLine[ 7 ] = PIX_BLACK;
     }
 
     /*-------------------------------------------------------------------*/
@@ -1510,9 +1454,7 @@ NES_HOT_IN( core ) void InfoNES_DrawLine()
     /*-------------------------------------------------------------------*/
     if ( !( PPU_R1 & R1_CLIP_SP ) )
     {
-      // ( the line starts at an even address )
-      ( (uint16_t *)pLine )[ 0 ] = ( (uint16_t *)pLine )[ 1 ] = ( (uint16_t *)pLine )[ 2 ] = ( (uint16_t *)pLine )[ 3 ] =
-        PIX_BLACK | ( PIX_BLACK << 8 );
+      pLine[ 0 ] = pLine[ 1 ] = pLine[ 2 ] = pLine[ 3 ] = pLine[ 4 ] = pLine[ 5 ] = pLine[ 6 ] = pLine[ 7 ] = PIX_BLACK;
     }
 
     if ( nSprCnt >= 8 )

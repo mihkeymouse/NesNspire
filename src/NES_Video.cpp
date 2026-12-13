@@ -120,8 +120,93 @@ NES_HOT_IN( video2 ) void NesVideo_Line292( const BYTE *pbyLine, uint32_t *pdwDs
   pdwDst[ 1 ] = pPair[ pSrc[ 1 ] ];
 }
 
+/* The same for a line at an odd address ( an odd fine scroll ): the pairs
+   read are then pixels -1 and 0 ( the line has a valid pixel before it and
+   after it ), 1 and 2, 3 and 4... */
+NES_HOT_IN( video2 ) void NesVideo_Line256Odd( const BYTE *pbyLine, uint32_t *pdwDst )
+{
+  const PIXPAIR *pSrc = (const PIXPAIR *)( pbyLine - 1 );
+  const uint32_t *pPair = NesPair;
+  uint32_t dwLast = pPair[ pSrc[ 0 ] ];   // -1 0
+
+  for ( int nIdx = 0; nIdx < 32; ++nIdx )
+  {
+    uint32_t dw1 = pPair[ pSrc[ 1 ] ], dw2 = pPair[ pSrc[ 2 ] ], dw3 = pPair[ pSrc[ 3 ] ], dw4 = pPair[ pSrc[ 4 ] ];
+    pdwDst[ 0 ] = ( dwLast >> 16 ) | ( dw1 << 16 );  // 0 1
+    pdwDst[ 1 ] = ( dw1 >> 16 ) | ( dw2 << 16 );     // 2 3
+    pdwDst[ 2 ] = ( dw2 >> 16 ) | ( dw3 << 16 );     // 4 5
+    pdwDst[ 3 ] = ( dw3 >> 16 ) | ( dw4 << 16 );     // 6 7
+    dwLast = dw4;
+    pSrc += 4;
+    pdwDst += 4;
+  }
+}
+
+NES_HOT_IN( video ) void NesVideo_Line320Odd( const BYTE *pbyLine, uint32_t *pdwDst )
+{
+  const PIXPAIR *pSrc = (const PIXPAIR *)( pbyLine - 1 );
+  const uint32_t *pPair = NesPair;
+  uint32_t dwLast = pPair[ pSrc[ 0 ] ];   // -1 0
+
+  for ( int nIdx = 0; nIdx < 32; ++nIdx )
+  {
+    uint32_t dw1 = pPair[ pSrc[ 1 ] ], dw2 = pPair[ pSrc[ 2 ] ], dw3 = pPair[ pSrc[ 3 ] ], dw4 = pPair[ pSrc[ 4 ] ];
+    uint32_t dwFirst = dwLast >> 16;
+    pdwDst[ 0 ] = dwFirst | ( dwFirst << 16 );       // 0 0
+    pdwDst[ 1 ] = dw1;                               // 1 2
+    pdwDst[ 2 ] = dw2;                               // 3 4
+    pdwDst[ 3 ] = ( dw2 >> 16 ) | ( dw3 << 16 );     // 4 5
+    pdwDst[ 4 ] = ( dw3 >> 16 ) | ( dw4 << 16 );     // 6 7
+    dwLast = dw4;
+    pSrc += 4;
+    pdwDst += 5;
+  }
+}
+
+NES_HOT_IN( video2 ) void NesVideo_Line292Odd( const BYTE *pbyLine, uint32_t *pdwDst )
+{
+  const PIXPAIR *pSrc = (const PIXPAIR *)( pbyLine - 1 );
+  const uint32_t *pPair = NesPair;
+  uint32_t dwLast = pPair[ pSrc[ 0 ] ];   // -1 0
+
+  for ( int nIdx = 0; nIdx < 18; ++nIdx )
+  {
+    uint32_t dw1 = pPair[ pSrc[ 1 ] ], dw2 = pPair[ pSrc[ 2 ] ], dw3 = pPair[ pSrc[ 3 ] ], dw4 = pPair[ pSrc[ 4 ] ];
+    uint32_t dw5 = pPair[ pSrc[ 5 ] ], dw6 = pPair[ pSrc[ 6 ] ], dw7 = pPair[ pSrc[ 7 ] ];
+    uint32_t dwFirst = dwLast >> 16;
+    pdwDst[ 0 ] = dwFirst | ( dwFirst << 16 );       // 0 0
+    pdwDst[ 1 ] = dw1;                               // 1 2
+    pdwDst[ 2 ] = dw2;                               // 3 4
+    pdwDst[ 3 ] = dw3;                               // 5 6
+    dwFirst = dw4 << 16;
+    pdwDst[ 4 ] = dwFirst | ( dwFirst >> 16 );       // 7 7
+    pdwDst[ 5 ] = ( dw4 >> 16 ) | ( dw5 << 16 );     // 8 9
+    pdwDst[ 6 ] = ( dw5 >> 16 ) | ( dw6 << 16 );     // 10 11
+    pdwDst[ 7 ] = ( dw6 >> 16 ) | ( dw7 << 16 );     // 12 13
+    dwLast = dw7;
+    pSrc += 7;
+    pdwDst += 8;
+  }
+  {
+    uint32_t dw1 = pPair[ pSrc[ 1 ] ], dw2 = pPair[ pSrc[ 2 ] ];
+    pdwDst[ 0 ] = ( dwLast >> 16 ) | ( dw1 << 16 );  // 252 253
+    pdwDst[ 1 ] = ( dw1 >> 16 ) | ( dw2 << 16 );     // 254 255
+  }
+}
+
 NES_HOT_IN( video ) void NesVideo_Line( int nWidth, const BYTE *pbyLine, uint32_t *pdwDst )
 {
+  if ( (uintptr_t)pbyLine & 1 )
+  {
+    if ( nWidth == NES_WIDTH_320 )
+      NesVideo_Line320Odd( pbyLine, pdwDst );
+    else
+    if ( nWidth == NES_WIDTH_292 )
+      NesVideo_Line292Odd( pbyLine, pdwDst );
+    else
+      NesVideo_Line256Odd( pbyLine, pdwDst );
+    return;
+  }
   if ( nWidth == NES_WIDTH_320 )
     NesVideo_Line320( pbyLine, pdwDst );
   else

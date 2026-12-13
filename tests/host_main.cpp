@@ -166,7 +166,7 @@ static WORD HostFrame[NES_DISP_WIDTH * NES_DISP_HEIGHT];
 // -V: every line through all six, each compared with the same picture made a pixel at a time.
 static uint32_t lcd_fb[320 * 240 / 2];
 static const BYTE *upper_line;
-static int verify, verify_bad;
+static int verify, verify_bad, verify_odd;
 static uint16_t ref_fb[320 * 240], got_fb[320 * 240];
 static int src_of(int width, int x) {   // the scanline's pixel shown at x of a picture this wide
   if (width == NES_WIDTH_256) return x;
@@ -199,8 +199,8 @@ NES_HOT_PIECE( front, 576 )
 NES_HOT_IN( front ) void InfoNES_LineOut(int nLine, const BYTE *px) {
   if (present || verify) NesVideo_Sync();
   if (verify) {
-    if ((uintptr_t)px & 1) { if (!verify_bad++) fprintf(stderr, "verify: line %d at an odd address\n", nLine); }
-    else verify_line(nLine, px);
+    verify_line(nLine, px);
+    verify_odd += (int)((uintptr_t)px & 1);
   }
   if (present >= 1 && present <= 3) {
     int width = present - 1;
@@ -263,6 +263,7 @@ int main(int argc, char **argv) {
   if (wav_fp) fclose(wav_fp);
   printf("frames %d video %08x audio %08x samples %ld\n", frame_no, (unsigned)video_hash, (unsigned)audio_hash, audio_samples);
   if (verify_bad) { fprintf(stderr, "verify: %d lines differ\n", verify_bad); return 3; }
+  if (verify && getenv("NES_VERIFY_NOTE")) fprintf(stderr, "verify: %d lines at odd addresses, all as the reference\n", verify_odd);
   return 0;
 }
 
