@@ -61,9 +61,24 @@ typedef unsigned char  BYTE;
 #define NES_HOT_IN( piece )  __attribute__(( section( ".text.hot.nes." #piece ), aligned( 32 ) ))
 #define NES_HOT_PIECE( piece, offset ) \
   __asm__( ".pushsection .text.hot.nes." #piece ",\"ax\",%progbits\n.p2align 12\n.space " #offset "\n.popsection\n" );
+/* The data likewise: the data cache is 8K in four ways of 2K. A source file
+   with data of every scanline starts its variables at a place of its own
+   in the 2K ( NES_DATA_AT( offset ), once in the file, before any
+   variable ), so that they lie against each other the same in the two
+   programs. */
+#define NES_DATA_AT( offset ) \
+  __asm__( ".pushsection .bss\n.p2align 11\n.space " #offset "\n.popsection\n" \
+           ".pushsection .data\n.p2align 11\n.space " #offset "\n.popsection\n" );
+/* ( one variable at a place of its own ) */
+#define NES_DATA_IN( piece )  __attribute__(( section( ".bss.nes." #piece ) ))
+#define NES_DATA_PIECE( piece, offset ) \
+  __asm__( ".pushsection .bss.nes." #piece ",\"aw\",%nobits\n.p2align 11\n.space " #offset "\n.popsection\n" );
 #else
 #define NES_HOT_IN( piece )
 #define NES_HOT_PIECE( piece, offset )
+#define NES_DATA_AT( offset )
+#define NES_DATA_IN( piece )
+#define NES_DATA_PIECE( piece, offset )
 #endif
 
 #endif /* !InfoNES_TYPES_H_INCLUDED */

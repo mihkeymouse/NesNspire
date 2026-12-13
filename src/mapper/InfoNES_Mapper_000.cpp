@@ -131,7 +131,7 @@ void Map0_VSync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 0 H-Sync Function                                         */
 /*-------------------------------------------------------------------*/
-NES_HOT_PIECE( mapper, 3808 )
+NES_HOT_PIECE( mapper, 2368 )
 
 NES_HOT_IN( mapper ) void Map0_HSync()
 {

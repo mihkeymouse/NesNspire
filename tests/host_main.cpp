@@ -195,7 +195,7 @@ static void verify_line(int nLine, const BYTE *px) {
   }
   prev = px;
 }
-NES_HOT_PIECE( front, 512 )
+NES_HOT_PIECE( front, 576 )
 NES_HOT_IN( front ) void InfoNES_LineOut(int nLine, const BYTE *px) {
   if (present || verify) NesVideo_Sync();
   if (verify) {

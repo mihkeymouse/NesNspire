@@ -145,9 +145,12 @@ rtab    .req    lr
 #define VEC_NMI 0xfa    /* the vectors' places in the last bank, less 0x1f00 */
 #define VEC_IRQ 0xfe
 
+#define K6502_DATA_AT 1920   /* the registers' line: its place in the 2K */
 #define SUB_FAR 300     /* the subsection after the slots */
 
         .bss
+        .p2align 11     /* at a place of its own in the data cache's 2K ( InfoNES_Types.h, NES_DATA_AT ) */
+        .space K6502_DATA_AT
         .balign 32      /* the 32 bytes are one line of the data cache */
         .global PC, g_wPassedClocks, A, X, Y, SP, F
         .global NMI_State, NMI_Wiring, IRQ_State, IRQ_Wiring

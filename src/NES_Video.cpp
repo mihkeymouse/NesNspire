@@ -6,6 +6,11 @@
 
 #include "NES_Video.h"
 
+/* The pair table's rows in use are 1K apart ( a row a colour of the second pixel ), 128 bytes each: all of them
+   in two stretches of the data cache's 2K, which they fill by themselves. They are put where nothing else of
+   every scanline lies: 728-855 and 1752-1879 ( the places of the rest: tools/check_hot_layout.py -d ). */
+NES_DATA_AT( 724 )
+
 uint32_t NesPair[ NES_PAIRS ];
 
 /* Two pixels of a line read at once */
@@ -44,9 +49,14 @@ void NesVideo_Update()
 /*  Landscape                                                        */
 /*-------------------------------------------------------------------*/
 
-NES_HOT_PIECE( video, 2592 )
+/* ( InfoNES.cpp says where and why. The widths in use by default, 320, and the calls that pick the width lie
+     in the free stretches; the other widths 4K from them. ) */
+NES_HOT_PIECE( video, 2624 )
+NES_HOT_PIECE( video2, 2624 )
+NES_HOT_PIECE( turn, 3264 )
+NES_HOT_PIECE( turn2, 3264 )
 
-NES_HOT_IN( video ) void NesVideo_Line256( const BYTE *pbyLine, uint32_t *pdwDst )
+NES_HOT_IN( video2 ) void NesVideo_Line256( const BYTE *pbyLine, uint32_t *pdwDst )
 {
   const PIXPAIR *pSrc = (const PIXPAIR *)pbyLine;
   const uint32_t *pPair = NesPair;
@@ -85,7 +95,7 @@ NES_HOT_IN( video ) void NesVideo_Line320( const BYTE *pbyLine, uint32_t *pdwDst
 
 /* Every 7 pixels as 8, the first of them twice: 14 pixels are 8 words.
    18 times, and the last 4 pixels as they are: 292 pixels. */
-NES_HOT_IN( video ) void NesVideo_Line292( const BYTE *pbyLine, uint32_t *pdwDst )
+NES_HOT_IN( video2 ) void NesVideo_Line292( const BYTE *pbyLine, uint32_t *pdwDst )
 {
   const PIXPAIR *pSrc = (const PIXPAIR *)pbyLine;
   const uint32_t *pPair = NesPair;
@@ -128,7 +138,7 @@ NES_HOT_IN( video ) void NesVideo_Line( int nWidth, const BYTE *pbyLine, uint32_
 /* The word of a column: the lower scanline's pixel first */
 #define TURN_WORD( nX )  pPair[ pbyLower[ nX ] | ( pbyUpper[ nX ] << 8 ) ]
 
-NES_HOT_IN( video ) void NesVideo_Turn256( const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
+NES_HOT_IN( turn2 ) void NesVideo_Turn256( const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
 {
   const uint32_t *pPair = NesPair;
 
@@ -143,7 +153,7 @@ NES_HOT_IN( video ) void NesVideo_Turn256( const BYTE *pbyUpper, const BYTE *pby
 }
 
 /* The same columns twice as the lines above have them */
-NES_HOT_IN( video ) void NesVideo_Turn320( const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
+NES_HOT_IN( turn ) void NesVideo_Turn320( const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
 {
   const uint32_t *pPair = NesPair;
 
@@ -159,7 +169,7 @@ NES_HOT_IN( video ) void NesVideo_Turn320( const BYTE *pbyUpper, const BYTE *pby
   }
 }
 
-NES_HOT_IN( video ) void NesVideo_Turn292( const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
+NES_HOT_IN( turn2 ) void NesVideo_Turn292( const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
 {
   const uint32_t *pPair = NesPair;
   int nX = 0;
@@ -184,7 +194,7 @@ NES_HOT_IN( video ) void NesVideo_Turn292( const BYTE *pbyUpper, const BYTE *pby
   }
 }
 
-NES_HOT_IN( video ) void NesVideo_Turn( int nWidth, const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
+NES_HOT_IN( turn ) void NesVideo_Turn( int nWidth, const BYTE *pbyUpper, const BYTE *pbyLower, uint32_t *pdwDst )
 {
   if ( nWidth == NES_WIDTH_320 )
     NesVideo_Turn320( pbyUpper, pbyLower, pdwDst );

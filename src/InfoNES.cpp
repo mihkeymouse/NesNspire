@@ -43,6 +43,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+NES_DATA_AT( 0 )
+
 /*-------------------------------------------------------------------*/
 /*  NES resources                                                    */
 /*-------------------------------------------------------------------*/
@@ -202,7 +204,7 @@ struct ChrRamPage_tag ChrRamPage[ CHR_RAM_PAGES ];
 
 /* Counts the writes to name table memory ( and anything else a background
    row is made from that no pointer shows ): see BgRow */
-uint32_t BgGen = 1;
+uint32_t BgGen;   /* ( never 0 once the machine is reset ) */
 static BYTE ChrRamPix[ CHR_RAM_PAGES ][ 64 * 64 ] __attribute__((aligned(8)));
 
 /* The PPU's palette in the frontend's pixels ( NesPalette's ): what a
@@ -683,10 +685,17 @@ void InfoNES_Main()
 /*              InfoNES_Cycle() : The loop of emulation              */
 /*                                                                   */
 /*===================================================================*/
+/* Where the pieces lie in the 4K ( InfoNES_Types.h ). Opcode n's slot is at 512 + 64 * ( n & 63 ), and the
+   opcodes games run most leave these stretches to others: 576-831, 1600-2559, 2624-2879, 3264-3583
+   ( measured over six games; K6502_arm.S with -DK6502_ASM_PROFILE lists the opcodes' shares ). What runs on
+   every scanline and is small goes there: H-Sync and the loop ( sync ), the screen copy ( video, turn: in
+   NES_Video.cpp ), the frontend's line ( front ), the mapper's calls ( mapper ). The renderer itself ( core )
+   is larger than the 4K and lies over all of it. */
 NES_HOT_PIECE( core, 0 )
 NES_HOT_PIECE( latch, 0 )
+NES_HOT_PIECE( sync, 1600 )
 
-NES_HOT_IN( core ) void InfoNES_Cycle()
+NES_HOT_IN( sync ) void InfoNES_Cycle()
 {
 /*
  *  The loop of emulation
@@ -758,7 +767,7 @@ NES_HOT_IN( core ) void InfoNES_Cycle()
 /*              InfoNES_HSync() : A function in H-Sync               */
 /*                                                                   */
 /*===================================================================*/
-NES_HOT_IN( core ) int InfoNES_HSync()
+NES_HOT_IN( sync ) int InfoNES_HSync()
 {
 /*
  *  A function in H-Sync
@@ -1079,7 +1088,8 @@ static struct
   const BYTE *apbyName[ 2 ];  /* the left and the right name table */
   const BYTE *apbyBank[ 4 ];  /* the background's pattern banks */
   struct BgCell_tag aCell[ 33 ];
-} BgRow;
+} BgRow NES_DATA_IN( row );
+NES_DATA_PIECE( row, 1312 )
 
 /* One background tile's row to pOut. bBuild: its place goes into BgRow
    as well. bShift: a pixel further on ( the
