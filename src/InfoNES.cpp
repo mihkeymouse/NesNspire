@@ -683,7 +683,10 @@ void InfoNES_Main()
 /*              InfoNES_Cycle() : The loop of emulation              */
 /*                                                                   */
 /*===================================================================*/
-void InfoNES_Cycle()
+NES_HOT_PIECE( core, 0 )
+NES_HOT_PIECE( latch, 0 )
+
+NES_HOT_IN( core ) void InfoNES_Cycle()
 {
 /*
  *  The loop of emulation
@@ -755,7 +758,7 @@ void InfoNES_Cycle()
 /*              InfoNES_HSync() : A function in H-Sync               */
 /*                                                                   */
 /*===================================================================*/
-int InfoNES_HSync()
+NES_HOT_IN( core ) int InfoNES_HSync()
 {
 /*
  *  A function in H-Sync
@@ -1033,7 +1036,7 @@ static BYTE SprBuf[ SPR_BLOCKS * 8 ] __attribute__((aligned(8)));
 static uint32_t SprLine[ NES_DISP_HEIGHT ][ 2 ];
 BYTE SprDirty;
 
-static void InfoNES_SetupSprLines()
+NES_HOT_IN( core ) static void InfoNES_SetupSprLines()
 {
   int nHeight = PPU_SP_Height;
 
@@ -1146,8 +1149,8 @@ static struct
     } \
   }
 
-static void InfoNES_DrawBgBuild();
-static void InfoNES_DrawBgBuildShift();
+NES_HOT_IN( core ) static void InfoNES_DrawBgBuild();
+NES_HOT_IN( core ) static void InfoNES_DrawBgBuildShift();
 
 static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bShift, const int bBuild )
 {
@@ -1255,22 +1258,22 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   (void)pCell;
 }
 
-static __attribute__((noinline)) void InfoNES_DrawBgBuild()
+NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgBuild()
 {
   InfoNES_DrawBg( 0, 0, 1 );
 }
 
-static __attribute__((noinline)) void InfoNES_DrawBgBuildShift()
+NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgBuildShift()
 {
   InfoNES_DrawBg( 0, 1, 1 );
 }
 
-static __attribute__((noinline)) void InfoNES_DrawBgShift()
+NES_HOT_IN( core ) static __attribute__((noinline)) void InfoNES_DrawBgShift()
 {
   InfoNES_DrawBg( 0, 1, 0 );
 }
 
-static __attribute__((noinline)) void InfoNES_DrawBgLatch( int bShift )
+NES_HOT_IN( latch ) static __attribute__((noinline)) void InfoNES_DrawBgLatch( int bShift )
 {
   if ( bShift )
     InfoNES_DrawBg( 1, 1, 0 );
@@ -1278,7 +1281,7 @@ static __attribute__((noinline)) void InfoNES_DrawBgLatch( int bShift )
     InfoNES_DrawBg( 1, 0, 0 );
 }
 
-void InfoNES_DrawLine()
+NES_HOT_IN( core ) void InfoNES_DrawLine()
 {
 /*
  *  Render a scanline
@@ -1716,7 +1719,7 @@ void InfoNES_SetupChr()
    A set is kept only when all of it is developed VROM, whose pixels stay
    where they are for as long as the cassette is in. */
 
-int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey )
+NES_HOT_IN( core ) int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey )
 {
 /*
  *  The banks from set nSet, if it was kept under this key

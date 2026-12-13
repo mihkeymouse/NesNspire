@@ -252,7 +252,9 @@ static const BYTE *const g_pbyNoBank = NULL;
    window ( the copy of one instruction ) pbyLast is below the copy, and as
    far below a page's end as a window's is ( the low byte of an address
    is found from it ). */
-const BYTE *K6502_AsmMap( unsigned wAddr, K6502_Window *pWin )
+NES_HOT_PIECE( far, 1472 )
+
+NES_HOT_IN( far ) const BYTE *K6502_AsmMap( unsigned wAddr, K6502_Window *pWin )
 {
   const BYTE *pbyPc = K6502_MapPC( wAddr );
 
@@ -281,13 +283,13 @@ const BYTE *K6502_AsmMap( unsigned wAddr, K6502_Window *pWin )
 
 /* The registers, the mapper: everything that is not RAM or ROM, at
    wClocks of this K6502_Step() */
-unsigned K6502_AsmRead( unsigned wAddr, unsigned wClocks )
+NES_HOT_IN( far ) unsigned K6502_AsmRead( unsigned wAddr, unsigned wClocks )
 {
   g_wPassedClocks = wClocks;
   return K6502_Read( wAddr );
 }
 
-void K6502_AsmWrite( unsigned wAddr, unsigned byData, unsigned wClocks )
+NES_HOT_IN( far ) void K6502_AsmWrite( unsigned wAddr, unsigned byData, unsigned wClocks )
 {
   g_wPassedClocks = wClocks;
   K6502_Write( wAddr, byData );

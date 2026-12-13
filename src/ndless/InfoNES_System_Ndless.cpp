@@ -683,7 +683,8 @@ static void draw_osd(void) {
 }
 
 // A scanline of a frame that is drawn
-void InfoNES_LineOut(int nLine, const BYTE *pbyLine) {
+NES_HOT_PIECE( front, 512 )
+NES_HOT_IN( front ) void InfoNES_LineOut(int nLine, const BYTE *pbyLine) {
   if (nLine == 0)
     game_frame = plat_frame_begin(frame_look);
   if (!game_frame)

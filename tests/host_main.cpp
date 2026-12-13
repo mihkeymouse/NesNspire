@@ -195,7 +195,8 @@ static void verify_line(int nLine, const BYTE *px) {
   }
   prev = px;
 }
-void InfoNES_LineOut(int nLine, const BYTE *px) {
+NES_HOT_PIECE( front, 512 )
+NES_HOT_IN( front ) void InfoNES_LineOut(int nLine, const BYTE *px) {
   if (present || verify) NesVideo_Sync();
   if (verify) {
     if ((uintptr_t)px & 1) { if (!verify_bad++) fprintf(stderr, "verify: line %d at an odd address\n", nLine); }

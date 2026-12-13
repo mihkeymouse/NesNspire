@@ -179,7 +179,7 @@ void Map9_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 9 PPU Function                                            */
 /*-------------------------------------------------------------------*/
-void Map9_PPU( WORD wAddr )
+NES_HOT_IN( mapper ) void Map9_PPU( WORD wAddr )
 {
   /* Control Latch Selector */ 
   switch ( wAddr & 0x3ff0 )

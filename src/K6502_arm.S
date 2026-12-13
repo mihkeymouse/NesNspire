@@ -191,7 +191,11 @@ ROMBANK:         .space 16      /* BYTE *ROMBANK[ 4 ]: read at every call, so wi
         .size   IRQ_Wiring, 1
         .size   ROMBANK, 16
 
-        .text
+        /* With the other code of every scanline ( InfoNES_Types.h, NES_HOT_PIECE ):
+           4K aligned, so that the opcodes' slots lie the same against that code
+           in the calculator's program and in the speed model's */
+        .section .text.hot.nes.k6502, "ax", %progbits
+        .p2align 12
 
 /*-------------------------------------------------------------------*/
 /*  Where the code goes                                               */

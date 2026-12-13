@@ -231,7 +231,7 @@ void Map4_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 H-Sync Function                                         */
 /*-------------------------------------------------------------------*/
-void Map4_HSync()
+NES_HOT_IN( mapper ) void Map4_HSync()
 {
 /*
  *  Callback at HSync

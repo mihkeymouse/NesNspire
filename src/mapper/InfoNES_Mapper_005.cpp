@@ -348,7 +348,7 @@ void Map5_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 5 H-Sync Function                                         */
 /*-------------------------------------------------------------------*/
-void Map5_HSync()
+NES_HOT_IN( mapper ) void Map5_HSync()
 {
 /*
  *  The MMC5 counts the scanlines the PPU draws: 0 on scanline 0, one more
@@ -391,7 +391,7 @@ static inline DWORD Map5_VromWrap( DWORD dwPage )
   return dwPage % VROM_1K_Banks;
 }
 
-void Map5_RenderScreen( BYTE byMode )
+NES_HOT_IN( mapper ) void Map5_RenderScreen( BYTE byMode )
 {
 /*
  *  The pattern banks of the background ( byMode 1 ) or of the sprites ( 0 ):
