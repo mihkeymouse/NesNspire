@@ -291,8 +291,9 @@ static void modulator()
   d = periods( 256, 64 );
   nEdges = edges( 0, 63 );
   CHECK( nEdges >= (int)d - 1 && nEdges <= (int)d + 1 );
-  /* not written while it runs: still all 4 */
-  wr( 0x4088, 1 );
+  /* not written while it runs: still all 4 ( all +1 would have the pitch climb ) */
+  for ( int n = 0; n < 32; ++n )
+    wr( 0x4088, 1 );
   wr( 0x4085, 0x3f );
   fds_frames( 1 );
   listen( 10 );
