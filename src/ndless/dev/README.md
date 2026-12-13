@@ -1,7 +1,7 @@
 # src/ndless/dev: gpSP's USB device layer, vendored for NesNspire
 
-USB sound for NesNspire is the owner's gpSP device layer (the code that ran on his calculators), not a rewrite.
-The frontend sees none of it: it calls `src/ndless/nes_devices.h` (16 functions), implemented here by
+USB sound and USB controllers for NesNspire are the owner's gpSP device layer (the code that ran on his calculators), not a rewrite.
+The frontend sees none of it: it calls `src/ndless/nes_devices.h`, implemented here by
 `devices_nspire.c` and on the PC by `tests/frontend/fake_devices.c`.
 
 ## Whose file is whose

@@ -43,6 +43,7 @@ typedef struct {
   int  (*slot_load)(int slot);                                     /* 0 ok */
   int  (*slot_delete)(int slot);                                   /* 0 ok */
   void (*settings_changed)(const nes_settings *s);                 /* called on every change, to apply it live */
+  const char *(*keys_status)(void);                                /* optional: the KEYS tile's help line ("Controller 1: Xbox 360 pad") */
   const char *(*sound_status)(void);                               /* optional: the Volume tile's help line ("USB audio connected: 48000 Hz"); NULL or returning NULL: "Needs a USB sound adapter" */
 } nes_menu_host;
 enum { NES_MENU_RESUME, NES_MENU_LOADED, NES_MENU_GAMES, NES_MENU_RESET, NES_MENU_QUIT };

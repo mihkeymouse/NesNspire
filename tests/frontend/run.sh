@@ -122,6 +122,22 @@ if len(left) < 100000 or len(set(left)) < 200:
 print('frontend: sound: %d samples taken, %d distinct values, mean %d' % (len(left), len(set(left)), sum(left) // len(left)))
 PY
 
+# USB controllers (fake_devices.c's pretend pads). Player 1's controller does what the keypad does: the game
+# started from the title with its Start, run right, jump with the right face button; the picture at 8 s is the
+# keypad's of the same script (sound-none's v-play). Home opens the menu (the game pauses; the bottom face button
+# goes back), R1 saves, L1 loads. Player 2's controller reaches the game as the NES's second pad, button by
+# button: up 10, down 20, left 40, right 80, Start 08, Select 04, bottom and left 02 (B), right and top 01 (A),
+# left with right nothing.
+PAD="3500:p1=START,3600:p1=,5000:p1=RIGHT,9000:p1=HOME,9100:p1=,10000:p1=SOUTH,10100:p1=,10500:p1=R1,10600:p1=,13500:p1=L1,13600:p1="
+P2="15000:p2=UP,15100:p2=DOWN,15200:p2=LEFT,15300:p2=RIGHT,15400:p2=START,15500:p2=SELECT,15600:p2=SOUTH,15700:p2=,15800:p2=WEST,15900:p2=EAST,16000:p2=,16100:p2=NORTH,16200:p2=LEFT+RIGHT+UP,16300:p2="
+FAKE_DEVICES="$PAD,$P2" run pad landscape 300 "500:ENTER,600:-,8000:=w-play,9500:=w-menu,11000:=w-saved,14000:=w-loaded,17000:HOME"
+# (player 1: the list's enter still down as the game starts, then the controller's Start, right, and Home, which
+# the game doesn't see; the two write brackets are R1's save and L1's load)
+expect pad "player 1's pad as the game got it: 08 00 08 00 80 00$"
+expect pad "player 2's pad as the game got it: 10 20 40 80 08 04 02 00 02 01 00 01 10 00$"
+expect pad "pauses 2; write brackets 2;"
+cmp -s $OUT/w-play.ppm $OUT/v-play.ppm || { echo "frontend: pad: the picture at 8 s differs from the keypad's"; bad=1; }
+
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
 import sys
 from PIL import Image

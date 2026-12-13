@@ -1,7 +1,8 @@
 /* nes_devices.h on the calculator: gpSP's device layer (this folder's nspire_*.c, vendored from gpSP final/r19
  * 6ad8116; README.md) called the way gpSP calls it. Each part names gpSP's place: "g:" nspire_host_main.c, "in:"
  * nspire_input.c of that commit; the frame-loop contract is ps-port/notes/gpsp-devices.md 3.1. After PocketSNES's
- * frontend/devices_nspire.c (f166d34), without its USB drive, its per-player glue patches and its rule that stops
+ * frontend/devices_nspire.c (f166d34), without its USB drive, its per-player glue patches (the players' buttons are
+ * read with the glue's own peek calls here) and its rule that stops
  * polling an empty port (gpSP polls its driver at every key read; that is what ran on the calculators).
  *
  * NOT called, on purpose: gpSP's mid-frame input latch of Dec 11-12 (nspire_usbpad_latch_keys,
@@ -135,6 +136,83 @@ static void watch_offers(void)
   offers_seen = n;
 }
 
+/* ---- the controllers' players (after PocketSNES's assign_players): a source is a USB slot of the pad driver
+ * or a Bluetooth slot; one that comes in gets the lowest player nobody has and keeps it until it leaves. The
+ * buttons are read with the glue's nspire_usbpad_peek and nspire_bt_glue_peek (read only: the slot's newest
+ * report as the key read just took it, by position), so the glue files stay gpSP's. ---- */
+enum { SRC_USB0, SRC_USB1, SRC_BT0, SRC_BT1, SRCS };
+static int src_player[SRCS] = { -1, -1, -1, -1 };
+static uint32_t src_buttons[SRCS], pad_word[2];
+static int pads_in;
+
+static int src_read(int src, uint32_t *buttons)
+{
+  uint32_t reports;
+
+  *buttons = 0;
+  if (src < SRC_BT0)
+    return nspire_usbpad_peek(src, &reports, buttons);
+  return !NSPIRE_BT_IDLE() && nspire_bt_glue_peek(src - SRC_BT0, &reports, buttons);
+}
+
+static void read_pads(void)
+{
+  int s, o, p, in[SRCS];
+
+  pads_in = 0;
+  for (s = 0; s < SRCS; s++)
+  {
+    in[s] = src_read(s, &src_buttons[s]);
+    if (!in[s])
+      src_player[s] = -1;
+  }
+  for (s = 0; s < SRCS; s++)
+    if (in[s])
+    {
+      if (src_player[s] < 0)
+      {
+        for (p = 0; p < SRCS; p++)
+        {
+          for (o = 0; o < SRCS && src_player[o] != p; o++)
+            ;
+          if (o == SRCS)
+            break;
+        }
+        src_player[s] = p;
+      }
+      pads_in++;
+    }
+  pad_word[0] = pad_word[1] = 0;
+  for (s = 0; s < SRCS; s++)
+    if (src_player[s] == 0 || src_player[s] == 1)
+      pad_word[src_player[s]] = src_buttons[s];
+}
+
+uint32_t devices_pad(int player)
+{
+  return player == 0 || player == 1 ? pad_word[player] : 0;
+}
+
+const char *devices_pad_status(void)
+{
+  static char text[100];
+  const char *name[2] = { NULL, NULL };
+  int s;
+
+  if (!driver_started)
+    return "No timer: no USB controllers";
+  for (s = 0; s < SRCS; s++)
+    if (src_player[s] == 0 || src_player[s] == 1)
+      name[src_player[s]] = s < SRC_BT0 ? nspire_usbpad_slot_name(s) : nspire_bt_glue_slot_name(s - SRC_BT0);
+  if (!pads_in)
+    return "A USB controller plays too: plug one in";
+  if (name[0] && name[1])
+    snprintf(text, sizeof(text), "1: %.40s  2: %.40s", name[0], name[1]);
+  else
+    snprintf(text, sizeof(text), "Controller %d: %.60s", name[0] ? 1 : 2, name[0] ? name[0] : name[1] ? name[1] : "?");
+  return text;
+}
+
 void devices_poll(int game)
 {
   nspire_audio_poll();                 /* in:173 */
@@ -158,6 +236,9 @@ void devices_poll(int game)
   /* in:200-201: Bluetooth's run loop (a menu's pass may write its key store; a game's never does) */
   if (!NSPIRE_BT_IDLE())
     (void)nspire_bt_glue_poll(game ? 1 + (int)(++game_polls & 0x3FFFFFFF) : 0);
+  /* each player's buttons (nothing but four compares while no controller is in and none was) */
+  if (pads_in || nspire_usbpad_pads() > 0 || !NSPIRE_BT_IDLE())
+    read_pads();
 }
 
 /* ---- a game's frame ---- */

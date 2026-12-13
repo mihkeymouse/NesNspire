@@ -721,11 +721,25 @@ void InfoNES_LoadFrame() {
 // The menu's port (menu/menu_port.h)
 uint16_t *menu_port_screen(void) { return screen_buf; }
 void menu_port_present(void) { plat_present_screen(screen_buf); }
+// A controller in the menus and the list (either player's): the D-pad or the left stick moves, the right face
+// button (the NES's A) or Start accepts, the bottom one (B) goes back, Home leaves the menu: gpSP's way
+static uint32_t menu_pad_now, menu_pad_old;
+static const uint32_t menu_pad[MK_COUNT] = {
+  DEVICES_PAD_UP, DEVICES_PAD_DOWN, DEVICES_PAD_LEFT, DEVICES_PAD_RIGHT, DEVICES_PAD_EAST | DEVICES_PAD_START,
+  DEVICES_PAD_SOUTH, DEVICES_PAD_HOME, 0, 0, 0, 0,
+};
+
+static void menu_pad_poll(void) {
+  devices_poll(0);
+  devices_menu_tick();
+  menu_pad_old = menu_pad_now;
+  menu_pad_now = devices_pad(0) | devices_pad(1);
+}
+
 void menu_port_poll(void) {
   plat_poll();
   // the USB side of a menu's key read: the drivers' polls, the port's come-up (it may give the OS its time)
-  devices_poll(0);
-  devices_menu_tick();
+  menu_pad_poll();
 }
 uint32_t menu_port_ticks(void) { return plat_ticks(); }
 void menu_port_wait_until(uint32_t tick) { plat_wait_until(tick); }
@@ -742,13 +756,13 @@ int menu_port_down(int key) {
   if (key < 0 || key >= MK_COUNT) return 0;
   for (int i = 0; i < 3; ++i)
     if (menu_keys[key][i] && plat_key_down(menu_keys[key][i])) return 1;
-  return 0;
+  return (menu_pad_now & menu_pad[key]) != 0;
 }
 int menu_port_pressed(int key) {
   if (key < 0 || key >= MK_COUNT) return 0;
   for (int i = 0; i < 3; ++i)
     if (menu_keys[key][i] && plat_key_pressed(menu_keys[key][i])) return 1;
-  return 0;
+  return (menu_pad_now & ~menu_pad_old & menu_pad[key]) != 0;
 }
 
 // The menu's host: the states
@@ -834,6 +848,7 @@ static bool run_menu(void) {
   devices_pause();   // the game stands still: its sound stops (the adapter plays silence)
   memset(&host, 0, sizeof(host));
   host.sound_status = devices_sound_status;
+  host.keys_status = devices_pad_status;
   host.title = selected_rom_entry_valid ? selected_rom_entry.title : rom_name;
   host.version = NESNSPIRE_VERSION;
   host.picture = picture;
@@ -892,8 +907,27 @@ static void quick_load(void) {
     say("That save can't be loaded");
 }
 
+// A controller's buttons as a NES pad's (bit 7 right, 6 left, 5 down, 4 up, 3 Start, 2 Select, 1 B, 0 A). By the
+// buttons' places: the bottom and the left face buttons are B, the right and the top ones A (a NES pad's B is
+// left of its A). Left with right, or up with down (a stick against the D-pad), is neither: a NES pad can't.
+static DWORD nes_pad_of(uint32_t b) {
+  DWORD v = 0;
+  if (b & DEVICES_PAD_RIGHT) v |= 1 << 7;
+  if (b & DEVICES_PAD_LEFT)  v |= 1 << 6;
+  if (b & DEVICES_PAD_DOWN)  v |= 1 << 5;
+  if (b & DEVICES_PAD_UP)    v |= 1 << 4;
+  if (b & DEVICES_PAD_START)  v |= 1 << 3;
+  if (b & DEVICES_PAD_SELECT) v |= 1 << 2;
+  if (b & (DEVICES_PAD_SOUTH | DEVICES_PAD_WEST)) v |= 1 << 1;
+  if (b & (DEVICES_PAD_EAST | DEVICES_PAD_NORTH)) v |= 1 << 0;
+  if ((v & 0xC0) == 0xC0) v &= ~(DWORD)0xC0;
+  if ((v & 0x30) == 0x30) v &= ~(DWORD)0x30;
+  return v;
+}
+
 // Once a frame, at the vertical blank: the keys, what was asked for, and the wait for the frame's time
 void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
+  static uint32_t pads_old;
   DWORD pad1_val = 0, system_val = 0;
   bool leave = false;
 
@@ -902,6 +936,12 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   devices_frame_end();
   plat_poll();
   devices_poll(1);
+  // the controllers: player 1's with the keypad, player 2's alone. On either: Home (or Select with Start, for a
+  // controller without one) is the menu key, L1 loads the newest state, R1 saves into slot 1
+  uint32_t pad_p1 = devices_pad(0), pad_p2 = devices_pad(1), pads = pad_p1 | pad_p2, pads_new = pads & ~pads_old;
+  pads_old = pads;
+  bool pad_menu = (pads_new & DEVICES_PAD_HOME) ||
+    ((pads & DEVICES_PAD_SELECT) && (pads & DEVICES_PAD_START) && (pads_new & (DEVICES_PAD_SELECT | DEVICES_PAD_START)));
 
   // the picture that was asked for is there
   if (captured) {
@@ -914,15 +954,19 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
       quick_save();
     plat_poll();
     devices_poll(0);
+    // (a button still down from the menu is not a press in the game)
+    pad_p1 = devices_pad(0);
+    pad_p2 = devices_pad(1);
+    pads_old = pad_p1 | pad_p2;
     pacer_resync(&pacer, plat_ticks());
   } else if (want == WANT_NOTHING) {
-    if (plat_key_pressed(PK_MENU)) {
+    if (plat_key_pressed(PK_MENU) || pad_menu) {
       want = WANT_MENU;
       capturing = true;
-    } else if (plat_key_pressed(PK_S)) {
+    } else if (plat_key_pressed(PK_S) || (pads_new & DEVICES_PAD_R1)) {
       want = WANT_SAVE;
       capturing = true;
-    } else if (plat_key_pressed(PK_L)) {
+    } else if (plat_key_pressed(PK_L) || (pads_new & DEVICES_PAD_L1)) {
       quick_load();
       pacer_resync(&pacer, plat_ticks());
     } else if (plat_key_pressed(PK_P)) {
@@ -948,6 +992,7 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   if (plat_key_down(PK_ESC))   pad1_val |= (1 << 2);   // Select
   if (plat_key_down(PK_SHIFT)) pad1_val |= (1 << 1);   // B
   if (plat_key_down(PK_CTRL))  pad1_val |= (1 << 0);   // A
+  pad1_val |= nes_pad_of(pad_p1);
 
   if (plat_key_down(PK_HOME))
     leave = true;
@@ -975,7 +1020,7 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   FrameCnt = (pacer_draw_next(&pacer) || capturing) ? 0 : 1;
 
   *pad1   = pad1_val;
-  *pad2   = 0;
+  *pad2   = nes_pad_of(pad_p2);
   *system = system_val;
 }
 
@@ -1046,16 +1091,16 @@ static int choose_rom_from_browser(void) {
 
   while (1) {
     render_rom_browser_screen(index);
-    // the USB side of the list's key read (a sound adapter or a controller plugged in here is set up here)
-    devices_poll(0);
-    devices_menu_tick();
+    // the USB side of the list's key read (a sound adapter or a controller plugged in here is set up here); a
+    // controller moves through the list and starts a game (it doesn't leave the program: the calculator's esc)
+    menu_pad_poll();
     plat_wait_until(plat_ticks() + 164);   // 5 ms: the OS's time while a device wants it
 
-    bool up_now = is_up_pressed();
-    bool down_now = is_down_pressed();
-    bool left_now = is_left_pressed();
-    bool right_now = is_right_pressed();
-    bool enter_now = isKeyPressed(KEY_NSPIRE_ENTER);
+    bool up_now = is_up_pressed() || (menu_pad_now & DEVICES_PAD_UP);
+    bool down_now = is_down_pressed() || (menu_pad_now & DEVICES_PAD_DOWN);
+    bool left_now = is_left_pressed() || (menu_pad_now & DEVICES_PAD_LEFT);
+    bool right_now = is_right_pressed() || (menu_pad_now & DEVICES_PAD_RIGHT);
+    bool enter_now = isKeyPressed(KEY_NSPIRE_ENTER) || (menu_pad_now & (DEVICES_PAD_EAST | DEVICES_PAD_START));
     bool esc_now = isKeyPressed(KEY_NSPIRE_ESC) || isKeyPressed(KEY_NSPIRE_HOME) || on_key_pressed();
     bool menu_now = isKeyPressed(KEY_NSPIRE_MENU);
 

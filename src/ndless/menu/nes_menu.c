@@ -511,6 +511,7 @@ static const char *set_help(int i)
     case SET_FRAMESKIP: return skip[v < 5 ? v : 0];
     case SET_PALETTE: return v ? "The colours of an NTSC television." : "InfoNES's own colours.";
     case SET_EDGES: return v ? "Hides the top and bottom 8 lines, as a TV did." : "All 240 lines, the top and bottom 8 too.";
+    case SET_KEYS: return host && host->keys_status ? host->keys_status() : NULL;
     case SET_RESET: return "Starts the game again from its first screen.";
     default: return NULL;
   }

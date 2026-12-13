@@ -7,6 +7,8 @@
  *
  * The devices are scripted by the environment, times in ms on the test's clock like the key script's:
  *   FAKE_DEVICES="4000:audio,9000:noaudio"      a sound adapter plugged in at 4 s, pulled at 9 s
+ *   FAKE_DEVICES="3000:p1=START,3100:p1=,5000:p2=RIGHT+EAST"   player 1's controller's buttons (nes_devices.h's
+ *       names without DEVICES_PAD_; "p1=" lets all go), player 2's; a player has a controller from its first event
  * With FAKE_SOUND_OUT=file the samples taken (16-bit stereo, as the layer would resample them) are written there.
  * At devices_quit a summary goes to the output: "devices: ...". */
 #include <stdio.h>
@@ -18,6 +20,26 @@
 
 uint32_t fake_ms(void);   /* fake_platform.cpp: the test's clock, without moving it */
 extern int APU_Mute;      /* the core's (src/InfoNES.cpp) */
+/* what the frontend gave the game for its two pads at the last vertical blank (src/InfoNES_Types.h's DWORD) */
+#include <limits.h>
+#if UINT_MAX >= 0xFFFFFFFFu
+extern unsigned int PAD1_Latch, PAD2_Latch;
+#else
+extern unsigned long PAD1_Latch, PAD2_Latch;
+#endif
+static unsigned char seen[2][48];   /* each player's pad as the game got it: every change, in order */
+static int n_seen[2];
+
+static void note_latches(void)
+{
+  unsigned v[2], p;
+
+  v[0] = (unsigned)PAD1_Latch & 0xFF;
+  v[1] = (unsigned)PAD2_Latch & 0xFF;
+  for (p = 0; p < 2; p++)
+    if (n_seen[p] < (int)sizeof(seen[p]) && (n_seen[p] ? seen[p][n_seen[p] - 1] != v[p] : v[p] != 0))
+      seen[p][n_seen[p]++] = (unsigned char)v[p];
+}
 
 #define EVENTS 32
 static struct event { uint32_t ms; char what[24]; int done; } events[EVENTS];
@@ -26,6 +48,9 @@ static int n_events;
 static const struct devices_host *host;
 static int started, quit_done;
 static int adapter_in, volume = 14, rendering, last_mode;
+static uint32_t pad_buttons[2];
+static int pad_in[2];
+static unsigned long pad_reads;
 static FILE *sound_out;
 
 /* what the summary says */
@@ -70,6 +95,30 @@ static void script_read(void)
   }
 }
 
+static uint32_t buttons_of(const char *s)
+{
+  static const struct { const char *name; uint32_t bit; } names[] = {
+    { "UP", DEVICES_PAD_UP }, { "DOWN", DEVICES_PAD_DOWN }, { "LEFT", DEVICES_PAD_LEFT }, { "RIGHT", DEVICES_PAD_RIGHT },
+    { "SOUTH", DEVICES_PAD_SOUTH }, { "EAST", DEVICES_PAD_EAST }, { "WEST", DEVICES_PAD_WEST },
+    { "NORTH", DEVICES_PAD_NORTH }, { "L1", DEVICES_PAD_L1 }, { "R1", DEVICES_PAD_R1 }, { "SELECT", DEVICES_PAD_SELECT },
+    { "START", DEVICES_PAD_START }, { "HOME", DEVICES_PAD_HOME },
+  };
+  uint32_t b = 0;
+  size_t i;
+
+  while (*s)
+  {
+    size_t n = strcspn(s, "+");
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+      if (strlen(names[i].name) == n && !strncmp(s, names[i].name, n))
+        b |= names[i].bit;
+    s += n;
+    if (*s == '+')
+      s++;
+  }
+  return b;
+}
+
 static void script_run(void)
 {
   uint32_t now = fake_ms();
@@ -88,6 +137,14 @@ static void script_run(void)
       if (adapter_in)
         say("USB sound disconnected");
       adapter_in = 0;
+    }
+    else if (e->what[0] == 'p' && (e->what[1] == '1' || e->what[1] == '2') && e->what[2] == '=')
+    {
+      int p = e->what[1] - '1';
+      if (!pad_in[p])
+        say(p ? "Controller 2 connected" : "Controller 1 connected");
+      pad_in[p] = 1;
+      pad_buttons[p] = buttons_of(e->what + 3);
     }
     printf("devices: %s at %u ms\n", e->what, (unsigned)now);
   }
@@ -131,6 +188,18 @@ static void render(int want)
   sound_set_output_enabled(want);
   rendering = want;
   mute_switches++;
+}
+
+uint32_t devices_pad(int player)
+{
+  pad_reads++;
+  return player == 0 || player == 1 ? pad_buttons[player] : 0;
+}
+
+const char *devices_pad_status(void)
+{
+  return pad_in[0] && pad_in[1] ? "1: Test pad  2: Test pad" : pad_in[0] ? "Controller 1: Test pad" :
+         pad_in[1] ? "Controller 2: Test pad" : "A USB controller plays too: plug one in";
 }
 
 void devices_poll(int game)
@@ -207,6 +276,7 @@ void devices_frame_end(void)
   if (step != 0 && step != 5)
     order_error("devices_frame_end not after a started frame");
   step = 1;
+  note_latches();
   ready = sound_samples_ready(&ring, &base);
   if (ready && !rendering)
     pushed_while_muted++;
@@ -295,6 +365,16 @@ void devices_quit(void)
          "pauses %lu; write brackets %lu; os_time %lu, points %lu start %lu present %lu flip\n", mute_switches,
          pushed_while_muted, polls_game, polls_menu, menu_ticks, pauses, writes, os_times, points[0], points[1],
          points[2]);
+  {
+    int p, i;
+    for (p = 0; p < 2; p++)
+    {
+      printf("devices: player %d's pad as the game got it:", p + 1);
+      for (i = 0; i < n_seen[p]; i++)
+        printf(" %02x", seen[p][i]);
+      printf("%s\n", n_seen[p] ? "" : " nothing");
+    }
+  }
   if (order_errors || pushed_while_muted || not_mono)
     printf("devices: CONTRACT BROKEN %lu times, first: %s\n", order_errors, order_first);
   else

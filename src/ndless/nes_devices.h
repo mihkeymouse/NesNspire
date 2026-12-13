@@ -1,4 +1,4 @@
-/* USB sound for NesNspire: all the frontend calls of the device layer (src/ndless/dev: gpSP's, vendored; its
+/* USB sound and USB controllers for NesNspire: all the frontend calls of the device layer (src/ndless/dev: gpSP's, vendored; its
  * README.md). On the calculator dev/devices_nspire.c is behind these; on the PC tests/frontend/fake_devices.c, which
  * has the same sound path (nes_sound.c) and a pretend adapter.
  *
@@ -59,6 +59,25 @@ const char *devices_sound_status(void);
 void devices_frame_end(void);
 /* The key read. game: 1 a game frame's, 0 a menu's or a list's. */
 void devices_poll(int game);
+/* A controller's buttons after the key read, for player 0 or 1: the bits below (the pad library's, by the
+ * button's place on the controller, whatever is printed on it); 0 with no controller for that player. The first
+ * controller in is player 1's, the next player 2's; one that leaves keeps its player's place free for the next. */
+#define DEVICES_PAD_UP     (1u << 0)    /* the D-pad, the hat or the left stick */
+#define DEVICES_PAD_DOWN   (1u << 1)
+#define DEVICES_PAD_LEFT   (1u << 2)
+#define DEVICES_PAD_RIGHT  (1u << 3)
+#define DEVICES_PAD_SOUTH  (1u << 4)    /* the face buttons: bottom, right, left, top */
+#define DEVICES_PAD_EAST   (1u << 5)
+#define DEVICES_PAD_WEST   (1u << 6)
+#define DEVICES_PAD_NORTH  (1u << 7)
+#define DEVICES_PAD_L1     (1u << 8)
+#define DEVICES_PAD_R1     (1u << 9)
+#define DEVICES_PAD_SELECT (1u << 12)
+#define DEVICES_PAD_START  (1u << 13)
+#define DEVICES_PAD_HOME   (1u << 14)
+uint32_t devices_pad(int player);
+/* The KEYS tile's help line: "Controller 1: Xbox 360 pad", "No controller: the calculator's keys". */
+const char *devices_pad_status(void);
 /* mode: 0 the game is stopped, 1 it runs, 2 fast forward. */
 void devices_frame(int mode);
 /* Before the frame's wait: 'due' the next frame's time, paced 0 in fast forward. 1: the OS ran (the clock is to be
