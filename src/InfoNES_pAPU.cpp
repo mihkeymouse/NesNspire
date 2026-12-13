@@ -100,7 +100,8 @@ int ApuQuality;
 static DWORD ApuWaveWords[5][ ( APU_SAMPLES + 3 ) / 4 ];
 #define ApuWave( ch )         ( (BYTE *)ApuWaveWords[ ch ] )
 
-/* The value all the samples of a channel's buffer hold; -1: not all the same */
+/* The value all the samples of a channel's buffer hold; -1: not all the same.
+   ( InfoNES_SoundOutput only reads the buffers. ) */
 static int ApuWaveAll[5];
 
 BYTE ApuCtrl;                       /* $4015 as the last sync left it */
@@ -195,7 +196,7 @@ static const WORD ApuFreqLimit[8] =
 
 /* What the noise's phase steps by in a sample: APU_MAGIC / period for the
    periods 8 to 4068 ( all below 1 << 29: the phase wraps once a sample at
-   most ). At the first, the shortest period, the phase stands still. */
+   most ). At the first, the shortest period ( 4 ), the phase stands still. */
 #define APU_NOISE_SKIP( period )  ( APU_MAGIC / ( period ) )
 /* Nonzero if four of the largest steps, << 3, still fit 32 bits */
 #define APU_NOISE_AHEAD           ( APU_MAGIC < 0x40000000u )
@@ -318,32 +319,41 @@ static __attribute__((noinline)) int ApuRenderingPulse( int ch, unsigned int fro
     }
     if ( p == e )
       break;
+    BYTE *const last = e - 4;       /* where the last whole word is */
     do
     {
-      DWORD w;
-
       if ( index < highend )
       {
-        w = high4;
-        index += skip4;
+        do
+        {
+          *(DWORD *)p = high4;
+          p += 4;
+          index += skip4;
+        } while ( index < highend && p <= last );
       }
       else if ( index - duty < lowspan )
       {
-        w = 0;
-        index += skip4;
+        DWORD low = index - duty;
+        do
+        {
+          *(DWORD *)p = 0;
+          p += 4;
+          low += skip4;
+        } while ( low < lowspan && p <= last );
+        index = low + duty;
       }
       else
       {
-        w = 0;
+        /* A word with an edge */
+        DWORD w = 0;
         index += skip; if ( index < duty ) w  = 0x000000ff;
         index += skip; if ( index < duty ) w |= 0x0000ff00;
         index += skip; if ( index < duty ) w |= 0x00ff0000;
         index += skip; if ( index < duty ) w |= 0xff000000;
-        w &= high4;
+        *(DWORD *)p = w & high4;
+        p += 4;
       }
-      *(DWORD *)p = w;
-      p += 4;
-    } while ( e - p >= 4 );
+    } while ( p <= last );
   }
   c->Index = index >> 3;
   return 0;
@@ -485,7 +495,8 @@ static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsi
   const DWORD vol4 = vol * 0x01010101;
   DWORD out4 = ( sr & 1 ) ? vol4 : 0;
   skip <<= 3;
-  const DWORD room = ~( skip << 2 );  /* the phase can take four steps from here down */
+  const DWORD skip4 = skip << 2;
+  const DWORD room = ~skip4;        /* the phase can take four steps from here down */
 
 #define APU_NOISE_STEP( wrapped ) \
   index += skip; \
@@ -506,26 +517,31 @@ static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsi
     }
     if ( p == e )
       break;
+    BYTE *const last = e - 4;       /* where the last whole word is */
     do
     {
-      DWORD w = out4;
-
       if ( APU_NOISE_AHEAD && index <= room )
       {
         /* No wrap in the next four samples */
-        index += skip << 2;
+        do
+        {
+          *(DWORD *)p = out4;
+          p += 4;
+          index += skip4;
+        } while ( index <= room && p <= last );
       }
       else
       {
         /* The samples from a wrap on take the new value */
+        DWORD w = out4;
         APU_NOISE_STEP( w = out4 )
         APU_NOISE_STEP( w ^= ( w ^ out4 ) & 0xffffff00 )
         APU_NOISE_STEP( w ^= ( w ^ out4 ) & 0xffff0000 )
         APU_NOISE_STEP( w ^= ( w ^ out4 ) & 0xff000000 )
+        *(DWORD *)p = w;
+        p += 4;
       }
-      *(DWORD *)p = w;
-      p += 4;
-    } while ( e - p >= 4 );
+    } while ( p <= last );
   }
   ApuC4Index = index >> 3;
   ApuC4Sr = sr;
