@@ -11,7 +11,11 @@
 
 // Type definition
 #ifndef DWORD
+#ifdef __LP64__
+typedef unsigned int   DWORD;   /* 32 bits on the 64-bit PC test build too, as on the calculator */
+#else
 typedef unsigned long  DWORD;
+#endif
 #endif
 
 #ifndef WORD

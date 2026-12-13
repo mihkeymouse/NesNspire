@@ -1,7 +1,7 @@
 ff1-intro frames 1100 video 015b7821 audio 6e23cfd8 samples 808500
 mm5-stage frames 2600 video e7d68281 audio d448c534 samples 1911000
 punchout frames 2400 video e9998022 audio 662993d9 samples 1764000
-smb-1-1 frames 1300 video 126667ba audio e65b91f7 samples 955500
+smb-1-1 frames 1300 video d3882acf audio e65b91f7 samples 955500
 smb3-1-1 frames 2250 video 0c216720 audio 1b09f3fa samples 1653750
 smb3-map frames 1500 video 01a917f7 audio 1b4a65fb samples 1102500
 tetris-play frames 1600 video 5edcafec audio afcc27af samples 1176000
