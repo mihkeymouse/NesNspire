@@ -17,7 +17,7 @@
 /*-------------------------------------------------------------------*/
 /*  Put a 4K bank at $8000 + nSlot * $1000                           */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map31_Set_Bank( int nSlot, BYTE byBank )
+void Map31_Set_Bank( int nSlot, BYTE byBank )
 {
   InfoNES_MemoryCopy( &DRAM[ nSlot << 12 ], ROMPAGE( byBank >> 1 ) + ( ( byBank & 1 ) << 12 ), 0x1000 );
 }
@@ -25,7 +25,7 @@ NES_MAPPER_SMALL void Map31_Set_Bank( int nSlot, BYTE byBank )
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 31                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map31_Init()
+void Map31_Init()
 {
   Map0_Init();
 
@@ -44,7 +44,7 @@ NES_MAPPER_SMALL void Map31_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 31 Write to APU Function                                  */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map31_Apu( WORD wAddr, BYTE byData )
+void Map31_Apu( WORD wAddr, BYTE byData )
 {
   if ( ( wAddr & 0xf000 ) == 0x5000 )
     Map31_Set_Bank( wAddr & 7, byData );

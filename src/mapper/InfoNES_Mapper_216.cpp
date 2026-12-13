@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* The address of a write to $8000-$FFFF is the register: bit 0 the 32K
    of program, bits 1-3 the 8K of VROM. A read of $5000 gives 0 ( Bonza
    looks there for its card reader ). The NESdev wiki has no register
@@ -47,5 +41,3 @@ BYTE Map216_ReadApu( WORD wAddr )
 {
   return ( wAddr == 0x5000 ) ? 0 : (BYTE)( wAddr >> 8 );
 }
-
-#pragma GCC pop_options

@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 clone ( mapper 4's code and registers, 128K blocks of a
    bigger ROM picked at $5002 and $5003 ) with a second set of bank
    registers. $8002 is $8000 with one more bit, bit 5: when it is set,
@@ -132,5 +126,3 @@ void Map219_Apu( WORD wAddr, BYTE byData )
   }
   Map219_Sync();
 }
-
-#pragma GCC pop_options

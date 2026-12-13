@@ -16,7 +16,7 @@ BYTE Map37_Outer;
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 37                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map37_Init()
+void Map37_Init()
 {
   Map4_Init();
 
@@ -31,7 +31,7 @@ NES_MAPPER_SMALL void Map37_Init()
 /*-------------------------------------------------------------------*/
 /*  Set the MMC3's banks inside the game's part of the ROM           */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map37_Sync()
+void Map37_Sync()
 {
   /* In 8K banks: PRG A17 is bit 2 of the latch; A16 is the MMC3's where
      bit 2 lets it through, and is high when bits 0 and 1 both are */
@@ -51,7 +51,7 @@ NES_MAPPER_SMALL void Map37_Sync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 37 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map37_Write( WORD wAddr, BYTE byData )
+void Map37_Write( WORD wAddr, BYTE byData )
 {
   Map4_Write( wAddr, byData );
 
@@ -63,7 +63,7 @@ NES_MAPPER_SMALL void Map37_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 37 Write to SRAM Function                                 */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map37_Sram( WORD wAddr, BYTE byData )
+void Map37_Sram( WORD wAddr, BYTE byData )
 {
   /* $A001 of the MMC3: bit 7 RAM on, bit 6 RAM read-only */
   if ( ( Map4_Regs[ 3 ] & 0xc0 ) == 0x80 )

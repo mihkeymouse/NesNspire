@@ -110,7 +110,7 @@ struct MapperTable_tag MapperTable[] =
   {  32, Map32_Init  },
   {  33, Map33_Init  },
   {  34, Map34_Init  },
-  {  35, Map90_Init  },   /* the J.Y. Company chip of mapper 90, on a board with 8K of RAM at $6000 ( which Map90 has ) */
+  {  35, Map209_Init },   /* the J.Y. Company chip of mapper 209, on a board with 8K of RAM at $6000 */
   {  36, Map36_Init  },
   {  37, Map37_Init  },
   {  38, Map38_Init  },

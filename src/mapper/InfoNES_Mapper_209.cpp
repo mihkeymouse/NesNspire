@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* The chip of mapper 90 on the boards that let it do all it can: VROM
    as name tables, a name table RAM page of its own for each of the four
    name tables, an outer bank, a multiplier. ( Mapper 90's boards have
@@ -323,5 +317,3 @@ void Map209_HSync()
   Map209_IRQ_Cnt = (BYTE)( dwValue >> dwBits );
   Map209_IRQ_Prescaler = (BYTE)( ( Map209_IRQ_Prescaler & ~dwMask ) | ( dwValue & dwMask ) );
 }
-
-#pragma GCC pop_options

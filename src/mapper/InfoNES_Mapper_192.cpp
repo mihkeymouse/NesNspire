@@ -24,7 +24,7 @@ BYTE Map192_Ram_Count;   /* how many are */
 /*  The MMC3's bank number for each 1K place of the pattern tables   */
 /*  ( also for mapper 197 )                                          */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map192_Mmc3_Chr( DWORD *pdwBank )
+void Map192_Mmc3_Chr( DWORD *pdwBank )
 {
   const int nSwap = Map4_Chr_Swap() ? 4 : 0;
 
@@ -41,7 +41,7 @@ MAP_SMALL void Map192_Mmc3_Chr( DWORD *pdwBank )
 /*-------------------------------------------------------------------*/
 /*  Mapper 192 Set PPU Banks Function                                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map192_Set_PPU_Banks()
+void Map192_Set_PPU_Banks()
 {
   DWORD adwBank[ 8 ];
 
@@ -71,7 +71,7 @@ MAP_SMALL void Map192_Set_PPU_Banks()
 /*-------------------------------------------------------------------*/
 /*  An MMC3 with pattern RAM in byCount banks from byFirst           */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map192_Start( BYTE byFirst, BYTE byCount )
+void Map192_Start( BYTE byFirst, BYTE byCount )
 {
   Map4_Init();
   MapperWrite = Map192_Write;
@@ -84,7 +84,7 @@ MAP_SMALL void Map192_Start( BYTE byFirst, BYTE byCount )
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 192                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map192_Init()
+void Map192_Init()
 {
   Map192_Start( 8, 4 );
   MapperInit = Map192_Init;
@@ -93,7 +93,7 @@ MAP_SMALL void Map192_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 192 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map192_Write( WORD wAddr, BYTE byData )
+void Map192_Write( WORD wAddr, BYTE byData )
 {
   Map4_Write( wAddr, byData );
 

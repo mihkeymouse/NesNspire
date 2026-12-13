@@ -17,7 +17,7 @@ BYTE Map52_Outer;
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 52                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map52_Init()
+void Map52_Init()
 {
   Map4_Init();
 
@@ -32,7 +32,7 @@ NES_MAPPER_SMALL void Map52_Init()
 /*-------------------------------------------------------------------*/
 /*  Set the MMC3's banks inside the game's part of the ROM           */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map52_Sync()
+void Map52_Sync()
 {
   /* PRG in 8K banks: bit 3 takes A17 from bit 0 instead of the MMC3;
      bits 1 and 2 are A18 and A19 */
@@ -51,7 +51,7 @@ NES_MAPPER_SMALL void Map52_Sync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 52 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map52_Write( WORD wAddr, BYTE byData )
+void Map52_Write( WORD wAddr, BYTE byData )
 {
   Map4_Write( wAddr, byData );
 
@@ -63,7 +63,7 @@ NES_MAPPER_SMALL void Map52_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 52 Write to SRAM Function                                 */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map52_Sram( WORD wAddr, BYTE byData )
+void Map52_Sram( WORD wAddr, BYTE byData )
 {
   /* $A001 of the MMC3: bit 7 RAM on, bit 6 RAM read-only */
   if ( !( Map52_Outer & 0x80 ) && ( Map4_Regs[ 3 ] & 0xc0 ) == 0x80 )

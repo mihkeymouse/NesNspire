@@ -17,7 +17,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 111                                            */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map111_Init()
+void Map111_Init()
 {
   Map0_Init();
 
@@ -31,7 +31,7 @@ NES_MAPPER_SMALL void Map111_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 111 Write to APU and to SRAM Function                     */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map111_Apu( WORD wAddr, BYTE byData )
+void Map111_Apu( WORD wAddr, BYTE byData )
 {
   /* $5000-$5FFF and $7000-$7FFF */
   if ( ( wAddr & 0xd000 ) != 0x5000 )

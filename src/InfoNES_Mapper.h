@@ -82,10 +82,13 @@ static inline BYTE *InfoNES_CramPage( DWORD dwPage )
 /* Translate the pointer to ChrBuf into the address of Pattern Table */ 
 #define PATTBL(a)      ( ( (a) - ChrBuf ) >> 2 )
 
-/* For a mapper's function: compiled for size. At -O3 a clone's write
-   function gets the whole MMC3 it calls copied into it, and every loop
-   over the eight pattern banks is written out eight times. */
-#define MAP_SMALL      __attribute__(( optimize( "Os" ) ))
+/* InfoNES_Mapper.cpp, and with it every mapper's file, is compiled for
+   size ( the Makefiles ): next to nothing in them runs more than a few
+   times a frame, and -O3 made a third more code of them ( a clone's write
+   function got the whole MMC3 it calls copied in, every loop over the eight
+   pattern banks was written out eight times ). MAP_FAST is for the few
+   functions that run every scanline or every tile of a common board. */
+#define MAP_FAST       __attribute__(( optimize( "O3" ) ))
 
 /*-------------------------------------------------------------------*/
 /*  Macros ( Mapper specific )                                       */

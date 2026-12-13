@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* Mapper 80's chip on a board where bit 7 of the two 2K pattern bank
    registers goes to the name table RAM: $7EF0 says which of its two
    pages is at $2000 and $2400, $7EF1 at $2800 and $2C00. The chip's
@@ -45,5 +39,3 @@ void Map207_Sram( WORD wAddr, BYTE byData )
   /* The banks: bit 7 is not a part of the number there either */
   Map80_Sram( wAddr, byData );
 }
-
-#pragma GCC pop_options

@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* One register at $8000-$FFFF: bits 2-7 the 16K of program, which is
    at $8000 and again at $C000, bits 0-1 the 8K of VROM. */
 
@@ -57,5 +51,3 @@ void Map203_Write( WORD wAddr, BYTE byData )
   Map203_Prg16( byData >> 2, byData >> 2 );
   Map203_Chr8( byData & 0x03 );
 }
-
-#pragma GCC pop_options

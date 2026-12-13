@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 ( mapper 4, all of it ) wired the other way: A10 is the
    chip's A0, and what it gets as data is the low byte of the address.
    What the game writes is not looked at.
@@ -34,5 +28,3 @@ void Map250_Write( WORD wAddr, BYTE byData )
   (void)byData;
   Map4_Write( ( wAddr & 0xe000 ) | ( ( wAddr >> 10 ) & 0x01 ), (BYTE)wAddr );
 }
-
-#pragma GCC pop_options

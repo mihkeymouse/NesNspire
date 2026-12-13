@@ -18,7 +18,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 190                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map190_Init()
+void Map190_Init()
 {
   /* A cartridge without a mapper, then what this board has */
   Map0_Init();
@@ -39,7 +39,7 @@ MAP_SMALL void Map190_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 190 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map190_Write( WORD wAddr, BYTE byData )
+void Map190_Write( WORD wAddr, BYTE byData )
 {
   if ( ( wAddr & 0xe000 ) == 0xa000 )
   {

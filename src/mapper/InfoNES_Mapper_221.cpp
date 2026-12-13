@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* Two registers written by address. $8000-$BFFF: bit 0 horizontal
    mirroring, bits 5-7 and 9 a 128K block of the program, bits 1 and 8
    how the block is used: 16K at $8000 and again at $C000, a 32K bank,
@@ -79,5 +73,3 @@ void Map221_Write( WORD wAddr, BYTE byData )
   }
   Map221_Sync();
 }
-
-#pragma GCC pop_options

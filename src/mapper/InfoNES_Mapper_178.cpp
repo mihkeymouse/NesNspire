@@ -26,7 +26,7 @@ BYTE Map178_Regs[ 4 ];
 /*-------------------------------------------------------------------*/
 /*  Set the banks from the registers                                 */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map178_Sync()
+void Map178_Sync()
 {
   DWORD dwLow = ( (DWORD)Map178_Regs[ 2 ] << 3 ) | ( Map178_Regs[ 1 ] & 7 );   /* in 16K */
   DWORD dwHigh;
@@ -58,7 +58,7 @@ MAP_SMALL void Map178_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 178                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map178_Init()
+void Map178_Init()
 {
   /* A cartridge without a mapper, then the registers: all 0 */
   Map0_Init();
@@ -73,7 +73,7 @@ MAP_SMALL void Map178_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 178 Write to APU Function ( $4800-$4FFF )                 */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map178_Apu( WORD wAddr, BYTE byData )
+void Map178_Apu( WORD wAddr, BYTE byData )
 {
   if ( ( wAddr & 0xf800 ) != 0x4800 )
     return;

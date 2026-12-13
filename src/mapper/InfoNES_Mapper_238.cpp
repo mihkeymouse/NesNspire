@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 ( mapper 4, all of it ) and a copy protection: a write to
    $4020-$7FFF keeps a number made from the two low bits written, and a
    read of that range gives it back. The NESdev wiki has no description
@@ -55,5 +49,3 @@ BYTE Map238_ReadApu( WORD wAddr )
 {
   return ( wAddr >= 0x4020 ) ? Map238_Reg : (BYTE)( wAddr >> 8 );
 }
-
-#pragma GCC pop_options

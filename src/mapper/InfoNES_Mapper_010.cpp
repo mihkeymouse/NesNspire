@@ -184,7 +184,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 10 PPU Function                                           */
 /*-------------------------------------------------------------------*/
-NES_HOT_IN( mapper ) void Map10_PPU( WORD wAddr )
+NES_HOT_IN( mapper ) MAP_FAST void Map10_PPU( WORD wAddr )
 {
   /* Control Latch Selector */ 
   switch ( wAddr & 0x3ff0 )

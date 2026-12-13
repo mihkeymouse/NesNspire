@@ -15,7 +15,7 @@
 /*-------------------------------------------------------------------*/
 /*  A program bank number as the two chips take it                   */
 /*-------------------------------------------------------------------*/
-MAP_SMALL static BYTE *Map198_Page( DWORD dwBank )
+static BYTE *Map198_Page( DWORD dwBank )
 {
   return ROMPAGE( ( dwBank & 0x40 ) ? ( 0x40 | ( dwBank & 0x0f ) ) : ( dwBank & 0x3f ) );
 }
@@ -23,7 +23,7 @@ MAP_SMALL static BYTE *Map198_Page( DWORD dwBank )
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 198                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map198_Init()
+void Map198_Init()
 {
   Map4_Init();
   MapperInit = Map198_Init;
@@ -34,7 +34,7 @@ MAP_SMALL void Map198_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 198 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map198_Write( WORD wAddr, BYTE byData )
+void Map198_Write( WORD wAddr, BYTE byData )
 {
   Map4_Write( wAddr, byData );
 

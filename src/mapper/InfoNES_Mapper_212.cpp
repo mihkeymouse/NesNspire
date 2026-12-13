@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* The address of a write to $8000-$FFFF is the register: bits 0-2 the
    16K of program ( at $8000 and at $C000 ) and the 8K of VROM, bit 3
    horizontal mirroring; with bit 14 set bits 1-2 are a 32K bank.
@@ -66,5 +60,3 @@ void Map212_Sram( WORD wAddr, BYTE byData )
   (void)byData;
   SRAM[ wAddr & 0x1fff ] = Map212_Pads( wAddr );
 }
-
-#pragma GCC pop_options

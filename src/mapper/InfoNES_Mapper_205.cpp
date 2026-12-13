@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 ( mapper 4's code and registers ) that sees one block of a
    bigger ROM: a write to $6000-$7FFF picks the block. Blocks 0 and 1
    are 256K of program and of VROM, blocks 2 and 3 are 128K. */
@@ -94,5 +88,3 @@ void Map205_Sram( WORD wAddr, BYTE byData )
   Map205_Block = byData & 0x03;
   Map205_Sync();
 }
-
-#pragma GCC pop_options

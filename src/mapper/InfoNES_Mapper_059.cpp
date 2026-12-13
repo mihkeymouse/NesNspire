@@ -18,7 +18,7 @@ BYTE Map59_Lock;
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 59                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map59_Init()
+void Map59_Init()
 {
   Map0_Init();
 
@@ -33,7 +33,7 @@ NES_MAPPER_SMALL void Map59_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 59 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map59_Write( WORD wAddr, BYTE byData )
+void Map59_Write( WORD wAddr, BYTE byData )
 {
   DWORD dwBank = ( wAddr >> 4 ) & 7;
 

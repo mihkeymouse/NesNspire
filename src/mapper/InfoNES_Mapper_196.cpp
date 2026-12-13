@@ -24,7 +24,7 @@ BYTE Map196_Prg;   /* bit 7: 32K banks are in use; bits 0-3: which */
 /*-------------------------------------------------------------------*/
 /*  Mapper 196 Set CPU Banks Function                                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map196_Set_CPU_Banks()
+void Map196_Set_CPU_Banks()
 {
   if ( Map196_Prg & 0x80 )
   {
@@ -40,7 +40,7 @@ MAP_SMALL void Map196_Set_CPU_Banks()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 196                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map196_Init()
+void Map196_Init()
 {
   Map4_Init();
   MapperInit = Map196_Init;
@@ -60,7 +60,7 @@ MAP_SMALL void Map196_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 196 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map196_Write( WORD wAddr, BYTE byData )
+void Map196_Write( WORD wAddr, BYTE byData )
 {
   WORD wA0;
 
@@ -86,7 +86,7 @@ MAP_SMALL void Map196_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  The 32K program bank ( writes to $4020-$7FFF )                   */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map196_Bank( WORD wAddr, BYTE byData )
+void Map196_Bank( WORD wAddr, BYTE byData )
 {
   if ( wAddr < 0x4020 )
     return;

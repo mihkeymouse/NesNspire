@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 ( mapper 4, all of it ) with a copy protection: until the
    game first writes to $8000, what it reads from the RAM at $6000 is
    XORed with the last value written to $A001.
@@ -72,5 +66,3 @@ void Map254_Sram( WORD wAddr, BYTE byData )
   if ( !Map254_Plain )
     SRAM[ wAddr & 0x1fff ] = byData ^ Map254_Mask;
 }
-
-#pragma GCC pop_options

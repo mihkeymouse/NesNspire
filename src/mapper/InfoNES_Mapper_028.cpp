@@ -21,7 +21,7 @@ BYTE Map28_Outer;       /* $81 */
 /*-------------------------------------------------------------------*/
 
 /* 16K of PRG at $8000 ( nSlot 0 ) or $C000 ( nSlot 1 ) */
-NES_MAPPER_SMALL void Map28_Prg16K( int nSlot, DWORD dwBank )
+void Map28_Prg16K( int nSlot, DWORD dwBank )
 {
   ROMBANK[ nSlot * 2 ]     = ROMPAGE( dwBank * 2 );
   ROMBANK[ nSlot * 2 + 1 ] = ROMPAGE( dwBank * 2 + 1 );
@@ -29,7 +29,7 @@ NES_MAPPER_SMALL void Map28_Prg16K( int nSlot, DWORD dwBank )
 
 /* 8K of the 32K of pattern RAM. These boards have no CHR ROM: the RAM
    is used and written whatever the header says. */
-NES_MAPPER_SMALL void Map28_Cram8K( DWORD dwBank )
+void Map28_Cram8K( DWORD dwBank )
 {
   for ( int nPage = 0; nPage < 8; ++nPage )
     PPUBANK[ nPage ] = CRAMPAGE( ( dwBank & 3 ) * 8 + nPage );
@@ -40,7 +40,7 @@ NES_MAPPER_SMALL void Map28_Cram8K( DWORD dwBank )
 /*-------------------------------------------------------------------*/
 /*  Set the PRG banks and the mirroring from the registers           */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map28_Sync()
+void Map28_Sync()
 {
   /* In 16K banks: the outer bank, and the low bits of it the game's own
      bank number may replace */
@@ -74,7 +74,7 @@ NES_MAPPER_SMALL void Map28_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 28                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map28_Init()
+void Map28_Init()
 {
   Map0_Init();
 
@@ -94,7 +94,7 @@ NES_MAPPER_SMALL void Map28_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 28 Write to APU Function                                  */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map28_Apu( WORD wAddr, BYTE byData )
+void Map28_Apu( WORD wAddr, BYTE byData )
 {
   if ( ( wAddr & 0xf000 ) == 0x5000 )
     Map28_Select = byData & 0x81;
@@ -103,7 +103,7 @@ NES_MAPPER_SMALL void Map28_Apu( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 28 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map28_Write( WORD wAddr, BYTE byData )
+void Map28_Write( WORD wAddr, BYTE byData )
 {
   switch ( Map28_Select )
   {

@@ -14,14 +14,6 @@
 
 BYTE Map12_Chr_High;
 
-/* The mappers that came with this one ( 12 to 111 ) are made small, not
-   fast: the file is compiled -O3, which unrolls every loop of eight banks
-   and copies the functions they share, the MMC3's among them, into each
-   of them. */
-#ifndef NES_MAPPER_SMALL
-#define NES_MAPPER_SMALL  __attribute__(( optimize( "Os" ) ))
-#endif
-
 /*-------------------------------------------------------------------*/
 /*  The MMC3's banks through a board's outer bank bits               */
 /*-------------------------------------------------------------------*/
@@ -31,7 +23,7 @@ BYTE Map12_Chr_High;
    then these, as they do when their latch changes. The bits the board
    adds to a CHR bank number are given for the PPU's $0000, $1000 and
    $1800: such a latch sits behind the MMC3 and sees the address only. */
-NES_MAPPER_SMALL void Map12_Mmc3_Prg( DWORD dwAnd, DWORD dwOr )
+void Map12_Mmc3_Prg( DWORD dwAnd, DWORD dwOr )
 {
   int nSwap = Map4_Prg_Swap() ? 2 : 0;
 
@@ -41,7 +33,7 @@ NES_MAPPER_SMALL void Map12_Mmc3_Prg( DWORD dwAnd, DWORD dwOr )
   ROMBANK[ 3 ]         = ROMPAGE( ( 0xff & dwAnd ) | dwOr );
 }
 
-NES_MAPPER_SMALL void Map12_Mmc3_Chr( DWORD dwAnd, DWORD dwOr0, DWORD dwOr4, DWORD dwOr6 )
+void Map12_Mmc3_Chr( DWORD dwAnd, DWORD dwOr0, DWORD dwOr4, DWORD dwOr6 )
 {
   DWORD dwBank[ 8 ];
   int nSwap = Map4_Chr_Swap() ? 4 : 0;
@@ -67,7 +59,7 @@ NES_MAPPER_SMALL void Map12_Mmc3_Chr( DWORD dwAnd, DWORD dwOr0, DWORD dwOr4, DWO
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 12                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map12_Init()
+void Map12_Init()
 {
   Map4_Init();
 
@@ -81,14 +73,14 @@ NES_MAPPER_SMALL void Map12_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 12 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map12_Sync()
+void Map12_Sync()
 {
   DWORD dwHigh = ( Map12_Chr_High & 0x10 ) << 4;
 
   Map12_Mmc3_Chr( 0xff, ( Map12_Chr_High & 0x01 ) << 8, dwHigh, dwHigh );
 }
 
-NES_MAPPER_SMALL void Map12_Write( WORD wAddr, BYTE byData )
+void Map12_Write( WORD wAddr, BYTE byData )
 {
   Map4_Write( wAddr, byData );
 
@@ -100,7 +92,7 @@ NES_MAPPER_SMALL void Map12_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 12 Write to APU Function                                  */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map12_Apu( WORD wAddr, BYTE byData )
+void Map12_Apu( WORD wAddr, BYTE byData )
 {
   if ( ( wAddr & 0xe100 ) == 0x4100 )
   {

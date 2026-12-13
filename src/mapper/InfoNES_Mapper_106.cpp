@@ -20,7 +20,7 @@ DWORD Map106_IRQ_Cnt;
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 106                                            */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map106_Init()
+void Map106_Init()
 {
   Map0_Init();
 
@@ -39,7 +39,7 @@ NES_MAPPER_SMALL void Map106_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 106 Write Function                                        */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map106_Write( WORD wAddr, BYTE byData )
+void Map106_Write( WORD wAddr, BYTE byData )
 {
   int nReg = wAddr & 0x0f;
 
@@ -83,7 +83,7 @@ NES_MAPPER_SMALL void Map106_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 106 H-Sync Function                                       */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map106_HSync()
+void Map106_HSync()
 {
   if ( Map106_IRQ_Cnt != 0xffff && ( Map106_IRQ_Cnt += STEP_PER_SCANLINE ) > 0xffff )
     Map106_IRQ_Cnt = 0xffff;

@@ -12,7 +12,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 29                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map29_Init()
+void Map29_Init()
 {
   Map0_Init();
 
@@ -27,7 +27,7 @@ NES_MAPPER_SMALL void Map29_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 29 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map29_Write( WORD wAddr, BYTE byData )
+void Map29_Write( WORD wAddr, BYTE byData )
 {
   Map28_Prg16K( 0, ( byData >> 2 ) & 0x07 );
   Map28_Cram8K( byData );

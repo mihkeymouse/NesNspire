@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* What is left of mapper 19's chip without its interrupt counter, its
    sound and its VROM name tables: eight 1K pattern banks ( $8000-$BFFF,
    a register every $800 ) and three 8K program banks ( $E000, $E800,
@@ -65,5 +59,3 @@ void Map210_Write( WORD wAddr, BYTE byData )
       break;
   }
 }
-
-#pragma GCC pop_options

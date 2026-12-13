@@ -17,7 +17,7 @@
 /*-------------------------------------------------------------------*/
 /*  16K of PRG, or of nothing where the ROM has ended                */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map63_Prg16K( int nSlot, DWORD dwBank )
+void Map63_Prg16K( int nSlot, DWORD dwBank )
 {
   if ( dwBank < NesHeader.byRomSize )
   {
@@ -33,7 +33,7 @@ NES_MAPPER_SMALL void Map63_Prg16K( int nSlot, DWORD dwBank )
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 63                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map63_Init()
+void Map63_Init()
 {
   Map0_Init();
 
@@ -49,7 +49,7 @@ NES_MAPPER_SMALL void Map63_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 63 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map63_Write( WORD wAddr, BYTE byData )
+void Map63_Write( WORD wAddr, BYTE byData )
 {
   DWORD dwBank = ( wAddr >> 2 ) & ( MapperSub == 1 ? 0x7f : 0xff );
 

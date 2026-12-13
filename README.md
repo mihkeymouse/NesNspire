@@ -50,6 +50,22 @@ Simply copy over nesnspire.tns to your calculator, and place your ROMS in the sa
 NesNspire is a free, open-source project and is not affiliated with, nor endorsed by, Nintendo. All trademarks are the property of their respective owners.
 This software is provided "as-is." I cannot be held responsible for any copyright infringement committed by the end-user. It is the user's sole responsibility to ensure they have the legal right to use the ROM files they load into the software.
 
+## Mappers
+239 of the iNES mapper numbers 0 to 255 are there. The ones that are not:
+
+| Number | Why not |
+|---|---|
+| 20 | the Famicom Disk System: a disk drive, not a cartridge board |
+| 53, 124, 127 | no description of the board to build from |
+| 54, 84, 98, 102, 220, 239, 247 | no board behind the number (unused, withdrawn, or an emulator's own) |
+| 168 | Racermate Challenge II: needs its exercise bike |
+| 169, 170, 171, 175, 186 | not written: little or nothing to build from, or hardware other than a cartridge |
+
+Numbers above 255 (NES 2.0) are not there. The sound chips some cartridges carry (VRC6, VRC7, Sunsoft 5B,
+Namco 163, MMC5) are silent: such games play with the console's own five channels. Most of the less common
+boards were written from the [NESdev wiki](https://www.nesdev.org/wiki/Mapper)'s descriptions and have been
+checked against those, not played with their cartridges.
+
 ## Contributing
 This project is still a work-in-progress, as such, expect bugs to popup from time to time. Feel free to contribute to this project by submitting a pull request!
 

@@ -18,7 +18,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 55                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map55_Init()
+void Map55_Init()
 {
   /* The first 32K of PRG and the 8K of CHR */
   Map0_Init();
@@ -33,7 +33,7 @@ NES_MAPPER_SMALL void Map55_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 55 Write to SRAM Function                                 */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map55_Sram( WORD wAddr, BYTE byData )
+void Map55_Sram( WORD wAddr, BYTE byData )
 {
   /* The core has written the byte to SRAM[] already */
   wAddr &= 0x1fff;

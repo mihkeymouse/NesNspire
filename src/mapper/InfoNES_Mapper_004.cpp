@@ -96,7 +96,7 @@ void Map4_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 Write Function                                          */
 /*-------------------------------------------------------------------*/
-void Map4_Write( WORD wAddr, BYTE byData )
+MAP_FAST void Map4_Write( WORD wAddr, BYTE byData )
 {
   DWORD dwBankNum;
 
@@ -231,7 +231,7 @@ void Map4_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 H-Sync Function                                         */
 /*-------------------------------------------------------------------*/
-NES_HOT_IN( mapper ) void Map4_HSync()
+NES_HOT_IN( mapper ) MAP_FAST void Map4_HSync()
 {
 /*
  *  Callback at HSync
@@ -266,7 +266,7 @@ NES_HOT_IN( mapper ) void Map4_HSync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 Set CPU Banks Function                                  */
 /*-------------------------------------------------------------------*/
-void Map4_Set_CPU_Banks()
+MAP_FAST void Map4_Set_CPU_Banks()
 {
   if ( Map4_Prg_Swap() )
   {
@@ -285,7 +285,7 @@ void Map4_Set_CPU_Banks()
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 Set PPU Banks Function                                  */
 /*-------------------------------------------------------------------*/
-void Map4_Set_PPU_Banks()
+MAP_FAST void Map4_Set_PPU_Banks()
 {
   if ( NesHeader.byVRomSize > 0 )
   {

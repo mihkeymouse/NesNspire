@@ -10,7 +10,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 38                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map38_Init()
+void Map38_Init()
 {
   Map0_Init();
 
@@ -23,7 +23,7 @@ NES_MAPPER_SMALL void Map38_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 38 Write to SRAM Function                                 */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map38_Sram( WORD wAddr, BYTE byData )
+void Map38_Sram( WORD wAddr, BYTE byData )
 {
   if ( wAddr & 0x1000 )
   {

@@ -20,7 +20,7 @@ BYTE Map103_Rom;        /* $F000 bit 4: ROM, not RAM */
 /*-------------------------------------------------------------------*/
 /*  Show RAM or ROM                                                  */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map103_Sync()
+void Map103_Sync()
 {
   if ( Map103_Rom )
   {
@@ -39,7 +39,7 @@ NES_MAPPER_SMALL void Map103_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 103                                            */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map103_Init()
+void Map103_Init()
 {
   Map0_Init();
 
@@ -63,7 +63,7 @@ NES_MAPPER_SMALL void Map103_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 103 Write Function                                        */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map103_Write( WORD wAddr, BYTE byData )
+void Map103_Write( WORD wAddr, BYTE byData )
 {
   /* The RAM over the ROM */
   if ( wAddr >= 0xb800 && wAddr < 0xd800 )

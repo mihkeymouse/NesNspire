@@ -20,7 +20,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 174                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map174_Init()
+void Map174_Init()
 {
   /* A cartridge without a mapper, then what this board adds */
   Map0_Init();
@@ -34,7 +34,7 @@ MAP_SMALL void Map174_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 174 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map174_Write( WORD wAddr, BYTE byData )
+void Map174_Write( WORD wAddr, BYTE byData )
 {
   DWORD dwLow = ( wAddr >> 3 ) & 0x0e;    /* the 16K bank in 8K pages */
   DWORD dwHigh = dwLow;

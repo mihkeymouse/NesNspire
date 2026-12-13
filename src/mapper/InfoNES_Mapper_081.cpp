@@ -11,7 +11,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 81                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map81_Init()
+void Map81_Init()
 {
   Map0_Init();
 
@@ -26,7 +26,7 @@ NES_MAPPER_SMALL void Map81_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 81 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map81_Write( WORD wAddr, BYTE byData )
+void Map81_Write( WORD wAddr, BYTE byData )
 {
   Map28_Prg16K( 0, ( wAddr >> 2 ) & 3 );
   Map36_Chr8K( wAddr & 3 );

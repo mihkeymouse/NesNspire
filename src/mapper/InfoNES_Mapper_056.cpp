@@ -24,7 +24,7 @@ DWORD Map56_IRQ_Cnt;
 /*-------------------------------------------------------------------*/
 /*  Set the PRG banks                                                */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map56_Sync()
+void Map56_Sync()
 {
   ROMBANK0 = ROMPAGE( Map56_Prg[ 0 ] );
   ROMBANK1 = ROMPAGE( Map56_Prg[ 1 ] );
@@ -35,7 +35,7 @@ NES_MAPPER_SMALL void Map56_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 56                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map56_Init()
+void Map56_Init()
 {
   Map0_Init();
 
@@ -55,7 +55,7 @@ NES_MAPPER_SMALL void Map56_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 56 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map56_Write( WORD wAddr, BYTE byData )
+void Map56_Write( WORD wAddr, BYTE byData )
 {
   int nShift = ( ( wAddr >> 12 ) & 3 ) * 4;
 
@@ -111,7 +111,7 @@ NES_MAPPER_SMALL void Map56_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 56 H-Sync Function                                        */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map56_HSync()
+void Map56_HSync()
 {
   /* Counts up; the interrupt comes when it runs over, and stops it */
   if ( Map56_IRQ_Enable && ( Map56_IRQ_Cnt += STEP_PER_SCANLINE ) >= 0xffff )

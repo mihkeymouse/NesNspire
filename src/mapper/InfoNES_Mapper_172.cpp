@@ -19,7 +19,7 @@ BYTE Map172_Mode;     /* $4103: 1 = a write to $4100 counts up */
 /*-------------------------------------------------------------------*/
 /*  One 8K pattern bank ( also for mappers 173 and 174 )             */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map172_Set_Chr( DWORD dwBank )
+void Map172_Set_Chr( DWORD dwBank )
 {
   for ( int nPage = 0; nPage < 8; ++nPage )
     PPUBANK[ nPage ] = VROMPAGE( ( dwBank << 3 ) + nPage );
@@ -29,7 +29,7 @@ MAP_SMALL void Map172_Set_Chr( DWORD dwBank )
 /*-------------------------------------------------------------------*/
 /*  Bits 0-5 in reverse order                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL static BYTE Map172_Reverse( BYTE byData )
+static BYTE Map172_Reverse( BYTE byData )
 {
   BYTE byRet = 0;
 
@@ -42,7 +42,7 @@ MAP_SMALL static BYTE Map172_Reverse( BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 172                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map172_Init()
+void Map172_Init()
 {
   /* A cartridge without a mapper ( the program, pattern bank 0 ), then
      what this board adds */
@@ -61,7 +61,7 @@ MAP_SMALL void Map172_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 172 Write to APU Function ( $4100-$4103, mask $E103 )     */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map172_Apu( WORD wAddr, BYTE byData )
+void Map172_Apu( WORD wAddr, BYTE byData )
 {
   byData = Map172_Reverse( byData );
 
@@ -91,7 +91,7 @@ MAP_SMALL void Map172_Apu( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 172 Read from APU Function                                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL BYTE Map172_ReadApu( WORD wAddr )
+BYTE Map172_ReadApu( WORD wAddr )
 {
   /* The register, its two high bits inverted on request; bits 6 and 7
      are not driven */
@@ -104,7 +104,7 @@ MAP_SMALL BYTE Map172_ReadApu( WORD wAddr )
 /*-------------------------------------------------------------------*/
 /*  Mapper 172 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map172_Write( WORD wAddr, BYTE byData )
+void Map172_Write( WORD wAddr, BYTE byData )
 {
   /* The register goes to the output pins, whatever is written; this
      board also switches the mirroring with the invert bit */

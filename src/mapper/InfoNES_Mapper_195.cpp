@@ -19,18 +19,18 @@
 /*-------------------------------------------------------------------*/
 #define Map195_Ram( a )  DRAM[ 0x8000 + ( (a) & 0x0fff ) ]
 
-MAP_SMALL void Map195_Apu( WORD wAddr, BYTE byData )
+void Map195_Apu( WORD wAddr, BYTE byData )
 {
   if ( wAddr >= 0x5000 )
     Map195_Ram( wAddr ) = byData;
 }
 
-MAP_SMALL BYTE Map195_ReadApu( WORD wAddr )
+BYTE Map195_ReadApu( WORD wAddr )
 {
   return ( wAddr >= 0x5000 ) ? Map195_Ram( wAddr ) : ( wAddr >> 8 );
 }
 
-MAP_SMALL void Map195_Ram_Init()
+void Map195_Ram_Init()
 {
   InfoNES_MemorySet( DRAM, 0, DRAM_SIZE );
   MapperApu = Map195_Apu;
@@ -40,7 +40,7 @@ MAP_SMALL void Map195_Ram_Init()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 195                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map195_Init()
+void Map195_Init()
 {
   Map192_Start( 0, 4 );
   MapperInit = Map195_Init;

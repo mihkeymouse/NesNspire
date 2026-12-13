@@ -44,7 +44,7 @@ build/speed/nes-arm-c: CPU :=
 build/speed/nes-arm build/speed/nes-arm-c: $(DEPS) src/K6502_arm.S
 	@mkdir -p build/speed
 	arm-none-eabi-gcc -marm -march=armv5te -O2 -fno-builtin -c tests/newlib_shim.c -o build/speed/newlib_shim.o
-	arm-none-eabi-g++ $(ARM_FLAGS) -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o build/speed/mapper.o
+	arm-none-eabi-g++ $(ARM_FLAGS:-O3=-Os) -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o build/speed/mapper.o
 	@tools/check_mapper_state.sh arm-none-eabi-nm build/speed/mapper.o
 	arm-none-eabi-g++ $(ARM_FLAGS) $(CPU_PROFILE) -specs=rdimon.specs -Wl,--gc-sections -o $@ tests/host_main.cpp $(filter-out src/InfoNES_Mapper.cpp,$(CORE)) $(CPU) build/speed/mapper.o build/speed/newlib_shim.o
 

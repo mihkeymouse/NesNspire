@@ -15,7 +15,7 @@ WORD Map27_Chr[ 8 ];
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 27                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map27_Init()
+void Map27_Init()
 {
   Map23_Init();
 
@@ -30,7 +30,7 @@ NES_MAPPER_SMALL void Map27_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 27 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map27_Write( WORD wAddr, BYTE byData )
+void Map27_Write( WORD wAddr, BYTE byData )
 {
   /* A15-A12 and A3-A0 are decoded; no register has A2 or A3 set */
   if ( wAddr & 0x000c )

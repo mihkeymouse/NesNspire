@@ -100,8 +100,9 @@ $(TARGET).elf: $(OBJS) $(USBPAD_OBJ) $(BT_LIB)
 
 # The mapper file's variables stay in the order written: a save state keeps what lies between its two marks
 # (src/NES_State.cpp), and the check fails the build if a variable is outside them.
+# It is compiled for size (InfoNES_Mapper.h, MAP_FAST: the few functions that are not).
 src/InfoNES_Mapper.o: src/InfoNES_Mapper.cpp
-	$(CXX) $(CXXFLAGS) -fno-toplevel-reorder -c $< -o $@
+	$(CXX) $(CXXFLAGS:-O3=-Os) -fno-toplevel-reorder -c $< -o $@
 	tools/check_mapper_state.sh arm-none-eabi-nm $@
 
 $(DEV)/%.o: $(DEV)/%.c | $(BUILD_ID)

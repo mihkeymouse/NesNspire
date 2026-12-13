@@ -26,7 +26,7 @@ BYTE Map197_Outer;   /* submapper 3's register */
 /*-------------------------------------------------------------------*/
 /*  Set the banks, after Map4 has set its own                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map197_Sync()
+void Map197_Sync()
 {
   static const BYTE abyPlace[ 3 ][ 4 ] = { { 0, 1, 4, 5 }, { 2, 3, 6, 7 }, { 0, 3, 4, 7 } };
   const BYTE *pbyPlace = abyPlace[ ( MapperSub == 1 || MapperSub == 2 ) ? MapperSub : 0 ];
@@ -55,7 +55,7 @@ MAP_SMALL void Map197_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 197                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map197_Init()
+void Map197_Init()
 {
   Map4_Init();
   MapperInit = Map197_Init;
@@ -70,7 +70,7 @@ MAP_SMALL void Map197_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 197 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map197_Write( WORD wAddr, BYTE byData )
+void Map197_Write( WORD wAddr, BYTE byData )
 {
   Map4_Write( wAddr, byData );
 
@@ -82,7 +82,7 @@ MAP_SMALL void Map197_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 197 Write to SRAM Function ( submapper 3 )                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map197_Sram( WORD wAddr, BYTE byData )
+void Map197_Sram( WORD wAddr, BYTE byData )
 {
   /* $A001: bit 7 enables the RAM, bit 6 protects it */
   if ( ( Map4_Regs[ 3 ] & 0xc0 ) == 0x80 )

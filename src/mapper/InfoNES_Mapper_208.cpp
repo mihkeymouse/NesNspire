@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 ( mapper 4's code ) for the pattern banks and the scanline
    counter only. The program is one 32K bank, picked with the mirroring
    by a register at $4800-$4FFF and $6800-$6FFF, and there is a copy
@@ -119,5 +113,3 @@ BYTE Map208_ReadApu( WORD wAddr )
     return Map208_Prot[ wAddr & 0x03 ];
   return (BYTE)( wAddr >> 8 );
 }
-
-#pragma GCC pop_options

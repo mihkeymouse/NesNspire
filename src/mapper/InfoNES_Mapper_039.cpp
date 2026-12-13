@@ -11,7 +11,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 39                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map39_Init()
+void Map39_Init()
 {
   Map241_Init();
 
@@ -22,7 +22,7 @@ NES_MAPPER_SMALL void Map39_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 39 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map39_Write( WORD wAddr, BYTE byData )
+void Map39_Write( WORD wAddr, BYTE byData )
 {
   Map241_Write( 0x8000, byData );
 }

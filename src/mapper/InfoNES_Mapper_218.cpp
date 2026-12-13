@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* A cartridge with a program ROM and nothing else: the console's 2K of
    name table RAM is the pattern memory as well. Which of its two pages
    an address gets is one PPU address line, wired on the board and told
@@ -48,5 +42,3 @@ void Map218_VSync()
   }
   ChrBufUpdate = 0xff;
 }
-
-#pragma GCC pop_options

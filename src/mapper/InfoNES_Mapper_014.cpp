@@ -17,7 +17,7 @@ BYTE Map14_Mirror;
 /*-------------------------------------------------------------------*/
 /*  Set the banks of the chip that is switched on                    */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map14_Sync()
+void Map14_Sync()
 {
   /* Bank bit 8 for the PPU's $0000-$0FFF, $1000-$17FF and $1800-$1FFF */
   DWORD dwOr0 = ( Map14_Mode & 0x08 ) << 5;
@@ -50,7 +50,7 @@ NES_MAPPER_SMALL void Map14_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 14                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map14_Init()
+void Map14_Init()
 {
   /* The MMC3 as it starts, then the VRC2 in front of it */
   Map4_Init();
@@ -69,7 +69,7 @@ NES_MAPPER_SMALL void Map14_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 14 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map14_Write( WORD wAddr, BYTE byData )
+void Map14_Write( WORD wAddr, BYTE byData )
 {
   /* The latch lies on top of a register of either chip */
   if ( wAddr == 0xa131 )

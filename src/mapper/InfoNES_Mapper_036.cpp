@@ -18,7 +18,7 @@ BYTE Map36_Increment;   /* $4103 */
 /*-------------------------------------------------------------------*/
 /*  8K of CHR ROM ( also for 38, 59, 81 )                            */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map36_Chr8K( DWORD dwBank )
+void Map36_Chr8K( DWORD dwBank )
 {
   for ( int nPage = 0; nPage < 8; ++nPage )
     PPUBANK[ nPage ] = VROMPAGE( dwBank * 8 + nPage );
@@ -28,7 +28,7 @@ NES_MAPPER_SMALL void Map36_Chr8K( DWORD dwBank )
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 36                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map36_Init()
+void Map36_Init()
 {
   /* The first 32K of PRG and 8K of CHR */
   Map0_Init();
@@ -45,7 +45,7 @@ NES_MAPPER_SMALL void Map36_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 36 Write to APU Function                                  */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map36_Apu( WORD wAddr, BYTE byData )
+void Map36_Apu( WORD wAddr, BYTE byData )
 {
   if ( ( wAddr & 0xe200 ) == 0x4200 )
     Map36_Chr8K( byData & 0x0f );
@@ -72,7 +72,7 @@ NES_MAPPER_SMALL void Map36_Apu( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 36 Read from APU Function                                 */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL BYTE Map36_ReadApu( WORD wAddr )
+BYTE Map36_ReadApu( WORD wAddr )
 {
   BYTE byData = wAddr >> 8;
 
@@ -85,7 +85,7 @@ NES_MAPPER_SMALL BYTE Map36_ReadApu( WORD wAddr )
 /*-------------------------------------------------------------------*/
 /*  Mapper 36 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map36_Write( WORD wAddr, BYTE byData )
+void Map36_Write( WORD wAddr, BYTE byData )
 {
   Map28_Prg16K( 0, Map36_RR * 2 );
   Map28_Prg16K( 1, Map36_RR * 2 + 1 );

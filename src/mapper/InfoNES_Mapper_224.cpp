@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 clone ( mapper 4's code and registers ) for 1024K of program:
    bit 2 of a register at $5000 picks the 512K half. The NESdev wiki
    only says that the chip is the one of NES 2.0 mapper 268, whose other
@@ -61,5 +55,3 @@ void Map224_Apu( WORD wAddr, BYTE byData )
     Map224_Sync();
   }
 }
-
-#pragma GCC pop_options

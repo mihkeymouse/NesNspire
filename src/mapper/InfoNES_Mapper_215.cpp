@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* An MMC3 ( mapper 4's code and registers ) whose eight register
    addresses, and the register numbers written to $8000, are swapped
    round by a pattern the game picks at $5007. $5001 is an outer bank
@@ -134,5 +128,3 @@ void Map215_Apu( WORD wAddr, BYTE byData )
   }
   Map215_Sync();
 }
-
-#pragma GCC pop_options

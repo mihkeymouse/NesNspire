@@ -4,12 +4,6 @@
 /*                                                                   */
 /*===================================================================*/
 
-/* Compiled for size, to the end of this file: nothing here is run often,
-   and -O3 makes three times the code of it ( every loop unrolled, every
-   function it calls copied in ). */
-#pragma GCC push_options
-#pragma GCC optimize ( "Os" )
-
 /* Mapper 252's board ( a VRC4 clone, the chip's A0 and A1 on the CPU's
    A2 and A3; its code is used for the program banks and the interrupt
    counter ) with 2K of pattern RAM beside the VROM: the pattern bank
@@ -97,5 +91,3 @@ void Map253_Write( WORD wAddr, BYTE byData )
     Map253_Sync();
   }
 }
-
-#pragma GCC pop_options

@@ -22,7 +22,7 @@ BYTE Map173_Out;      /* the register as last latched by $8000-$FFFF */
 /*-------------------------------------------------------------------*/
 /*  The pattern bank from the output latch and the invert bit        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map173_Sync()
+void Map173_Sync()
 {
   Map172_Set_Chr( ( Map173_Out & 1 ) | ( Map173_Invert ? 0 : 2 ) | ( ( Map173_Out & 2 ) << 1 ) );
 }
@@ -30,7 +30,7 @@ MAP_SMALL void Map173_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 173                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map173_Init()
+void Map173_Init()
 {
   /* A cartridge without a mapper, then what this board adds */
   Map0_Init();
@@ -47,7 +47,7 @@ MAP_SMALL void Map173_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 173 Write to APU Function ( $4100-$4103, mask $E103 )     */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map173_Apu( WORD wAddr, BYTE byData )
+void Map173_Apu( WORD wAddr, BYTE byData )
 {
   switch ( wAddr & 0xe103 )
   {
@@ -77,7 +77,7 @@ MAP_SMALL void Map173_Apu( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 173 Read from APU Function ( $4100, mask $E100 )          */
 /*-------------------------------------------------------------------*/
-MAP_SMALL BYTE Map173_ReadApu( WORD wAddr )
+BYTE Map173_ReadApu( WORD wAddr )
 {
   /* The register and S xor invert; bits 4-7 are not driven */
   if ( ( wAddr & 0xe100 ) == 0x4100 )
@@ -88,7 +88,7 @@ MAP_SMALL BYTE Map173_ReadApu( WORD wAddr )
 /*-------------------------------------------------------------------*/
 /*  Mapper 173 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map173_Write( WORD wAddr, BYTE byData )
+void Map173_Write( WORD wAddr, BYTE byData )
 {
   /* The register goes to the output pins, whatever is written */
   Map173_Out = Map173_R;

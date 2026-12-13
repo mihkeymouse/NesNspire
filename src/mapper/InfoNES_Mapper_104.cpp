@@ -23,7 +23,7 @@ BYTE Map104_Hold;       /* frames left of the moment after power on */
 /*-------------------------------------------------------------------*/
 /*  Set the PRG banks                                                */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map104_Sync()
+void Map104_Sync()
 {
   DWORD dwGame = ( Map104_Outer & 0x07 ) << 4;
 
@@ -34,7 +34,7 @@ NES_MAPPER_SMALL void Map104_Sync()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 104                                            */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map104_Init()
+void Map104_Init()
 {
   Map0_Init();
 
@@ -51,7 +51,7 @@ NES_MAPPER_SMALL void Map104_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 104 Write Function                                        */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map104_Write( WORD wAddr, BYTE byData )
+void Map104_Write( WORD wAddr, BYTE byData )
 {
   if ( wAddr >= 0xc000 )
     Map104_Inner = byData & 0x0f;
@@ -64,7 +64,7 @@ NES_MAPPER_SMALL void Map104_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 104 V-Sync Function                                       */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map104_VSync()
+void Map104_VSync()
 {
   if ( Map104_Hold )
     --Map104_Hold;

@@ -133,7 +133,7 @@ void Map0_VSync()
 /*-------------------------------------------------------------------*/
 NES_HOT_PIECE( mapper, 2368 )
 
-NES_HOT_IN( mapper ) void Map0_HSync()
+NES_HOT_IN( mapper ) MAP_FAST void Map0_HSync()
 {
 /*
  *  Dummy Callback at HSync
@@ -154,7 +154,7 @@ NES_HOT_IN( mapper ) void Map0_HSync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 0 PPU Function                                            */
 /*-------------------------------------------------------------------*/
-NES_HOT_IN( mapper ) void Map0_PPU( WORD wAddr )
+NES_HOT_IN( mapper ) MAP_FAST void Map0_PPU( WORD wAddr )
 {
 /*
  *  Dummy Callback at PPU
@@ -165,7 +165,7 @@ NES_HOT_IN( mapper ) void Map0_PPU( WORD wAddr )
 /*-------------------------------------------------------------------*/
 /*  Mapper 0 Rendering Screen Function                               */
 /*-------------------------------------------------------------------*/
-NES_HOT_IN( mapper ) void Map0_RenderScreen( BYTE byMode )
+NES_HOT_IN( mapper ) MAP_FAST void Map0_RenderScreen( BYTE byMode )
 {
 /*
  *  Dummy Callback at Rendering Screen

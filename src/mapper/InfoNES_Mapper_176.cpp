@@ -50,17 +50,17 @@ BYTE Map176_Cram_Mask;    /* the pattern RAM's size in 1K pages, less one */
 /* Four banks, in DRAM. A cartridge whose header says battery has the
    core's 8K and nothing else: the core reads and writes that without
    asking the mapper, so every bank is the same one then. */
-MAP_SMALL BYTE *Map176_Ram_Page( DWORD dwBank )
+BYTE *Map176_Ram_Page( DWORD dwBank )
 {
   return ROM_SRAM ? SRAM : &DRAM[ ( dwBank & 3 ) << 13 ];
 }
 
-MAP_SMALL void Map176_Sram( WORD wAddr, BYTE byData )
+void Map176_Sram( WORD wAddr, BYTE byData )
 {
   SRAMBANK[ wAddr & 0x1fff ] = byData;
 }
 
-MAP_SMALL void Map176_Ram_Init()
+void Map176_Ram_Init()
 {
   InfoNES_MemorySet( DRAM, 0, DRAM_SIZE );
   MapperSram = Map176_Sram;
@@ -70,7 +70,7 @@ MAP_SMALL void Map176_Ram_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 176 Set CPU Banks Function                                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map176_Set_CPU_Banks()
+void Map176_Set_CPU_Banks()
 {
   const BYTE byMode = Map176_Regs[ 0 ] & 7;
   const int bExt = Map176_Ext();
@@ -142,7 +142,7 @@ MAP_SMALL void Map176_Set_CPU_Banks()
 /*-------------------------------------------------------------------*/
 /*  Mapper 176 Set PPU Banks Function                                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map176_Set_PPU_Banks()
+void Map176_Set_PPU_Banks()
 {
   /* The MMC3 register behind each 1K place: as an MMC3, extended mode */
   static const BYTE abyReg[ 2 ][ 8 ] = { { 0, 0, 1, 1, 2, 3, 4, 5 }, { 0, 10, 1, 11, 2, 3, 4, 5 } };
@@ -208,7 +208,7 @@ MAP_SMALL void Map176_Set_PPU_Banks()
 /*-------------------------------------------------------------------*/
 /*  Mirroring and work RAM from $A000 and $A001                      */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map176_Set_Mirror_Ram()
+void Map176_Set_Mirror_Ram()
 {
   static const BYTE abyType[ 4 ] = { 1, 0, 3, 2 };   /* vertical, horizontal, one screen */
 
@@ -219,7 +219,7 @@ MAP_SMALL void Map176_Set_Mirror_Ram()
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 176                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map176_Init()
+void Map176_Init()
 {
   static const BYTE abyMmc3[ 12 ] = { 0, 2, 4, 5, 6, 7, 0, 1, 0xfe, 0xff, 0xff, 0xff };
   int nIdx;
@@ -277,7 +277,7 @@ MAP_SMALL void Map176_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 176 Write to APU Function ( $4800, $5000-$5FFF )          */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map176_Apu( WORD wAddr, BYTE byData )
+void Map176_Apu( WORD wAddr, BYTE byData )
 {
   if ( wAddr < 0x5000 )
   {
@@ -303,7 +303,7 @@ MAP_SMALL void Map176_Apu( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 176 Read from APU Function                                */
 /*-------------------------------------------------------------------*/
-MAP_SMALL BYTE Map176_ReadApu( WORD wAddr )
+BYTE Map176_ReadApu( WORD wAddr )
 {
   if ( wAddr >= 0x5000 && Map176_Ram_Ext() && !( Map176_Ram & 0x40 ) )
     return Map176_Ram_Page( 2 )[ 0x1000 | ( wAddr & 0x0fff ) ];
@@ -313,7 +313,7 @@ MAP_SMALL BYTE Map176_ReadApu( WORD wAddr )
 /*-------------------------------------------------------------------*/
 /*  Mapper 176 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map176_Write( WORD wAddr, BYTE byData )
+void Map176_Write( WORD wAddr, BYTE byData )
 {
   /* Every write is taken by the UNROM and CNROM latch */
   Map176_Latch = byData;

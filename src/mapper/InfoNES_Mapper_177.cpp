@@ -18,7 +18,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 177                                            */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map177_Init()
+void Map177_Init()
 {
   /* A cartridge without a mapper ( the first 32K ), then the register */
   Map0_Init();
@@ -30,7 +30,7 @@ MAP_SMALL void Map177_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 177 Write Function                                        */
 /*-------------------------------------------------------------------*/
-MAP_SMALL void Map177_Write( WORD wAddr, BYTE byData )
+void Map177_Write( WORD wAddr, BYTE byData )
 {
   const DWORD dwPage = (DWORD)( byData & 0x1f ) << 2;
 

@@ -18,7 +18,7 @@
 /*-------------------------------------------------------------------*/
 /*  Initialize Mapper 30                                             */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map30_Init()
+void Map30_Init()
 {
   Map0_Init();
 
@@ -33,7 +33,7 @@ NES_MAPPER_SMALL void Map30_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 30 Write Function                                         */
 /*-------------------------------------------------------------------*/
-NES_MAPPER_SMALL void Map30_Write( WORD wAddr, BYTE byData )
+void Map30_Write( WORD wAddr, BYTE byData )
 {
   /* On a board that can write its flash ROM ( the battery bit, or what
      the submapper says ) the register is at $C000-$FFFF only: $8000-$BFFF
