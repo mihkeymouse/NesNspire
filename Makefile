@@ -89,8 +89,11 @@ $(COLD_OBJS): CXXFLAGS := $(CXXFLAGS:-O3=-Os)
 .PHONY: all clean FORCE
 all: $(TARGET).tns
 
+# The program file is compressed (zlib; Ndless's own loader unpacks it, as it does the owner's gpSP and
+# PocketSNES): a little over half the size. The settings NesNspire keeps behind the program in its file
+# (src/ndless/menu/nes_selfstore.h) lie after what the loader reads.
 $(TARGET).tns: $(TARGET).elf
-	$(GENZEHN) --input $^ --output $(TARGET).zehn --name $(TARGET)
+	$(GENZEHN) --input $^ --output $(TARGET).zehn --name $(TARGET) --compress
 	$(MAKE_PRG) $(TARGET).zehn $@
 
 $(TARGET).elf: $(OBJS) $(USBPAD_OBJ) $(BT_LIB)
