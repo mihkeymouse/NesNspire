@@ -44,13 +44,15 @@ static void machine()
   F |= 0x04;
 }
 
-/* A 6502 handler for the game's IRQ vector at $DF00: counts in $F0, reads $4030 ( which takes the timer's
-   interrupt back ), and with $F1 set also takes a drive byte from $4031 into $0200,Y */
+/* A 6502 handler for the game's IRQ vector at $DF00: counts in $F0 / $F2, reads $4030 ( which takes the
+   timer's interrupt back ), and with $F1 set also takes a drive byte from $4031 into $0200,Y */
 static void irq_handler()
 {
   static const BYTE aby[] = {
     0x48,                   /* PHA */
     0xe6, 0xf0,             /* INC $F0 */
+    0xd0, 0x02,             /* BNE +2 */
+    0xe6, 0xf2,             /* INC $F2 */
     0xad, 0x30, 0x40,       /* LDA $4030 */
     0xa5, 0xf1,             /* LDA $F1 */
     0xf0, 0x07,             /* BEQ +7 */
@@ -66,6 +68,7 @@ static void irq_handler()
   RAM[ 0x101 ] = 0xc0;      /* the interrupt is the game's ( the BIOS goes on through $DFFE ) */
   RAM[ 0xf0 ] = 0;
   RAM[ 0xf1 ] = 0;
+  RAM[ 0xf2 ] = 0;
 }
 
 static void status_and_sides()
@@ -141,16 +144,22 @@ static int timer_irqs( unsigned nLatch, BYTE byCtl, int nFrames, int bEnabled = 
   fds_frames( nFrames );
   F |= 0x04;
   K6502_BusWrite( 0x4022, 0x00 );
-  return RAM[ 0xf0 ];
+  return RAM[ 0xf0 ] | ( RAM[ 0xf2 ] << 8 );
 }
 
 static void timer()
 {
-  /* 29780.5 clocks a frame: a reload of 5000 is an interrupt every 5001 clocks, 59.5 in ten frames */
+  /* The counter counts the CPU's clocks down and is reloaded at 0: an interrupt every reload + 1 clocks.
+     The emulator's frame is 263 scanlines of 113 clocks ( STEP_PER_SCANLINE ), 29719 clocks: a reload of
+     5000 gives 59.4 in ten frames; 300 gives 9873.4 in a hundred ( 301 would give 9840.7 ) */
   int n = timer_irqs( 5000, 0x03, 10 );
-  CHECK( n >= 58 && n <= 61 );
-  n = timer_irqs( 2000, 0x03, 4 );                  /* 59.6 in four frames */
-  CHECK( n >= 58 && n <= 61 );
+  CHECK( n >= 58 && n <= 60 );
+  n = timer_irqs( 2000, 0x03, 4 );                  /* 59.4 in four frames */
+  CHECK( n >= 58 && n <= 60 );
+  n = timer_irqs( 300, 0x03, 100 );
+  CHECK( n >= 9871 && n <= 9875 );
+  if ( n < 9871 || n > 9875 )
+    fprintf( stderr, "  ( %d timer interrupts in 100 frames )\n", n );
   /* not repeating: one */
   CHECK_EQ( timer_irqs( 5000, 0x02, 10 ), 1 );
   /* not started: none */
@@ -319,6 +328,49 @@ static void write_bytes()
   CHECK_EQ( RAM[ 0x200 + 61 ], nCrc >> 8 );
 }
 
+/* A side the game asks for is put in by itself ( NesDisk_AutoSide ), on from the start and after a reset
+   ( the other tests' machine turns it off: they hold the BIOS to a real one's errors ) */
+static void auto_side()
+{
+  static const BYTE abyB[] = { 0x02, 0xff };
+  FdsCall call;
+
+  for ( int nReset = 0; nReset < 2; ++nReset )
+  {
+    fds_test_disk();
+    free( ROM );
+    ROM = NULL;
+    CHECK( InfoNES_ReadRomImage( fds_image, fds_image_size ) == NULL );
+    InfoNES_Init();
+    InfoNES_SetupChrCache();
+    CHECK_EQ( InfoNES_Reset(), 0 );
+    if ( nReset )
+    {
+      NesDisk_AutoSide( 0 );
+      CHECK_EQ( InfoNES_Reset(), 0 );
+    }
+    APU_Mute = 1;
+    FrameSkip = 0x7fff;
+    frame_no = 0;
+    quit = 0;
+    pad_fixed = 0;
+    fds_state( 5 );
+    CHECK_EQ( NesDisk_Side(), 0 );
+    /* LoadFiles for the file of ID 2 of this game's side B, side A in: side B goes in, no error */
+    fds_ask_any();
+    fds_poke( AT_DISK_ID + 6, 0x01 );
+    fds_list( abyB, sizeof abyB );
+    memset( &call, 0, sizeof call );
+    call.s = 0xf0;
+    call.p = 0x04;
+    fds_jsr( &call, 0xe1f8, fds_two_ptrs, 2 );
+    CHECK( fds_call( &call, 900 ) > 0 );
+    CHECK_EQ( A, 0 );
+    CHECK_EQ( Y, 1 );
+    CHECK_EQ( NesDisk_Side(), 1 );
+  }
+}
+
 int main()
 {
   /* the CRC as the drive makes it: CRC-16/KERMIT's check value */
@@ -329,6 +381,7 @@ int main()
   read_bytes( 0 );
   read_bytes( 1 );
   write_bytes();
+  auto_side();
   free( ROM );
   ROM = NULL;
   return unit_done();
