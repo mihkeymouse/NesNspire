@@ -1,6 +1,7 @@
 # The PC test binary and the ARM speed harness (both tests/host_main.cpp + the core).
 #   make -f tests/Makefile                  build/host/nes-host
-#   make -f tests/Makefile build/speed/nes-arm
+#   make -f tests/Makefile build/speed/nes-arm      (build/speed/nes-arm-c: with the C++ CPU core)
+#   make -f tests/Makefile build/cpudiff/cpu-diff   the two CPU cores in lockstep (tests/cpu_diff.sh runs it)
 #   make -f tests/Makefile build/asan/nes-host     the same binary under AddressSanitizer + UBSan
 #   make -f tests/Makefile build/asan/mapper-fuzz  the mapper fuzzer (tests/mapper_fuzz.sh runs it)
 CORE := src/InfoNES.cpp src/InfoNES_Mapper.cpp src/InfoNES_pAPU.cpp src/K6502.cpp src/NES_Video.cpp src/NES_State.cpp
@@ -30,9 +31,23 @@ build/asan/mapper-fuzz: $(DEPS) tests/mapper_fuzz.cpp
 	@mkdir -p build/asan
 	g++ -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1 -Isrc -Itests -w -o $@ tests/mapper_fuzz.cpp $(CORE)
 
-build/speed/nes-arm: $(DEPS)
+# The ARM harness has the calculator's CPU core, src/K6502_arm.S ( -DK6502_ASM ); nes-arm-c is the same with the
+# C++ core of src/K6502.cpp, to compare the two
+build/speed/nes-arm: CPU := -DK6502_ASM src/K6502_arm.S
+build/speed/nes-arm-c: CPU :=
+build/speed/nes-arm build/speed/nes-arm-c: $(DEPS) src/K6502_arm.S
 	@mkdir -p build/speed
 	arm-none-eabi-gcc -marm -march=armv5te -O2 -fno-builtin -c tests/newlib_shim.c -o build/speed/newlib_shim.o
 	arm-none-eabi-g++ $(ARM_FLAGS) -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o build/speed/mapper.o
 	@tools/check_mapper_state.sh arm-none-eabi-nm build/speed/mapper.o
-	arm-none-eabi-g++ $(ARM_FLAGS) -specs=rdimon.specs -Wl,--gc-sections -o $@ tests/host_main.cpp $(filter-out src/InfoNES_Mapper.cpp,$(CORE)) build/speed/mapper.o build/speed/newlib_shim.o
+	arm-none-eabi-g++ $(ARM_FLAGS) $(CPU_PROFILE) -specs=rdimon.specs -Wl,--gc-sections -o $@ tests/host_main.cpp $(filter-out src/InfoNES_Mapper.cpp,$(CORE)) $(CPU) build/speed/mapper.o build/speed/newlib_shim.o
+
+# The two CPU cores in one program, each on a machine of its own ( tests/cpu_diff.sh ): the C++ one is
+# compiled apart and all the symbols of its object are renamed ref_...
+build/cpudiff/cpu-diff: src/K6502.cpp src/K6502.h src/K6502_arm.S tests/cpu_diff.cpp tests/cpu_diff_rw.h tests/newlib_shim.c
+	@mkdir -p build/cpudiff
+	arm-none-eabi-gcc -marm -march=armv5te -O2 -fno-builtin -c tests/newlib_shim.c -o build/cpudiff/newlib_shim.o
+	arm-none-eabi-g++ $(ARM_FLAGS) -include tests/cpu_diff_rw.h -c src/K6502.cpp -o build/cpudiff/ref.o
+	arm-none-eabi-objcopy --prefix-symbols=ref_ build/cpudiff/ref.o
+	arm-none-eabi-g++ $(ARM_FLAGS) -DK6502_ASM -include tests/cpu_diff_rw.h -c src/K6502.cpp -o build/cpudiff/asm-c.o
+	arm-none-eabi-g++ $(ARM_FLAGS) -specs=rdimon.specs -Wl,--gc-sections -o $@ tests/cpu_diff.cpp src/K6502_arm.S build/cpudiff/ref.o build/cpudiff/asm-c.o build/cpudiff/newlib_shim.o
