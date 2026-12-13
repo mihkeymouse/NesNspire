@@ -668,9 +668,8 @@ void InfoNES_Cycle()
       if ( ( PPU_R1 & R1_SHOW_SP ) && ( PPU_R1 & R1_SHOW_SCR ) )
         PPU_R2 |= R2_HIT_SP;
 
-      // NMI is required if there is necessity
-      if ( ( PPU_R0 & R0_NMI_SP ) && ( PPU_R1 & R1_SHOW_SP ) )
-        NMI_REQ;
+      // ( No NMI here: $2000 bit 6 is the PPU's master/slave pin switch,
+      //   not "NMI on sprite #0 hit". The PPU has no such interrupt. )
 
       // Execute instructions
       PPU_SliceClock = nStep;
