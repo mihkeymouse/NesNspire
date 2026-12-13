@@ -1000,7 +1000,7 @@ static const uint32_t AttrWord[ 4 ] = { 0x00000000, 0x04040404, 0x08080808, 0x0c
      16-31  sprite
      PIX_BLACK  black ( a clipped column or line, the screen switched off ) */
 #define LINE_PAD 8
-static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
+static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 + 16 ] __attribute__((aligned(8)));
 
 /* A line is drawn into the one the line before was not: the frontend may
    keep a line's pixels until the one after the next is drawn */
@@ -1009,7 +1009,12 @@ static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
 /* The line's sprites before they go over the background: 0 where there
    is none, else colour (bits 0-3) and 0x80 for one in front of the
    background. Kept all zero between lines. */
-static BYTE SprBuf[ NES_DISP_WIDTH + 8 ];
+/* The line's sprite pixels before they go over the background: all 0
+   between lines. Used from the offset the line has in a word, so that a
+   pixel of the line and its sprite pixel are at the same place in a word;
+   in blocks of 8 from there ( SPR_BLOCKS of them hold any sprite ). */
+#define SPR_BLOCKS 34
+static BYTE SprBuf[ SPR_BLOCKS * 8 ] __attribute__((aligned(8)));
 
 /* The sprites on each scanline, a bit a sprite ( sprite 0: bit 0 of
    [ 0 ] ). Made again from SPRRAM when it or the sprites' height has
@@ -1191,7 +1196,9 @@ void InfoNES_DrawLine()
     /*-------------------------------------------------------------------*/
     if ( !( PPU_R1 & R1_CLIP_BG ) )
     {
-      InfoNES_MemorySet( pLine, PIX_BLACK, 8 );
+      // ( the line starts at an even address )
+      ( (uint16_t *)pLine )[ 0 ] = ( (uint16_t *)pLine )[ 1 ] = ( (uint16_t *)pLine )[ 2 ] = ( (uint16_t *)pLine )[ 3 ] =
+        PIX_BLACK | ( PIX_BLACK << 8 );
     }
 
     /*-------------------------------------------------------------------*/
@@ -1214,9 +1221,13 @@ void InfoNES_DrawLine()
   if ( PPU_R1 & R1_SHOW_SP )
   {
     int nSprCnt = 0;
-    int nMinX = NES_DISP_WIDTH;
-    int nMaxX = 0;
     int nHeight = PPU_SP_Height;
+
+    // The line from a word boundary, the sprite buffer to match, and the
+    // blocks of 8 pixels from there that a sprite is in
+    const unsigned nLineOff = (unsigned)( (uintptr_t)pLine & 7 );
+    BYTE *const pSprBase = SprBuf + nLineOff;
+    uint32_t dwBlocksLo = 0, dwBlocksHi = 0;
     int nScanline = PPU_Scanline;
 
     // Reset Scanline Sprite Count
@@ -1276,10 +1287,21 @@ void InfoNES_DrawLine()
       nAttr ^= SPR_ATTR_PRI;
       BYTE bySprCol = ( nAttr & ( SPR_ATTR_COLOR | SPR_ATTR_PRI ) ) << 2;
       int nX = pSPRRAM[ SPR_X ];
-      BYTE *pSpr = &SprBuf[ nX ];
+      BYTE *pSpr = pSprBase + nX;
 
-      if ( nX < nMinX ) nMinX = nX;
-      if ( nX > nMaxX ) nMaxX = nX;
+      // Its block, and the next unless it starts on one
+      {
+        const unsigned nAt = nX + nLineOff;
+        const unsigned nBlock = nAt >> 3;
+        const uint32_t dwTwo = ( nAt & 7 ) ? 3 : 1;
+        if ( nBlock < 32 )
+        {
+          dwBlocksLo |= dwTwo << nBlock;
+          if ( nBlock == 31 ) dwBlocksHi |= dwTwo >> 1;
+        }
+        else
+          dwBlocksHi |= dwTwo << ( nBlock - 32 );
+      }
 
       if ( nAttr & SPR_ATTR_H_FLIP )
       {
@@ -1307,20 +1329,43 @@ void InfoNES_DrawLine()
       }
     }
 
-    // Rendering sprite: over the pixels the line's sprites cover
+    // Rendering sprite: the blocks with sprites in them over the line, four
+    // pixels at a time. A sprite pixel ( never 0 in its low two bits ) goes
+    // over the background if it is in front ( bit 7 ) or the background's
+    // pixel is colour 0; it becomes palette entry 16 + its low four bits.
+    // The sprite buffer is cleared on the way.
     if ( nSprCnt )
     {
-      int nEnd = nMaxX + 8;
-      if ( nEnd > NES_DISP_WIDTH ) nEnd = NES_DISP_WIDTH;
-      for ( int nX = nMinX; nX < nEnd; ++nX )
+      PIXWORD *const pLineWords = (PIXWORD *)( pLine - nLineOff );
+      PIXWORD *const pSprWords = (PIXWORD *)SprBuf;
+      uint32_t dwBlocks = dwBlocksLo;
+      int nBase = 0;
+
+      for ( ;; )
       {
-        int nSprData = SprBuf[ nX ];
-        if ( nSprData && ( ( nSprData & 0x80 ) || !( pLine[ nX ] & 3 ) ) )
+        while ( dwBlocks )
         {
-          pLine[ nX ] = ( nSprData & 0xf ) | 0x10;
+          const int nWord = ( nBase + __builtin_ctz( dwBlocks ) ) << 1;
+          dwBlocks &= dwBlocks - 1;
+          for ( int nIdx = nWord; nIdx < nWord + 2; ++nIdx )
+          {
+            const uint32_t dwSpr = pSprWords[ nIdx ];
+            if ( dwSpr )
+            {
+              const uint32_t dwBg = pLineWords[ nIdx ];
+              const uint32_t dwTake = ( ( dwSpr | ( dwSpr >> 1 ) ) & 0x01010101 ) &
+                                      ( ( dwSpr >> 7 ) | ~( dwBg | ( dwBg >> 1 ) ) );
+              const uint32_t dwMask = ( dwTake << 8 ) - dwTake;   // 0xff in the bytes taken
+              pLineWords[ nIdx ] = ( dwBg & ~dwMask ) | ( ( ( dwSpr & 0x0f0f0f0f ) | 0x10101010 ) & dwMask );
+              pSprWords[ nIdx ] = 0;
+            }
+          }
         }
+        if ( nBase || !dwBlocksHi )
+          break;
+        dwBlocks = dwBlocksHi & 3;
+        nBase = 32;
       }
-      InfoNES_MemorySet( &SprBuf[ nMinX ], 0, nMaxX + 8 - nMinX );
     }
 
     /*-------------------------------------------------------------------*/
@@ -1328,7 +1373,9 @@ void InfoNES_DrawLine()
     /*-------------------------------------------------------------------*/
     if ( !( PPU_R1 & R1_CLIP_SP ) )
     {
-      InfoNES_MemorySet( pLine, PIX_BLACK, 8 );
+      // ( the line starts at an even address )
+      ( (uint16_t *)pLine )[ 0 ] = ( (uint16_t *)pLine )[ 1 ] = ( (uint16_t *)pLine )[ 2 ] = ( (uint16_t *)pLine )[ 3 ] =
+        PIX_BLACK | ( PIX_BLACK << 8 );
     }
 
     if ( nSprCnt >= 8 )
