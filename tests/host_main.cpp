@@ -4,9 +4,12 @@
 // (tests/speed.sh runs it as an ARM binary under an instruction counter).
 //
 //   nes-host ROM [-f frames] [-i "frame:buttons[,frame:buttons...]"] [-p out.ppm]
-//            [-e every] [-w out.raw] [-s] [-k skip] [-m marker_frame]
+//            [-e every] [-w out.raw] [-s] [-k skip] [-m marker_frame] [-r seed]
 // buttons: letters of R L D U T(start) S(select) B A, '-' for none; held until
 // the next entry. -s turns the sound chip on; -k is InfoNES's FrameSkip.
+// -r SEED presses pseudo-random buttons from where the -i script ends (start
+// often in the first 1500 frames, so games get past their titles): for the
+// sanitizer runs (build/asan/nes-host).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +49,41 @@ static InputStep steps[256];
 static int step_count;
 
 static int no_hash;           // -n: the speed runs don't hash
+static int random_input;      // -r: random buttons once the script is over
+static uint32_t random_state;
+
+static uint32_t random_next(void) {
+  random_state ^= random_state << 13;
+  random_state ^= random_state >> 17;
+  random_state ^= random_state << 5;
+  return random_state;
+}
+
+// A new set of buttons every 2 to 17 frames. Early on mostly start (pressed
+// and released) to get through title screens, later mostly directions and A/B
+// with start (pause) and select rare.
+static DWORD random_pad(int frame) {
+  static DWORD pad;
+  static int until;
+  if (frame < until) return pad;
+  uint32_t r = random_next();
+  until = frame + 2 + (int)((r >> 24) & 15);
+  pad = 0;
+  if (frame < 1500 && (r & 3) == 0) { pad = 1 << 3; return pad; }
+  if (frame < 1500 && (r & 3) == 1) return pad;
+  switch ((r >> 2) & 7) {
+    case 0: case 1: case 2: pad |= 1 << 7; break;   // right is the way forward
+    case 3: pad |= 1 << 6; break;
+    case 4: pad |= 1 << 5; break;
+    case 5: pad |= 1 << 4; break;
+    default: break;
+  }
+  if (r & 0x100) pad |= 1 << 0;
+  if (r & 0x200) pad |= 1 << 1;
+  if (((r >> 10) & 63) == 0) pad |= 1 << 3;
+  if (((r >> 16) & 63) == 0) pad |= 1 << 2;
+  return pad;
+}
 static int present;           // -P: show the picture as the calculator build does
 
 // The speed harness (tests/speed.sh) counts from the first run of this
@@ -158,12 +196,13 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-w") && i + 1 < argc) wav_path = argv[++i];
     else if (!strcmp(argv[i], "-k") && i + 1 < argc) skip = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-m") && i + 1 < argc) marker_frame = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "-r") && i + 1 < argc) { random_input = 1; random_state = (uint32_t)strtoul(argv[++i], NULL, 0) * 2654435761u + 1; if (!random_state) random_state = 1; }
     else if (!strcmp(argv[i], "-s")) sound = 1;
     else if (!strcmp(argv[i], "-n")) no_hash = 1;
     else if (!strcmp(argv[i], "-P")) present = 1;
     else rom_path = argv[i];
   }
-  if (!rom_path) { fprintf(stderr, "usage: nes-host ROM [-f frames] [-i input] [-p out.ppm] [-e every] [-w out.raw] [-s] [-k skip] [-m frame]\n"); return 2; }
+  if (!rom_path) { fprintf(stderr, "usage: nes-host ROM [-f frames] [-i input] [-p out.ppm] [-e every] [-w out.raw] [-s] [-k skip] [-m frame] [-r seed]\n"); return 2; }
   if (wav_path) wav_fp = fopen(wav_path, "wb");
   APU_Mute = sound ? 0 : 1;
   if (InfoNES_Load(rom_path) != 0) { fprintf(stderr, "load failed: %s\n", rom_path); return 1; }
@@ -213,6 +252,7 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   static DWORD held;
   static int next;
   while (next < step_count && steps[next].frame <= frame_no) held = steps[next++].pad;
+  if (random_input && next >= step_count) held = random_pad(frame_no);
   *pad1 = held;
   *pad2 = 0;
   *system = 0;
