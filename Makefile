@@ -19,11 +19,14 @@ OBJS := \
 	src/InfoNES_Mapper.o \
 	src/InfoNES_pAPU.o \
 	src/K6502.o \
+	src/K6502_arm.o \
 	src/NES_Video.o \
 	src/NES_State.o
 
 # -MMD: an object is made again when a header it includes changes
-CFLAGS := -O3 -marm -Isrc -Wall -MMD -MP
+# K6502_ASM: the CPU core's K6502_Step() is src/K6502_arm.S ( without it, and without K6502_arm.o above,
+# the C++ one in src/K6502.cpp )
+CFLAGS := -O3 -marm -Isrc -Wall -MMD -MP -DK6502_ASM
 CXXFLAGS := $(CFLAGS) -fno-exceptions -fno-rtti
 LDFLAGS := -Wl,--gc-sections
 
@@ -46,6 +49,9 @@ src/InfoNES_Mapper.o: src/InfoNES_Mapper.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 %.o: %.c
+	$(GCC) $(CFLAGS) -c $< -o $@
+
+%.o: %.S
 	$(GCC) $(CFLAGS) -c $< -o $@
 
 clean:

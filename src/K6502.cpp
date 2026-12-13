@@ -18,6 +18,24 @@
 /*  Global valiables                                                 */
 /*-------------------------------------------------------------------*/
 
+#ifdef K6502_ASM
+
+// The registers, the interrupt pins and the clock are K6502_arm.S's ( in
+// one block, so that K6502_Step() reaches them all from one address )
+extern WORD PC;
+extern BYTE SP;
+extern BYTE F;
+extern BYTE A;
+extern BYTE X;
+extern BYTE Y;
+extern BYTE IRQ_State;
+extern BYTE IRQ_Wiring;
+extern BYTE NMI_State;
+extern BYTE NMI_Wiring;
+extern WORD g_wPassedClocks;
+
+#else
+
 // 6502 Register
 WORD PC;
 BYTE SP;
@@ -41,6 +59,7 @@ BYTE NMI_Wiring;
 // The number of the clocks that it passed
 WORD g_wPassedClocks;
 
+#endif /* !K6502_ASM */
 
 /*===================================================================*/
 /*                                                                   */
@@ -206,6 +225,77 @@ static __attribute__((noinline)) const BYTE *K6502_MapPC( unsigned wAddr )
   g_nMapLen = 0;
   return g_abyFetch;
 }
+
+#ifdef K6502_ASM
+
+/*
+ *  K6502_Step() is K6502_arm.S's ( the same core as the one below, by
+ *  hand ). What it does not do itself:
+ */
+extern "C"
+{
+
+/* Where K6502_Step() reads its instructions from, as it keeps it */
+struct K6502_Window
+{
+  const BYTE *pbyLo;          /* the window's first byte ( NULL: none ) */
+  const BYTE *const *ppbySlot;/* where pbyLo was read from: while it is still there, the window is good */
+  uintptr_t nOff;             /* a pointer into the window less its address */
+  const BYTE *pbyLast;        /* the last byte an instruction may start at */
+  uintptr_t nLen;             /* pbyLast + 1 - pbyLo ( 0: none ) */
+};
+
+static const BYTE *const g_pbyNoBank = NULL;
+
+/* The instruction at wAddr, wherever it is ( K6502_Step() itself finds
+   the ones in a ROM bank ): K6502_MapPC() and the window as above. With no
+   window ( the copy of one instruction ) pbyLast is below the copy, and as
+   far below a page's end as a window's is ( the low byte of an address
+   is found from it ). */
+const BYTE *K6502_AsmMap( unsigned wAddr, K6502_Window *pWin )
+{
+  const BYTE *pbyPc = K6502_MapPC( wAddr );
+
+  pWin->nOff = (uintptr_t)pbyPc - wAddr;
+  pWin->nLen = g_nMapLen;
+  if ( g_nMapLen != 0 )
+  {
+    pWin->pbyLo = g_pbyMapLo;
+    pWin->pbyLast = g_pbyMapLo + g_nMapLen - 1;
+    if ( wAddr >= 0x8000 )
+      pWin->ppbySlot = (const BYTE *const *)&ROMBANK[ ( wAddr >> 13 ) & 3 ];
+    else
+    if ( wAddr < 0x2000 )
+      pWin->ppbySlot = &pWin->pbyLo;     /* RAM stays where it is */
+    else
+      pWin->ppbySlot = &g_pbyNoBank;     /* the cartridge's RAM: looked up again after every far write */
+  }
+  else
+  {
+    pWin->pbyLo = NULL;
+    pWin->ppbySlot = &g_pbyNoBank;
+    pWin->pbyLast = pbyPc - 3 - ( wAddr & 0xff );
+  }
+  return pbyPc;
+}
+
+/* The registers, the mapper: everything that is not RAM or ROM, at
+   wClocks of this K6502_Step() */
+unsigned K6502_AsmRead( unsigned wAddr, unsigned wClocks )
+{
+  g_wPassedClocks = wClocks;
+  return K6502_Read( wAddr );
+}
+
+void K6502_AsmWrite( unsigned wAddr, unsigned byData, unsigned wClocks )
+{
+  g_wPassedClocks = wClocks;
+  K6502_Write( wAddr, byData );
+}
+
+}  /* extern "C" */
+
+#else  /* !K6502_ASM */
 
 /* The registers, the mapper: everything that is not RAM or ROM */
 static __attribute__((noinline)) unsigned K6502_ReadFar( unsigned wAddr )
@@ -645,3 +735,5 @@ void K6502_Step( WORD wClocks )
   // Correct the number of the clocks
   g_wPassedClocks = (WORD)( -nLeft );
 }
+
+#endif /* !K6502_ASM */
