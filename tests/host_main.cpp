@@ -122,6 +122,21 @@ static DWORD parse_buttons(const char *s, const char **end) {
   return pad;
 }
 
+// "@file": the input is the file's text (the ARM harness's command line holds 255 characters)
+static void parse_input(const char *s);
+static void parse_input_arg(const char *s) {
+  static char text[8192];
+  if (*s == '@') {
+    FILE *fp = fopen(s + 1, "rb");
+    size_t n = fp ? fread(text, 1, sizeof(text) - 1, fp) : 0;
+    if (fp) fclose(fp);
+    while (n && (text[n - 1] == '\n' || text[n - 1] == ' ')) --n;
+    text[n] = 0;
+    s = text;
+  }
+  parse_input(s);
+}
+
 static void parse_input(const char *s) {
   while (*s && step_count < 256) {
     char *colon;
@@ -217,7 +232,7 @@ int main(int argc, char **argv) {
   int skip = 0, sound = 0;
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "-f") && i + 1 < argc) frames_to_run = atoi(argv[++i]);
-    else if (!strcmp(argv[i], "-i") && i + 1 < argc) parse_input(argv[++i]);
+    else if (!strcmp(argv[i], "-i") && i + 1 < argc) parse_input_arg(argv[++i]);
     else if (!strcmp(argv[i], "-p") && i + 1 < argc) ppm_path = argv[++i];
     else if (!strcmp(argv[i], "-e") && i + 1 < argc) hash_every = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-w") && i + 1 < argc) wav_path = argv[++i];

@@ -376,6 +376,15 @@ void Map5_HSync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 5 Rendering Screen Function                               */
 /*-------------------------------------------------------------------*/
+/* A page number into the VROM: its remainder by the number of pages, without
+   a division when that is a power of two ( this runs twice a scanline ) */
+static inline DWORD Map5_VromWrap( DWORD dwPage )
+{
+  if ( VROM_1K_Banks == VROM_1K_Mask + 1 )
+    return dwPage & VROM_1K_Mask;
+  return dwPage % VROM_1K_Banks;
+}
+
 void Map5_RenderScreen( BYTE byMode )
 {
   DWORD dwPage[ 8 ];
@@ -383,7 +392,7 @@ void Map5_RenderScreen( BYTE byMode )
   switch ( Map5_Chr_Size )
   {
     case 0:
-      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 3 ) % VROM_1K_Banks;
+      dwPage[ 7 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[7][byMode] << 3 ) );
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 7 ] + 0 );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 7 ] + 1 );
@@ -397,8 +406,8 @@ void Map5_RenderScreen( BYTE byMode )
       break;
 
     case 1:
-      dwPage[ 3 ] = ( (DWORD)Map5_Chr_Reg[3][byMode] << 2 ) % VROM_1K_Banks;
-      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 2 ) % VROM_1K_Banks;
+      dwPage[ 3 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[3][byMode] << 2 ) );
+      dwPage[ 7 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[7][byMode] << 2 ) );
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 3 ] + 0 );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 3 ] + 1 );
@@ -412,10 +421,10 @@ void Map5_RenderScreen( BYTE byMode )
       break;
 
     case 2:
-      dwPage[ 1 ] = ( (DWORD)Map5_Chr_Reg[1][byMode] << 1 ) % VROM_1K_Banks;
-      dwPage[ 3 ] = ( (DWORD)Map5_Chr_Reg[3][byMode] << 1 ) % VROM_1K_Banks;
-      dwPage[ 5 ] = ( (DWORD)Map5_Chr_Reg[5][byMode] << 1 ) % VROM_1K_Banks;
-      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 1 ) % VROM_1K_Banks;
+      dwPage[ 1 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[1][byMode] << 1 ) );
+      dwPage[ 3 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[3][byMode] << 1 ) );
+      dwPage[ 5 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[5][byMode] << 1 ) );
+      dwPage[ 7 ] = Map5_VromWrap( ( (DWORD)Map5_Chr_Reg[7][byMode] << 1 ) );
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 1 ] + 0 );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 1 ] + 1 );
@@ -429,14 +438,14 @@ void Map5_RenderScreen( BYTE byMode )
       break;
 
     default:
-      dwPage[ 0 ] = (DWORD)Map5_Chr_Reg[0][byMode] % VROM_1K_Banks;
-      dwPage[ 1 ] = (DWORD)Map5_Chr_Reg[1][byMode] % VROM_1K_Banks;
-      dwPage[ 2 ] = (DWORD)Map5_Chr_Reg[2][byMode] % VROM_1K_Banks;
-      dwPage[ 3 ] = (DWORD)Map5_Chr_Reg[3][byMode] % VROM_1K_Banks;
-      dwPage[ 4 ] = (DWORD)Map5_Chr_Reg[4][byMode] % VROM_1K_Banks;
-      dwPage[ 5 ] = (DWORD)Map5_Chr_Reg[5][byMode] % VROM_1K_Banks;
-      dwPage[ 6 ] = (DWORD)Map5_Chr_Reg[6][byMode] % VROM_1K_Banks;
-      dwPage[ 7 ] = (DWORD)Map5_Chr_Reg[7][byMode] % VROM_1K_Banks;
+      dwPage[ 0 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[0][byMode] );
+      dwPage[ 1 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[1][byMode] );
+      dwPage[ 2 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[2][byMode] );
+      dwPage[ 3 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[3][byMode] );
+      dwPage[ 4 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[4][byMode] );
+      dwPage[ 5 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[5][byMode] );
+      dwPage[ 6 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[6][byMode] );
+      dwPage[ 7 ] = Map5_VromWrap( (DWORD)Map5_Chr_Reg[7][byMode] );
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 0 ] );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 1 ] );

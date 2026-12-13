@@ -32,12 +32,13 @@ start_scene() {
     local name=$1 rom=$2 first=$3 last=$4 input=$5
     ln -sfn "$(realpath "$ROMS/$rom")" "$B/rom-$name"
     local snd=""; [ "$SOUND" = 1 ] && snd="-s"
+    echo "$input" > "$B/in-$name"   # as a file: the harness's command line is short
     for mhz in 396 132; do
         # memory timings fitted on the calculators (PocketSNES tools/calc_speed/calibrate.py; gpSP's CX preset)
         local fill=118 write=6 word=6 wb=60
         [ $mhz = 132 ] && { fill=60; write=3; word=3; wb=24; }
         "$QEMU" -cpu arm926 -plugin "$PLUGIN,mark=$MARK,out=$B/$name.$mhz.out,fill=$fill,write=$write,word=$word,writeback=$wb" \
-            "$B/nes-arm" "$B/rom-$name" -f "$last" -m "$first" -i "$input" -n -P ${PRESENT:-3} $snd > "$B/$name.$mhz.log" 2>&1 &
+            "$B/nes-arm" "$B/rom-$name" -f "$last" -m "$first" -i "@$B/in-$name" -n -P ${PRESENT:-3} $snd > "$B/$name.$mhz.log" 2>&1 &
     done
 }
 report_scene() {

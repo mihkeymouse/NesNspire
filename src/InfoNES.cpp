@@ -1433,10 +1433,17 @@ void InfoNES_SetupChr()
  *
  */
 
+  // ( In locals: a mapper that switches banks in mid-screen, MMC5 twice a
+  //   scanline, comes here hundreds of times a frame )
+  BYTE *const pbyVrom = VROM;
+  BYTE *const pbyCache = ChrCache;
+  const DWORD dwCacheSize = pbyCache != NULL ? ChrCacheSize : 0;
+  const unsigned uUpdate = ChrBufUpdate;
+
   for ( int nBank = 0; nBank < 8; ++nBank )
   {
     BYTE *pbyBank = PPUBANK[ nBank ];
-    int bDirty = ( ChrBufUpdate >> nBank ) & 1;
+    int bDirty = ( uUpdate >> nBank ) & 1;
 
     if ( pbyPrevBank[ nBank ] == pbyBank && !bDirty )
       continue;  // Next bank
@@ -1447,21 +1454,22 @@ void InfoNES_SetupChr()
     /*  An update flag is being set                                      */
     /*-------------------------------------------------------------------*/
 
-    if ( ChrCache != NULL && pbyBank >= VROM && pbyBank + 0x400 <= VROM + ChrCacheSize && !( ( pbyBank - VROM ) & 0xf ) )
+    // Keep this address
+    pbyPrevBank[ nBank ] = pbyBank;
+
+    DWORD dwOff = (DWORD)( pbyBank - pbyVrom );
+    if ( dwOff < dwCacheSize && dwOff + 0x400 <= dwCacheSize && !( dwOff & 0xf ) )
     {
       // VROM: already developed ( again if it was written to )
-      ChrBank[ nBank ] = ChrCache + ( pbyBank - VROM ) * 4;
+      ChrBank[ nBank ] = pbyCache + dwOff * 4;
       if ( bDirty )
-        InfoNES_DecodeChr( pbyBank, ChrBank[ nBank ] );
+        InfoNES_DecodeChr( pbyBank, pbyCache + dwOff * 4 );
     }
     else
     {
       ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
-      InfoNES_DecodeChr( pbyBank, ChrBank[ nBank ] );
+      InfoNES_DecodeChr( pbyBank, ChrBuf + ( nBank << 12 ) );
     }
-
-    // Keep this address
-    pbyPrevBank[ nBank ] = pbyBank;
   }
 
   // Reset update flag
