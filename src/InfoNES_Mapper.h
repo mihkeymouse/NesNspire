@@ -82,6 +82,11 @@ static inline BYTE *InfoNES_CramPage( DWORD dwPage )
 /* Translate the pointer to ChrBuf into the address of Pattern Table */ 
 #define PATTBL(a)      ( ( (a) - ChrBuf ) >> 2 )
 
+/* For a mapper's function: compiled for size. At -O3 a clone's write
+   function gets the whole MMC3 it calls copied into it, and every loop
+   over the eight pattern banks is written out eight times. */
+#define MAP_SMALL      __attribute__(( optimize( "Os" ) ))
+
 /*-------------------------------------------------------------------*/
 /*  Macros ( Mapper specific )                                       */
 /*-------------------------------------------------------------------*/
@@ -527,6 +532,39 @@ void Map160_Init();
 void Map160_Write( WORD wAddr, BYTE byData );
 void Map160_HSync();
 
+void Map172_Init();
+void Map172_Write( WORD wAddr, BYTE byData );
+void Map172_Apu( WORD wAddr, BYTE byData );
+BYTE Map172_ReadApu( WORD wAddr );
+void Map172_Set_Chr( DWORD dwBank );
+
+void Map173_Init();
+void Map173_Write( WORD wAddr, BYTE byData );
+void Map173_Apu( WORD wAddr, BYTE byData );
+BYTE Map173_ReadApu( WORD wAddr );
+void Map173_Sync();
+
+void Map174_Init();
+void Map174_Write( WORD wAddr, BYTE byData );
+
+void Map176_Init();
+void Map176_Write( WORD wAddr, BYTE byData );
+void Map176_Apu( WORD wAddr, BYTE byData );
+BYTE Map176_ReadApu( WORD wAddr );
+void Map176_Sram( WORD wAddr, BYTE byData );
+void Map176_Set_CPU_Banks();
+void Map176_Set_PPU_Banks();
+void Map176_Set_Mirror_Ram();
+BYTE *Map176_Ram_Page( DWORD dwBank );
+void Map176_Ram_Init();
+
+void Map177_Init();
+void Map177_Write( WORD wAddr, BYTE byData );
+
+void Map178_Init();
+void Map178_Apu( WORD wAddr, BYTE byData );
+void Map178_Sync();
+
 void Map180_Init();
 void Map180_Write( WORD wAddr, BYTE byData );
 
@@ -563,16 +601,45 @@ void Map189_Apu( WORD wAddr, BYTE byData );
 void Map189_Write( WORD wAddr, BYTE byData );
 void Map189_HSync();
 
+void Map190_Init();
+void Map190_Write( WORD wAddr, BYTE byData );
+
 void Map191_Init();
 void Map191_Apu( WORD wAddr, BYTE byData );
 void Map191_Set_CPU_Banks();
 void Map191_Set_PPU_Banks();
+
+void Map192_Init();
+void Map192_Write( WORD wAddr, BYTE byData );
+void Map192_Start( BYTE byFirst, BYTE byCount );
+void Map192_Set_PPU_Banks();
+void Map192_Mmc3_Chr( DWORD *pdwBank );
 
 void Map193_Init();
 void Map193_Sram( WORD wAddr, BYTE byData );
 
 void Map194_Init();
 void Map194_Write( WORD wAddr, BYTE byData );
+
+void Map195_Init();
+void Map195_Apu( WORD wAddr, BYTE byData );
+BYTE Map195_ReadApu( WORD wAddr );
+void Map195_Ram_Init();
+
+void Map196_Init();
+void Map196_Write( WORD wAddr, BYTE byData );
+void Map196_Bank( WORD wAddr, BYTE byData );
+void Map196_Set_CPU_Banks();
+
+void Map197_Init();
+void Map197_Write( WORD wAddr, BYTE byData );
+void Map197_Sram( WORD wAddr, BYTE byData );
+void Map197_Sync();
+
+void Map198_Init();
+void Map198_Write( WORD wAddr, BYTE byData );
+
+void Map199_Init();
 
 void Map200_Init();
 void Map200_Write( WORD wAddr, BYTE byData );
