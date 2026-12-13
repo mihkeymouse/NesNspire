@@ -541,6 +541,9 @@ void Map183_Init();
 void Map183_Write( WORD wAddr, BYTE byData );
 void Map183_HSync();
 
+void Map184_Init();
+void Map184_Sram( WORD wAddr, BYTE byData );
+
 void Map185_Init();
 void Map185_Write( WORD wAddr, BYTE byData );
 
@@ -581,6 +584,10 @@ void Map202_Init();
 void Map202_Apu( WORD wAddr, BYTE byData );
 void Map202_Write( WORD wAddr, BYTE byData );
 void Map202_WriteSub( WORD wAddr, BYTE byData );
+
+void Map206_Init();
+void Map206_Write( WORD wAddr, BYTE byData );
+void Map206_Sync();
 
 void Map222_Init();
 void Map222_Write( WORD wAddr, BYTE byData );
