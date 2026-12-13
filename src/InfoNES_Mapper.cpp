@@ -174,6 +174,9 @@ struct MapperTable_tag MapperTable[] =
   { 123, Map123_Init },
   { 125, Map125_Init },
   { 126, Map126_Init },
+  { 128, Map128_Init },
+  { 129, Map58_Init  },   /* a second number that was given to mapper 58's board */
+  { 130, Map130_Init },
   { 133, Map133_Init },
   { 134, Map134_Init },
   { 135, Map135_Init },
@@ -328,6 +331,8 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_123.cpp"
 #include "mapper/InfoNES_Mapper_125.cpp"
 #include "mapper/InfoNES_Mapper_126.cpp"
+#include "mapper/InfoNES_Mapper_128.cpp"
+#include "mapper/InfoNES_Mapper_130.cpp"
 #include "mapper/InfoNES_Mapper_133.cpp"
 #include "mapper/InfoNES_Mapper_134.cpp"
 #include "mapper/InfoNES_Mapper_135.cpp"

@@ -529,6 +529,14 @@ void Map126_Write( WORD wAddr, BYTE byData );
 void Map126_Sram( WORD wAddr, BYTE byData );
 void Map126_Sync();
 
+void Map128_Init();
+void Map128_Write( WORD wAddr, BYTE byData );
+void Map128_Sync();
+
+void Map130_Init();
+void Map130_Write( WORD wAddr, BYTE byData );
+void Map130_Sync();
+
 void Map133_Init();
 void Map133_Apu( WORD wAddr, BYTE byData );
 
