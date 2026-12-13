@@ -14,44 +14,17 @@
 /*-------------------------------------------------------------------*/
 
 /*-------------------------------------------------------------------*/ 
-/* Rectangle Wave #0                                                 */
+/* Rectangle Wave #1 and #2 ( p: the channel's ApuPulse_t )          */
 /* Reg0: 0-3=Volume, 4=Envelope, 5=Hold, 6-7=Duty Cycle              */
 /* Reg1: 0-2=sweep shifts, 3=sweep inc, 4-6=sweep length, 7=sweep on */
 /* Reg2: 8 bits of freq                                              */
 /* Reg3: 0-2=high freq, 7-4=vbl length counter                       */
 /*-------------------------------------------------------------------*/ 
-#define ApuC1Vol            ( ApuC1a & 0x0f )
-#define ApuC1Env            ( ApuC1a & 0x10 )
-#define ApuC1Hold           ( ApuC1a & 0x20 )
-#define ApuC1DutyCycle      ( ApuC1a & 0xc0 )
-//#define ApuC1EnvDelay       ( ( WORD )( ApuC1a & 0x0f ) << 8 )
-#define ApuC1EnvDelay       ( ( ApuC1a & 0x0f ) + 1 )
-#define ApuC1SweepOn        ( ApuC1b & 0x80 )
-#define ApuC1SweepIncDec    ( ApuC1b & 0x08 )
-#define ApuC1SweepShifts    ( ApuC1b & 0x07 ) 
-//#define ApuC1SweepDelay     ( ( ( ( WORD )ApuC1b & 0x70 ) >> 4 ) << 8 )
-#define ApuC1SweepDelay     ( ( ( ApuC1b & 0x70 ) >> 4 ) + 1 )
-#define ApuC1FreqLimit      ( ApuFreqLimit[ ( ApuC1b & 0x07 ) ] )
-
-/*-------------------------------------------------------------------*/ 
-/* Rectangle Wave #1                                                 */
-/* Reg0: 0-3=Volume, 4=Envelope, 5=Hold, 6-7=Duty Cycle              */
-/* Reg1: 0-2=sweep shifts, 3=sweep inc, 4-6=sweep length, 7=sweep on */
-/* Reg2: 8 bits of freq                                              */
-/* Reg3: 0-2=high freq, 7-4=vbl length counter                       */
-/*-------------------------------------------------------------------*/ 
-#define ApuC2Vol            ( ApuC2a & 0x0f )
-#define ApuC2Env            ( ApuC2a & 0x10 )
-#define ApuC2Hold           ( ApuC2a & 0x20 )
-#define ApuC2DutyCycle      ( ApuC2a & 0xc0 )
-//#define ApuC2EnvDelay       ( ( WORD )( ApuC2a & 0x0f ) << 8 )
-#define ApuC2EnvDelay       ( ( ApuC2a & 0x0f ) + 1 )
-#define ApuC2SweepOn        ( ApuC2b & 0x80 )
-#define ApuC2SweepIncDec    ( ApuC2b & 0x08 )
-#define ApuC2SweepShifts    ( ApuC2b & 0x07 ) 
-//#define ApuC2SweepDelay     ( ( ( ( WORD )ApuC2b & 0x70 ) >> 4 ) << 8 )
-#define ApuC2SweepDelay     ( ( ( ApuC2b & 0x70 ) >> 4 ) + 1 )
-#define ApuC2FreqLimit      ( ApuFreqLimit[ ( ApuC2b & 0x07 ) ] )
+#define ApuPulseVol( p )          ( (p)->Reg[0] & 0x0f )
+#define ApuPulseEnv( p )          ( (p)->Reg[0] & 0x10 )
+#define ApuPulseHold( p )         ( (p)->Reg[0] & 0x20 )
+#define ApuPulseSweepIncDec( p )  ( (p)->Reg[1] & 0x08 )
+#define ApuPulseFreqLimit( p )    ( ApuFreqLimit[ ( (p)->Reg[1] & 0x07 ) ] )
 
 /*-------------------------------------------------------------------*/ 
 /* Triangle Wave                                                     */
@@ -76,7 +49,6 @@
 #define ApuC4EnvDelay       ( ( ApuC4a & 0x0f ) + 1 )
 #define ApuC4Env            ( ApuC4a & 0x10 )
 #define ApuC4Hold           ( ApuC4a & 0x20 )
-#define ApuC4Freq           ( ApuNoiseFreq [ ( ApuC4c & 0x0f ) ] )
 #define ApuC4Small          ( ApuC4c & 0x80 )
 //#define ApuC4LengthCounter  ( ApuAtl[ ( ( ApuC4d & 0xf8 ) >> 3 ) ] )
 #define ApuC4LengthCounter  ( ApuAtl[ ( ApuC4d >> 3 ) ] << 1 )
@@ -168,17 +140,24 @@ extern int ApuQuality;
 #define pAPU_QUALITY 3
 
 /*-------------------------------------------------------------------*/
-/*  Rectangle Wave #1 resources                                      */
+/*  Rectangle Wave #1 and #2 resources                               */
 /*-------------------------------------------------------------------*/
 
-extern BYTE  ApuC1Atl;
-extern int   ApuC5DmaLength;
+struct ApuPulse_t
+{
+  BYTE  Reg[4];
+  BYTE  Atl;
+  BYTE  EnvVol;
+  DWORD Duty;                 /* high while Index << 3 is below this */
+  DWORD Freq;
+  DWORD Skip;                 /* Index's step a sample at SkipFreq */
+  DWORD SkipFreq;
+  DWORD Index;                /* the wave's phase, 29 bits */
+};
+extern struct ApuPulse_t ApuPulse[2];
 
-/*-------------------------------------------------------------------*/
-/*  Rectangle Wave #2 resources                                      */
-/*-------------------------------------------------------------------*/
-
-extern BYTE  ApuC2Atl;   
+#define ApuC1Atl  ( ApuPulse[0].Atl )
+#define ApuC2Atl  ( ApuPulse[1].Atl )
 
 /*-------------------------------------------------------------------*/
 /*  Triangle Wave resources                                          */
@@ -193,6 +172,12 @@ extern DWORD ApuC3Llc;                             /* Linear Length Counter */
 /*-------------------------------------------------------------------*/
 
 extern BYTE  ApuC4Atl;
+
+/*-------------------------------------------------------------------*/
+/*  DPCM resources                                                   */
+/*-------------------------------------------------------------------*/
+
+extern int   ApuC5DmaLength;
 
 #endif /* InfoNES_PAPU_H_INCLUDED */
 
