@@ -274,6 +274,7 @@ struct NesHeader_tag NesHeader;
 
 /* Mapper Number */
 BYTE MapperNo;
+BYTE MapperSub;
 
 /* Mirroring 0:Horizontal 1:Vertical */
 BYTE ROM_Mirroring;
@@ -459,6 +460,7 @@ int InfoNES_Reset()
     return -1;
   }
   MapperNo = (BYTE)nIdx;
+  MapperSub = ( ( NesHeader.byInfo2 & 0x0c ) == 0x08 ) ? ( NesHeader.byReserve[ 0 ] >> 4 ) : 0;
 
   // Get information on the ROM
   ROM_Mirroring = NesHeader.byInfo1 & 1;

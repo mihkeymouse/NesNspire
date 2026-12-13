@@ -585,9 +585,44 @@ void Map202_Apu( WORD wAddr, BYTE byData );
 void Map202_Write( WORD wAddr, BYTE byData );
 void Map202_WriteSub( WORD wAddr, BYTE byData );
 
+void Map203_Init();
+void Map203_Write( WORD wAddr, BYTE byData );
+void Map203_Prg16( DWORD dwLow, DWORD dwHigh );
+void Map203_Chr8( DWORD dwBank );
+
+void Map204_Init();
+void Map204_Write( WORD wAddr, BYTE byData );
+
 void Map206_Init();
 void Map206_Write( WORD wAddr, BYTE byData );
 void Map206_Sync();
+
+void Map207_Init();
+void Map207_Sram( WORD wAddr, BYTE byData );
+
+void Map210_Init();
+void Map210_Write( WORD wAddr, BYTE byData );
+
+void Map212_Init();
+void Map212_Write( WORD wAddr, BYTE byData );
+void Map212_Sram( WORD wAddr, BYTE byData );
+
+void Map214_Init();
+void Map214_Write( WORD wAddr, BYTE byData );
+
+void Map216_Init();
+void Map216_Write( WORD wAddr, BYTE byData );
+BYTE Map216_ReadApu( WORD wAddr );
+
+void Map217_Init();
+void Map217_Write( WORD wAddr, BYTE byData );
+
+void Map218_Init();
+void Map218_VSync();
+
+void Map221_Init();
+void Map221_Write( WORD wAddr, BYTE byData );
+void Map221_Sync();
 
 void Map222_Init();
 void Map222_Write( WORD wAddr, BYTE byData );
@@ -628,6 +663,10 @@ void Map235_Write( WORD wAddr, BYTE byData );
 
 void Map236_Init();
 void Map236_Write( WORD wAddr, BYTE byData );
+
+void Map237_Init();
+void Map237_Write( WORD wAddr, BYTE byData );
+void Map237_Sync();
 
 void Map240_Init();
 void Map240_Apu( WORD wAddr, BYTE byData );

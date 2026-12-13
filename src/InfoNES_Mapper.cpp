@@ -191,7 +191,18 @@ struct MapperTable_tag MapperTable[] =
   { 200, Map200_Init },
   { 201, Map201_Init },
   { 202, Map202_Init },
+  { 203, Map203_Init },
+  { 204, Map204_Init },
   { 206, Map206_Init },
+  { 207, Map207_Init },
+  { 210, Map210_Init },
+  { 212, Map212_Init },
+  { 213, Map58_Init  },   /* a second number for the same multicarts */
+  { 214, Map214_Init },
+  { 216, Map216_Init },
+  { 217, Map217_Init },
+  { 218, Map218_Init },
+  { 221, Map221_Init },
   { 222, Map222_Init },
   { 225, Map225_Init },
   { 226, Map226_Init },
@@ -205,6 +216,7 @@ struct MapperTable_tag MapperTable[] =
   { 234, Map234_Init },
   { 235, Map235_Init },
   { 236, Map236_Init },
+  { 237, Map237_Init },
   { 240, Map240_Init },
   { 241, Map241_Init },
   { 242, Map242_Init },
@@ -338,7 +350,17 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_200.cpp"
 #include "mapper/InfoNES_Mapper_201.cpp"
 #include "mapper/InfoNES_Mapper_202.cpp"
+#include "mapper/InfoNES_Mapper_203.cpp"
+#include "mapper/InfoNES_Mapper_204.cpp"
 #include "mapper/InfoNES_Mapper_206.cpp"
+#include "mapper/InfoNES_Mapper_207.cpp"
+#include "mapper/InfoNES_Mapper_210.cpp"
+#include "mapper/InfoNES_Mapper_212.cpp"
+#include "mapper/InfoNES_Mapper_214.cpp"
+#include "mapper/InfoNES_Mapper_216.cpp"
+#include "mapper/InfoNES_Mapper_217.cpp"
+#include "mapper/InfoNES_Mapper_218.cpp"
+#include "mapper/InfoNES_Mapper_221.cpp"
 #include "mapper/InfoNES_Mapper_222.cpp"
 #include "mapper/InfoNES_Mapper_225.cpp"
 #include "mapper/InfoNES_Mapper_226.cpp"
@@ -352,6 +374,7 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_234.cpp"
 #include "mapper/InfoNES_Mapper_235.cpp"
 #include "mapper/InfoNES_Mapper_236.cpp"
+#include "mapper/InfoNES_Mapper_237.cpp"
 #include "mapper/InfoNES_Mapper_240.cpp"
 #include "mapper/InfoNES_Mapper_241.cpp"
 #include "mapper/InfoNES_Mapper_242.cpp"
