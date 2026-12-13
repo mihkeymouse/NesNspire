@@ -534,33 +534,59 @@ static __attribute__((noinline)) void ApuRenderingNoise( unsigned int from, unsi
 /*-------------------------------------------------------------------*/
 /* Rendering DPCM channel #5                                         */
 /*-------------------------------------------------------------------*/
-static __attribute__((noinline)) void ApuRenderingDpcm( unsigned int from, unsigned int to )
+static __attribute__((noinline, optimize("Os"))) void ApuRenderingDpcm( unsigned int from, unsigned int to )
 {
-  while ( from < to )
+  const int sounding = ApuCtrlNew & 0x10;
+  const DWORD low = ApuC5Reg[1] & 0x01;
+  int length = ApuC5DmaLength;
+
+  if ( !length )
   {
-    unsigned int n = to - from;     /* samples that share the value of the first */
+    /* No transfer: the value stays */
+    if ( sounding )
+      ApuFill( 4, from, to, low + ( ApuC5DpcmValue << 1 ) );
+    return;
+  }
 
-    if ( ApuC5DmaLength )
+  int phase = ApuC5Phaseacc;
+  const int freq = ApuC5Freq;
+  unsigned int address = ApuC5Address, byte = ApuC5CurByte, value = ApuC5DpcmValue;
+
+  /* The samples go out in runs of one value. *wp is the word the next
+     sample goes to: w holds the `bits` bits of it that are settled. */
+  DWORD *wp = ApuWaveWords[ 4 ] + ( from >> 2 );
+  unsigned int bits = ( from & 3 ) << 3;
+  DWORD w = bits ? *wp & ~( ~(DWORD)0 << bits ) : 0;
+
+  if ( sounding )
+    ApuWaveAll[ 4 ] = -1;
+
+  for ( unsigned int left = to - from; left; )
+  {
+    unsigned int n = left;          /* samples that share the value of the first */
+
+    if ( length )
     {
-      ApuC5Phaseacc -= APU_CYCLE_RATE;
+      phase -= (DWORD)APU_CYCLE_RATE;
 
-      while ( ApuC5Phaseacc < 0 )
+      while ( phase < 0 )
       {
-        ApuC5Phaseacc += ApuC5Freq;
-        if ( !( ApuC5DmaLength & 7 ) )
+        phase += freq;
+        if ( !( length & 7 ) )
         {
-          ApuC5CurByte = K6502_Read( ApuC5Address );
-          if ( 0xFFFF == ApuC5Address )
-            ApuC5Address = 0x8000;
+          ApuC5DmaLength = length;          /* what a read of $4015 tells */
+          byte = K6502_Read( address );
+          if ( 0xFFFF == address )
+            address = 0x8000;
           else
-            ApuC5Address++;
+            address++;
         }
-        if ( !( --ApuC5DmaLength ) )
+        if ( !( --length ) )
         {
           if ( ApuC5Looping )
           {
-            ApuC5Address = ApuC5CacheAddr;
-            ApuC5DmaLength = ApuC5CacheDmaLength;
+            address = ApuC5CacheAddr;
+            length = ApuC5CacheDmaLength;
           } else {
             ApuC5Enable = 0;
             break;
@@ -568,33 +594,58 @@ static __attribute__((noinline)) void ApuRenderingDpcm( unsigned int from, unsig
         }
 
         // positive delta
-        if ( ApuC5CurByte & ( 1 << ( ( ApuC5DmaLength & 7 ) ^ 7 ) ) )
+        if ( byte & ( 1 << ( ( length & 7 ) ^ 7 ) ) )
         {
-          if ( ApuC5DpcmValue < 0x3F )
-            ApuC5DpcmValue += 1;
+          if ( value < 0x3F )
+            value += 1;
         } else {
           // negative delta
-          if ( ApuC5DpcmValue > 1 )
-            ApuC5DpcmValue -= 1;
+          if ( value > 1 )
+            value -= 1;
         }
       }
 
       /* The value stays for the samples after which the phase is still 0
          or above; with the transfer over, for all that are left */
-      if ( ApuC5DmaLength )
+      if ( length )
       {
-        unsigned int same = (unsigned int)ApuC5Phaseacc / APU_CYCLE_RATE;
+        unsigned int same = (unsigned int)phase / APU_CYCLE_RATE;
         if ( same < n - 1 )
           n = same + 1;
-        ApuC5Phaseacc -= ( n - 1 ) * APU_CYCLE_RATE;
+        phase -= ( n - 1 ) * APU_CYCLE_RATE;
       }
     }
+    left -= n;
 
-    /* Wave Rendering */
-    if ( ApuCtrlNew & 0x10 )
-      ApuFill( 4, from, from + n, ( ApuC5Reg[1] & 0x01 ) + ( ApuC5DpcmValue << 1 ) );
-    from += n;
+    /* Wave Rendering: n samples of the value, the first ones into what is
+       left of the word at wp */
+    if ( sounding )
+    {
+      const DWORD value4 = ( low + ( value << 1 ) ) * 0x01010101;
+
+      w |= value4 << bits;
+      bits += n << 3;
+      if ( bits >= 32 )
+      {
+        *wp++ = w;
+        for ( unsigned int more = ( bits >> 5 ) - 1; more; more-- )
+          *wp++ = value4;
+        bits &= 31;
+        w = value4;
+      }
+      w &= ~( ~(DWORD)0 << bits );
+    }
   }
+
+  /* The samples of the last word that are not this span's stay */
+  if ( sounding && bits )
+    *wp = ( *wp & ( ~(DWORD)0 << bits ) ) | w;
+
+  ApuC5DmaLength = length;
+  ApuC5Phaseacc = phase;
+  ApuC5Address = address;
+  ApuC5CurByte = byte;
+  ApuC5DpcmValue = value;
 }
 
 /*===================================================================*/
