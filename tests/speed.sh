@@ -6,7 +6,8 @@
 #   SOUND=1 ...                                with the sound chip on
 # The harness is tests/host_main.cpp + the core built for the calculator's CPU with the calculator
 # build's flags, run under qemu-arm with tools/calc_speed/arm926.c (instruction counts are exact;
-# the cycles are a cache model's: ms at 396 MHz is a CX II, at 132 MHz an older CX, both estimates).
+# the cycles are a cache model's: ms at 396 MHz is a CX II, at 132 MHz an older CX, both estimates;
+# worst@132: the ms of the slowest frame at 132 MHz).
 set -u
 cd "$(dirname "$0")/.."
 LABEL=${1:-run}
@@ -73,7 +74,8 @@ if base:
                 delta = '%.2fx' % (float(p[4]) / ms132)
     except (OSError, ValueError):
         pass
-print('%-12s %9.0f %9d %8.2f %8.2f %7.1f %7.1f  %s' % (name, avg, worst, ms396, ms132, 1000 / ms396, 1000 / ms132, delta))
+worst132 = max(cyc132) / 132e3
+print('%-12s %9.0f %9d %8.2f %8.2f %7.1f %7.1f %9.2f  %s' % (name, avg, worst, ms396, ms132, 1000 / ms396, 1000 / ms132, worst132, delta))
 if funcs:
     syms = []
     for l in open(symfile):
@@ -102,6 +104,6 @@ while IFS='|' read -r name rom first last input; do
 done < "$SCENES"
 wait
 {
-    printf '%-12s %9s %9s %8s %8s %7s %7s  %s\n' scene insns/fr worst ms@396 ms@132 fps@396 fps@132 speedup@132
+    printf '%-12s %9s %9s %8s %8s %7s %7s %9s  %s\n' scene insns/fr worst ms@396 ms@132 fps@396 fps@132 worst@132 speedup@132
     for name in "${names[@]}"; do report_scene "$name"; done
 } | tee "$B/$LABEL.txt"
