@@ -177,6 +177,15 @@ BYTE *ChrCache;
 DWORD ChrCacheSize;
 static BYTE *pbyPrevBank[ 8 ];
 
+/* Whole sets of pattern banks under a key ( InfoNES_UseChrSet ) */
+static struct
+{
+  DWORD adwKey[ 3 ];
+  int bValid;
+  BYTE *apbyPpu[ 8 ];
+  BYTE *apbyChr[ 8 ];
+} ChrSets[ 2 ];
+
 /* Update flag for ChrBuf */
 BYTE ChrBufUpdate;
 
@@ -468,6 +477,7 @@ int InfoNES_Reset()
   // Reset update flag of ChrBuf
   ChrBufUpdate = 0xff;
   InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
+  ChrSets[ 0 ].bValid = ChrSets[ 1 ].bValid = 0;
   for ( nIdx = 0; nIdx < 8; ++nIdx )
   {
     pbyPrevBank[ nIdx ] = NULL;
@@ -1458,6 +1468,7 @@ void InfoNES_SetupChrCache()
   }
   ChrBufUpdate = 0xff;
   InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
+  ChrSets[ 0 ].bValid = ChrSets[ 1 ].bValid = 0;
 
   if ( VROM == NULL || NesHeader.byVRomSize == 0 )
     return;
@@ -1519,6 +1530,59 @@ void InfoNES_SetupChr()
 
 /*===================================================================*/
 /*                                                                   */
+/*  InfoNES_UseChrSet(), InfoNES_KeepChrSet() : whole sets of        */
+/*                                    pattern banks under a key      */
+/*                                                                   */
+/*===================================================================*/
+
+/* For a mapper that switches all eight pattern banks in mid-screen ( MMC5:
+   one set for the background, one for the sprites, on every scanline ).
+   A set is kept only when all of it is developed VROM, whose pixels stay
+   where they are for as long as the cassette is in. */
+
+int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey )
+{
+/*
+ *  The banks from set nSet, if it was kept under this key
+ *
+ *  Return values
+ *    1 : PPUBANK[ 0-7 ] and their pixels are the set's
+ *    0 : Not kept ( or pattern memory was written to ): the caller sets
+ *        the banks, calls InfoNES_SetupChr() and then InfoNES_KeepChrSet()
+ */
+  if ( !ChrSets[ nSet ].bValid || ChrBufUpdate ||
+       ChrSets[ nSet ].adwKey[ 0 ] != pdwKey[ 0 ] || ChrSets[ nSet ].adwKey[ 1 ] != pdwKey[ 1 ] ||
+       ChrSets[ nSet ].adwKey[ 2 ] != pdwKey[ 2 ] )
+    return 0;
+
+  for ( int nBank = 0; nBank < 8; ++nBank )
+  {
+    PPUBANK[ nBank ] = pbyPrevBank[ nBank ] = ChrSets[ nSet ].apbyPpu[ nBank ];
+    ChrBank[ nBank ] = ChrSets[ nSet ].apbyChr[ nBank ];
+  }
+  return 1;
+}
+
+void InfoNES_KeepChrSet( int nSet, const DWORD *pdwKey )
+{
+  ChrSets[ nSet ].bValid = 0;
+  if ( ChrCache == NULL )
+    return;
+  for ( int nBank = 0; nBank < 8; ++nBank )
+  {
+    if ( ChrBank[ nBank ] < ChrCache || ChrBank[ nBank ] >= ChrCache + ChrCacheSize * 4 )
+      return;
+    ChrSets[ nSet ].apbyPpu[ nBank ] = PPUBANK[ nBank ];
+    ChrSets[ nSet ].apbyChr[ nBank ] = ChrBank[ nBank ];
+  }
+  ChrSets[ nSet ].adwKey[ 0 ] = pdwKey[ 0 ];
+  ChrSets[ nSet ].adwKey[ 1 ] = pdwKey[ 1 ];
+  ChrSets[ nSet ].adwKey[ 2 ] = pdwKey[ 2 ];
+  ChrSets[ nSet ].bValid = 1;
+}
+
+/*===================================================================*/
+/*                                                                   */
 /*  InfoNES_StateLoaded() : after the machine's state was replaced   */
 /*                                                                   */
 /*===================================================================*/
@@ -1536,6 +1600,7 @@ void InfoNES_StateLoaded()
   }
   ChrBufUpdate = 0xff;
   InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
+  ChrSets[ 0 ].bValid = ChrSets[ 1 ].bValid = 0;
   InfoNES_SetupChr();
   InfoNES_SetupPalette();
   SprDirty = 1;

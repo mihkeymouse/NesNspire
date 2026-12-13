@@ -341,6 +341,10 @@ void InfoNES_SetupChrCache();
 /* PalTable again from the palette the PPU holds ( after NesPalette changed, or a state was loaded ) */
 void InfoNES_SetupPalette();
 
+/* Whole sets of the eight pattern banks kept under a key ( see InfoNES.cpp ) */
+int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey );
+void InfoNES_KeepChrSet( int nSet, const DWORD *pdwKey );
+
 /* After RAM, registers and banks were replaced ( a state was loaded ) */
 void InfoNES_StateLoaded();
 
