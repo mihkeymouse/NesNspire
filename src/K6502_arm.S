@@ -65,10 +65,16 @@
  *  F_LO ), which comes to the same thing. A read below $4000 does neither
  *  there nor here.
  *
- *  The layout: K6502_Step() and what every instruction may need first,
- *  then the addresses, then the 256 slots of 64 bytes ( subsection n + 1
- *  is opcode n's ), then what does not fit in a slot or is seldom run
- *  ( subsection 300 ). A handler too long for its slot is an error when
+ *  The layout: K6502_Step() and the calls into C first, then the
+ *  addresses, then the 256 slots of 64 bytes ( subsection n + 1 is opcode
+ *  n's ), then what is seldom run ( subsection 300 ). The slots are as
+ *  large as the instruction cache ( 16 KB, four ways ), so the handlers of
+ *  opcodes n, n + 64, n + 128 and n + 192 share two of its sets and no
+ *  others do. What is run often and does not fit in its slot ( a ROM bank
+ *  read, an operation after a long address, the common ends ) is put in
+ *  the slots of opcodes that programs do not use ( SPARE ), not after the
+ *  slots, where it would be in the sets of some handler: five lines that
+ *  a loop uses in one set are a miss or more on every turn. A handler too long for its slot is an error when
  *  the slots are filled ( SLOT_END ).
  */
 
@@ -213,6 +219,22 @@ op_\code\()_far\@:
 .macro CONT code
         b       4f
         FAR     \code
+4:
+.endm
+
+/* What follows goes into slot n, of an opcode that no program uses, after
+   that opcode's own handler ( a branch to .Lunknown ): what is run often
+   and has no room in its own slot. There it shares lines of the
+   instruction cache with other such pieces only, never with the handlers
+   of the opcodes in use ( see the layout above ). */
+.macro SPARE n
+        .subsection (\n) + 1
+.endm
+
+/* The handler goes on in slot n */
+.macro CONT_SPARE n
+        b       4f
+        SPARE   \n
 4:
 .endm
 
@@ -607,22 +629,23 @@ k6502_\name:
         NEXT    \clk, \op\()F
 .endm
 
-/* The zero page. split: op does not fit in the slot. */
+/* The zero page. split: op does not fit in the slot, and goes two slots on. */
 .macro RDOP_ZP code, ea, op, clk, dst=r0, split=0
         OP      \code
         \ea
         ldrb    \dst, [rram, r1]
 .if \split
-        CONT    \code
+        CONT_SPARE (0x\code+2)
 .endif
         \op     \dst
         NEXT    \clk, \op\()F
 .endm
 
-/* Anywhere: RAM in the slot, a ROM bank after the slots, the rest by
+/* Anywhere: RAM in the slot, a ROM bank in slot sp, the rest by
    .Lread_any. split: op does not fit in the slot, and RAM goes on with
-   the ROM bank's. */
-.macro RDOP_MEM code, ea, op, clk, dst=r0, split=0
+   the ROM bank's. big: op is so long that it has slot sp to itself, and
+   the ROM bank is read after the slots. */
+.macro RDOP_MEM code, ea, op, clk, dst=r0, split=0, big=0, sp=0
         OP      \code
         \ea
         cmp     r0, #0x800
@@ -634,7 +657,21 @@ k6502_\name:
         \op     \dst
         NEXT    \clk, \op\()F
 .endif
+.if \big
+        SPARE   \sp
+5:      \op     \dst
+        NEXT    \clk, \op\()F
         FAR     \code
+8:      tst     r0, #0x8000
+        beq     7f
+        ldr     r2, [rtab, #L_ROMBANK]
+        and     r1, r0, #0x6000
+        ldr     r2, [r2, r1, lsr #11]
+        mov     r3, r0, lsl #19
+        ldrb    \dst, [r2, r3, lsr #19]
+        b       5b
+.else
+        SPARE   \sp
 8:      tst     r0, #0x8000
         beq     7f
         ldr     r2, [rtab, #L_ROMBANK]
@@ -644,8 +681,11 @@ k6502_\name:
         ldrb    \dst, [r2, r3, lsr #19]
 5:      \op     \dst
         NEXT    \clk, \op\()F
+        FAR     \code
+.endif
 .ifc \dst, r0
-7:      adr     r3, 5b
+7:      add     r3, rtab, #((\sp) << 6)        @ back to 5 in slot sp
+        add     r3, r3, #(5b - .Lslots - ((\sp) << 6))
         b       .Lread_any
 .else
 7:      adr     r3, 6f
@@ -656,19 +696,21 @@ k6502_\name:
 .endm
 
 /* ORA, AND, EOR, ADC, LDA, CMP and SBC, by the opcodes of their eight
-   ways to address. s_: the ones where it does not fit in the slot. */
-.macro ALU op, dst, c_ix, c_zp, c_imm, c_abs, c_iy, c_zpx, c_absy, c_absx, s_abs=0, s_idx=0, s_zpx=0
-        RDOP_MEM \c_ix, EA_IX, \op, 6, \dst, 1
+   ways to address. s_: the ones where it does not fit in the slot. The
+   spare slot is the one two on ( an opcode ending in 3, 7, B or F ). */
+.macro ALU op, dst, c_ix, c_zp, c_imm, c_abs, c_iy, c_zpx, c_absy, c_absx, s_abs=0, s_idx=0, s_zpx=0, big=0
+        RDOP_MEM \c_ix, EA_IX, \op, 6, \dst, 1, \big, (0x\c_ix+2)
         RDOP_ZP  \c_zp, EA_ZP, \op, 3, \dst
         RDOP_IMM \c_imm, \op, 2
-        RDOP_MEM \c_abs, EA_ABS, \op, 4, \dst, \s_abs
-        RDOP_MEM \c_iy, EA_IY_R, \op, 5, \dst, 1
+        RDOP_MEM \c_abs, EA_ABS, \op, 4, \dst, \s_abs, \big, (0x\c_abs+2)
+        RDOP_MEM \c_iy, EA_IY_R, \op, 5, \dst, 1, \big, (0x\c_iy+2)
         RDOP_ZP  \c_zpx, EA_ZPX, \op, 4, \dst, \s_zpx
-        RDOP_MEM \c_absy, EA_ABSY_R, \op, 4, \dst, \s_idx
-        RDOP_MEM \c_absx, EA_ABSX_R, \op, 4, \dst, \s_idx
+        RDOP_MEM \c_absy, EA_ABSY_R, \op, 4, \dst, \s_idx, \big, (0x\c_absy+2)
+        RDOP_MEM \c_absx, EA_ABSX_R, \op, 4, \dst, \s_idx, \big, (0x\c_absx+2)
 .endm
 
-/* A register stored: RAM in the slot, the rest by .Lwrite_any */
+/* A register stored: RAM in the slot, the rest from slot sp by
+   .Lwrite_any */
 .macro STOP_ZP code, ea, src, clk
         OP      \code
         \ea
@@ -676,14 +718,14 @@ k6502_\name:
         NEXT    \clk
 .endm
 
-.macro STOP_MEM code, ea, src, clk
+.macro STOP_MEM code, ea, src, clk, sp
         OP      \code
         \ea
         cmp     r0, #0x800
         strlob  \src, [rram, r0]
         bhs     8f
         NEXT    \clk
-        FAR     \code
+        SPARE   \sp
 8:      mov     r1, \src
         adr     r3, 9f
         b       .Lwrite_any
@@ -871,37 +913,14 @@ _Z10K6502_Stept:
         ldrb    r1, [rpc], #1
         add     pc, rtab, r0, lsl #6
 
-/* A branch not taken */
-        PART    branch_skip
-        NEXT    2
-
-/* A branch taken out of its page: the target may be outside the window */
-        PART    branch_cross
-        NEXT_JUMP 4
-
-/* The end of JSR and RTS */
-        PART    jump_6
-        NEXT_JUMP 6
-
 /*-------------------------------------------------------------------*/
-/*  Memory that is not RAM below $0800                                */
+/*  Memory that is not RAM below $0800, by a call into C ( the rest   */
+/*  of .Lread_any and .Lwrite_any, which are in spare slots )         */
 /*-------------------------------------------------------------------*/
 
-/* The byte at r0 ( bit 16 may be set ) into r0, then to r3. r1, r2
-   destroyed. As RD() in K6502.cpp: the RAM's mirrors, the ROM banks and
-   the cartridge RAM here, the registers by K6502_Read() with the clock
-   set; after one at $4000-$5FFF the window is checked. */
-        PART    read_any
-        mov     r0, r0, lsl #16
-        mov     r0, r0, lsr #16
-        tst     r0, #0x8000
-        bne     2f
-        cmp     r0, #0x2000
-        biclo   r0, r0, #0x1800
-        ldrlob  r0, [rram, r0]
-        bxlo    r3
-        cmp     r0, #0x6000
-        bhs     1f
+/* The registers read by K6502_Read() with the clock set; after one at
+   $4000-$5FFF the window is checked */
+        PART    read_io
         str     r3, [sp, #F_RET]
         ldr     r1, [sp, #F_CLOCKS]
         str     r0, [sp, #F_TMP2]
@@ -913,46 +932,11 @@ _Z10K6502_Stept:
         cmp     r1, #0x4000
         ldrlo   pc, [sp, #F_RET]
         b       .Lrevalidate
-1:      ldr     r1, [rtab, #L_ROM_SRAM] @ ( ROM_SRAM ? SRAM : SRAMBANK )[ r0 & 0x1fff ]
-        ldr     r2, [rtab, #L_SRAMBANK]
-        ldrb    r1, [r1]
-        ldr     r2, [r2]
-        cmp     r1, #0
-        ldrne   r2, [rtab, #L_SRAM]
-        mov     r0, r0, lsl #19
-        ldrb    r0, [r2, r0, lsr #19]
-        bx      r3
-2:      ldr     r2, [rtab, #L_ROMBANK]
-        and     r1, r0, #0x6000
-        ldr     r2, [r2, r1, lsr #11]
-        mov     r0, r0, lsl #19
-        ldrb    r0, [r2, r0, lsr #19]
-        bx      r3
 
-/* r1 to the byte at r0 ( bit 16 may be set ), then to r3. r0-r2
-   destroyed. As WR() in K6502.cpp: the RAM's mirrors and the battery RAM
-   here, the rest by K6502_Write() with the clock set, and then the window
-   is checked. */
-        PART    write_any
-        mov     r0, r0, lsl #16
-        mov     r0, r0, lsr #16
-        cmp     r0, #0x2000
-        biclo   r0, r0, #0x1800
-        strlob  r1, [rram, r0]
-        bxlo    r3
-        and     r2, r0, #0xe000
-        cmp     r2, #0x6000
-        bne     1f
-        ldr     r2, [rtab, #L_ROM_SRAM]
-        ldrb    r2, [r2]
-        cmp     r2, #0
-        beq     1f
-        ldr     r2, [rtab, #L_SRAM]
-        mov     r0, r0, lsl #19
-        mov     r0, r0, lsr #19
-        strb    r1, [r2, r0]
-        bx      r3
-1:      str     r3, [sp, #F_RET]
+/* Written by K6502_Write() with the clock set, and then the window is
+   checked */
+        PART    write_io
+        str     r3, [sp, #F_RET]
         ldr     r2, [sp, #F_CLOCKS]
         sub     r2, r2, rcyc, asr #8    @ the clocks run so far
         bl      K6502_AsmWrite
@@ -1083,6 +1067,101 @@ _Z10K6502_Stept:
         b       .Lexit
 
 /*-------------------------------------------------------------------*/
+/*  The spare slots: the 64 opcodes that end in 3, 7, B or F, which   */
+/*  no program uses ( one byte and two clocks, as any unknown one ).  */
+/*  Fifteen instructions of something else fit after the branch.      */
+/*-------------------------------------------------------------------*/
+
+.irp hi, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A, B, C, D, E, F
+.irp lo, 3, 7, B, F
+        OP      \hi\lo
+        b       .Lunknown
+.endr
+.endr
+
+/* The byte at r0 ( bit 16 may be set ) into r0, then to r3. r1, r2
+   destroyed. As RD() in K6502.cpp: the cartridge RAM, the ROM banks and
+   the RAM's mirrors here, the registers by .Lread_io. */
+        SPARE   0x07
+        PART    read_any
+        mov     r0, r0, lsl #16
+        mov     r0, r0, lsr #16
+        cmp     r0, #0x6000
+        bhs     .Lread_cart
+        cmp     r0, #0x2000
+        biclo   r0, r0, #0x1800
+        ldrlob  r0, [rram, r0]
+        bxlo    r3
+        b       .Lread_io
+.Lread_rom:
+        ldr     r2, [rtab, #L_ROMBANK]
+        and     r1, r0, #0x6000
+        ldr     r2, [r2, r1, lsr #11]
+        mov     r0, r0, lsl #19
+        ldrb    r0, [r2, r0, lsr #19]
+        bx      r3
+
+        SPARE   0x17
+        PART    read_cart
+        tst     r0, #0x8000
+        bne     .Lread_rom
+        ldr     r1, [rtab, #L_ROM_SRAM] @ ( ROM_SRAM ? SRAM : SRAMBANK )[ r0 & 0x1fff ]
+        ldr     r2, [rtab, #L_SRAMBANK]
+        ldrb    r1, [r1]
+        ldr     r2, [r2]
+        cmp     r1, #0
+        ldrne   r2, [rtab, #L_SRAM]
+        mov     r0, r0, lsl #19
+        ldrb    r0, [r2, r0, lsr #19]
+        bx      r3
+
+/* r1 to the byte at r0 ( bit 16 may be set ), then to r3. r0-r2
+   destroyed. As WR() in K6502.cpp: the battery RAM and the RAM's mirrors
+   here, the rest by .Lwrite_io. */
+        SPARE   0x37
+        PART    write_any
+        mov     r0, r0, lsl #16
+        mov     r0, r0, lsr #16
+        and     r2, r0, #0xe000
+        cmp     r2, #0x6000
+        beq     .Lwrite_cart
+        cmp     r0, #0x2000
+        biclo   r0, r0, #0x1800
+        strlob  r1, [rram, r0]
+        bxlo    r3
+        b       .Lwrite_io
+
+        SPARE   0x47
+        PART    write_cart
+        ldr     r2, [rtab, #L_ROM_SRAM]
+        ldrb    r2, [r2]
+        cmp     r2, #0
+        beq     .Lwrite_io
+        ldr     r2, [rtab, #L_SRAM]
+        mov     r0, r0, lsl #19
+        mov     r0, r0, lsr #19
+        strb    r1, [r2, r0]
+        bx      r3
+
+/* A branch not taken */
+        SPARE   0x57
+        PART    branch_skip
+        NEXT    2
+
+/* The end of JSR and RTS */
+        PART    jump_6
+        NEXT_JUMP 6
+
+/* A branch taken out of its page: the target may be outside the window */
+        SPARE   0x67
+        PART    branch_cross
+        NEXT_JUMP 4
+
+/* An opcode that is not known */
+        PART    unknown
+        NEXT1   2
+
+/*-------------------------------------------------------------------*/
 /*  The instructions                                                  */
 /*-------------------------------------------------------------------*/
 
@@ -1137,7 +1216,7 @@ _Z10K6502_Stept:
         RMW     ROL_, 26, 2E, 36, 3E, 1, 1
         RMW_ACC 2A, ROL_
         RDOP_ZP  24, EA_ZP, BIT_, 3
-        RDOP_MEM 2C, EA_ABS, BIT_, 4, r0, 1
+        RDOP_MEM 2C, EA_ABS, BIT_, 4, r0, 1, 1, 0x27
 
         OP      28                      @ PLP
         SPULL   r0
@@ -1209,7 +1288,7 @@ _Z10K6502_Stept:
         add     rpc, r2, r0
         b       .Ljump_6
 
-        ALU     ADC_, r0, 61, 65, 69, 6D, 71, 75, 79, 7D, 1, 1, 1
+        ALU     ADC_, r0, 61, 65, 69, 6D, 71, 75, 79, 7D, 1, 1, 1, 1
         RMW     ROR_, 66, 6E, 76, 7E, 1, 1
         RMW_ACC 6A, ROR_
 
@@ -1242,18 +1321,18 @@ _Z10K6502_Stept:
         orr     rcyc, rcyc, #FLAG_I
         NEXT1   2
 
-        STOP_MEM 81, EA_IX, ra, 6       @ STA
+        STOP_MEM 81, EA_IX, ra, 6, 0x83 @ STA
         STOP_ZP  85, EA_ZP, ra, 3
-        STOP_MEM 8D, EA_ABS, ra, 4
-        STOP_MEM 91, EA_IY, ra, 6
+        STOP_MEM 8D, EA_ABS, ra, 4, 0x8F
+        STOP_MEM 91, EA_IY, ra, 6, 0x93
         STOP_ZP  95, EA_ZPX, ra, 4
-        STOP_MEM 99, EA_ABSY, ra, 5
-        STOP_MEM 9D, EA_ABSX, ra, 5
+        STOP_MEM 99, EA_ABSY, ra, 5, 0x9B
+        STOP_MEM 9D, EA_ABSX, ra, 5, 0x9F
         STOP_ZP  84, EA_ZP, ry, 3       @ STY
-        STOP_MEM 8C, EA_ABS, ry, 4
+        STOP_MEM 8C, EA_ABS, ry, 4, 0x87
         STOP_ZP  94, EA_ZPX, ry, 4
         STOP_ZP  86, EA_ZP, rx, 3       @ STX
-        STOP_MEM 8E, EA_ABS, rx, 4
+        STOP_MEM 8E, EA_ABS, rx, 4, 0x97
         STOP_ZP  96, EA_ZPY, rx, 4
 
         OP      88                      @ DEY
@@ -1278,14 +1357,14 @@ _Z10K6502_Stept:
         ALU     LDA_, ra, A1, A5, A9, AD, B1, B5, B9, BD
         RDOP_IMM A0, LDY_, 2            @ LDY
         RDOP_ZP  A4, EA_ZP, LDY_, 3, ry
-        RDOP_MEM AC, EA_ABS, LDY_, 4, ry
+        RDOP_MEM AC, EA_ABS, LDY_, 4, ry, 0, 0, 0xA7
         RDOP_ZP  B4, EA_ZPX, LDY_, 4, ry
-        RDOP_MEM BC, EA_ABSX_R, LDY_, 4, ry
+        RDOP_MEM BC, EA_ABSX_R, LDY_, 4, ry, 0, 0, 0xB7
         RDOP_IMM A2, LDX_, 2            @ LDX
         RDOP_ZP  A6, EA_ZP, LDX_, 3, rx
-        RDOP_MEM AE, EA_ABS, LDX_, 4, rx
+        RDOP_MEM AE, EA_ABS, LDX_, 4, rx, 0, 0, 0xAB
         RDOP_ZP  B6, EA_ZPY, LDX_, 4, rx
-        RDOP_MEM BE, EA_ABSY_R, LDX_, 4, rx
+        RDOP_MEM BE, EA_ABSY_R, LDX_, 4, rx, 0, 0, 0x8B
 
         OP      A8                      @ TAY
         mov     ry, ra
@@ -1305,11 +1384,11 @@ _Z10K6502_Stept:
         mov     rx, rs, lsr #24
         NEXT1   2, FNZ_X
 
-        ALU     CMP_, r0, C1, C5, C9, CD, D1, D5, D9, DD, 0, 1, 0
+        ALU     CMP_, r0, C1, C5, C9, CD, D1, D5, D9, DD, 0, 1, 0, 1
         RMW     DEC_, C6, CE, D6, DE
         RDOP_IMM C0, CPY_, 2            @ CPY
         RDOP_ZP  C4, EA_ZP, CPY_, 3
-        RDOP_MEM CC, EA_ABS, CPY_, 4
+        RDOP_MEM CC, EA_ABS, CPY_, 4, r0, 0, 1, 0xC7
 
         OP      C8                      @ INY
         INC_    ry
@@ -1325,11 +1404,11 @@ _Z10K6502_Stept:
         bic     rcyc, rcyc, #FLAG_D
         NEXT1   2
 
-        ALU     SBC_, r0, E1, E5, E9, ED, F1, F5, F9, FD, 1, 1, 1
+        ALU     SBC_, r0, E1, E5, E9, ED, F1, F5, F9, FD, 1, 1, 1, 1
         RMW     INC_, E6, EE, F6, FE
         RDOP_IMM E0, CPX_, 2            @ CPX
         RDOP_ZP  E4, EA_ZP, CPX_, 3
-        RDOP_MEM EC, EA_ABS, CPX_, 4
+        RDOP_MEM EC, EA_ABS, CPX_, 4, r0, 0, 1, 0xE7
 
         OP      E8                      @ INX
         INC_    rx
