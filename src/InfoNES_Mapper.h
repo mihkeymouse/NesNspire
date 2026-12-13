@@ -547,6 +547,24 @@ void Map173_Sync();
 void Map174_Init();
 void Map174_Write( WORD wAddr, BYTE byData );
 
+void Map176_Init();
+void Map176_Write( WORD wAddr, BYTE byData );
+void Map176_Apu( WORD wAddr, BYTE byData );
+BYTE Map176_ReadApu( WORD wAddr );
+void Map176_Sram( WORD wAddr, BYTE byData );
+void Map176_Set_CPU_Banks();
+void Map176_Set_PPU_Banks();
+void Map176_Set_Mirror_Ram();
+BYTE *Map176_Ram_Page( DWORD dwBank );
+void Map176_Ram_Init();
+
+void Map177_Init();
+void Map177_Write( WORD wAddr, BYTE byData );
+
+void Map178_Init();
+void Map178_Apu( WORD wAddr, BYTE byData );
+void Map178_Sync();
+
 void Map180_Init();
 void Map180_Write( WORD wAddr, BYTE byData );
 

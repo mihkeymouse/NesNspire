@@ -179,6 +179,10 @@ struct MapperTable_tag MapperTable[] =
   { 172, Map172_Init },
   { 173, Map173_Init },
   { 174, Map174_Init },
+  { 176, Map176_Init },
+  { 177, Map177_Init },
+  { 178, Map178_Init },
+  { 179, Map176_Init },   /* a number Nestopia gave to one mapper 176 game */
   { 180, Map180_Init }, 
   { 181, Map181_Init }, 
   { 182, Map182_Init }, 
@@ -330,6 +334,9 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_172.cpp"
 #include "mapper/InfoNES_Mapper_173.cpp"
 #include "mapper/InfoNES_Mapper_174.cpp"
+#include "mapper/InfoNES_Mapper_176.cpp"
+#include "mapper/InfoNES_Mapper_177.cpp"
+#include "mapper/InfoNES_Mapper_178.cpp"
 #include "mapper/InfoNES_Mapper_180.cpp"
 #include "mapper/InfoNES_Mapper_181.cpp"
 #include "mapper/InfoNES_Mapper_182.cpp"
