@@ -1,7 +1,7 @@
 # The PC test binary and the ARM speed harness (both tests/host_main.cpp + the core).
 #   make -f tests/Makefile                  build/host/nes-host
 #   make -f tests/Makefile build/speed/nes-arm
-CORE := src/InfoNES.cpp src/InfoNES_Mapper.cpp src/InfoNES_pAPU.cpp src/K6502.cpp
+CORE := src/InfoNES.cpp src/InfoNES_Mapper.cpp src/InfoNES_pAPU.cpp src/K6502.cpp src/NES_Video.cpp
 DEPS := $(CORE) $(wildcard src/*.h src/mapper/*.cpp) tests/host_main.cpp
 ARM_FLAGS := -marm -march=armv5te -mtune=arm926ej-s -O3 -Isrc -w -fno-exceptions -fno-rtti
 

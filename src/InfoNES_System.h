@@ -37,7 +37,8 @@ void InfoNES_ReleaseRom();
 void InfoNES_LoadFrame();
 
 /* A scanline of a drawn frame: nLine 0-239 ( in order, each once ), 256
-   pixels, each an index into PalTable ( InfoNES.h ). InfoNES_LoadFrame
+   pixels at an even address, each an index into PalTable ( InfoNES.h ). The pixels stay
+   as they are until the line after the next is drawn. InfoNES_LoadFrame
    follows the last one. */
 void InfoNES_LineOut( int nLine, const BYTE *pbyLine );
 

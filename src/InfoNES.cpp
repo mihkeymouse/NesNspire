@@ -168,6 +168,9 @@ BYTE ChrBufUpdate;
    line's pixels index. [ PIX_BLACK ] is black. */
 WORD PalTable[ 64 ];
 
+/* The entries of PalTable written since the frontend last cleared it ( a bit each ) */
+DWORD PalDirty;
+
 /* Table for Mirroring */
 BYTE PPU_MirrorTable[][ 4 ] =
 {
@@ -412,6 +415,7 @@ int InfoNES_Reset()
 
   // Reset palette table
   InfoNES_MemorySet( PalTable, 0, sizeof PalTable );
+  PalDirty = 0xffffffff;
 
   // Reset APU register
   InfoNES_MemorySet( APU_Reg, 0, sizeof APU_Reg );
@@ -776,13 +780,17 @@ typedef uint32_t __attribute__((may_alias)) PIXWORD;
 static const uint32_t AttrWord[ 4 ] = { 0x00000000, 0x04040404, 0x08080808, 0x0c0c0c0c };
 
 /* The scanline being drawn, a byte a pixel: 33 background tiles from
-   LINE_PAD (each on a word boundary), of which the 256 pixels from the
-   fine scroll on are shown. A pixel is an index into PalTable:
+   LINE_PAD ( each on a word boundary, or a byte past it ), of which the
+   256 pixels from the fine scroll on are shown. A pixel is an index into PalTable:
      0-15   background ( bits 2-3 the attribute; bits 0-1 == 0: the backdrop )
      16-31  sprite
      PIX_BLACK  black ( a clipped column or line, the screen switched off ) */
 #define LINE_PAD 8
-static BYTE LineBuf[ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
+static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
+
+/* A line is drawn into the one the line before was not: the frontend may
+   keep a line's pixels until the one after the next is drawn */
+#define LineBuf  LineBufs[ PPU_Scanline & 1 ]
 
 /* The line's sprites before they go over the background: 0 where there
    is none, else colour (bits 0-3) and 0x80 for one in front of the
@@ -812,19 +820,33 @@ static void InfoNES_SetupSprLines()
   SprDirty = 0;
 }
 
-/* One background tile's row to pOut. bLatch: the mapper watches the
-   fetches of tiles $FD and $FE ( the MMC2 and MMC4 latches ) and may
-   switch the pattern banks after one. */
+/* One background tile's row to pOut. bShift: a pixel further on ( the
+   line's first shown pixel is then at an even address whatever the
+   scroll ), the pixel pushed out of each word going into the next.
+   bLatch: the mapper watches the fetches of tiles $FD and $FE ( the MMC2
+   and MMC4 latches ) and may switch the pattern banks after one; it is
+   told when the tile is not the one it was told last on this line. */
 #define BG_TILE( dwAttr ) \
   { \
     unsigned nTile = *pbyNameTable++; \
     const PIXWORD *pRow = (const PIXWORD *)( ppBank[ nTile >> 6 ] + ( ( nTile & 63 ) << 6 ) + nYBit ); \
-    pOut[ 0 ] = pRow[ 0 ] | ( dwAttr ); \
-    pOut[ 1 ] = pRow[ 1 ] | ( dwAttr ); \
+    if ( bShift ) \
+    { \
+      uint32_t dw0 = pRow[ 0 ] | ( dwAttr ), dw1 = pRow[ 1 ] | ( dwAttr ); \
+      pOut[ 0 ] = dwCarry | ( dw0 << 8 ); \
+      pOut[ 1 ] = ( dw0 >> 24 ) | ( dw1 << 8 ); \
+      dwCarry = dw1 >> 24; \
+    } \
+    else \
+    { \
+      pOut[ 0 ] = pRow[ 0 ] | ( dwAttr ); \
+      pOut[ 1 ] = pRow[ 1 ] | ( dwAttr ); \
+    } \
     pOut += 2; \
-    if ( bLatch && __builtin_expect( nTile - 0xfd < 2, 0 ) ) \
+    if ( bLatch && __builtin_expect( nTile - 0xfd < 2, 0 ) && nTile != nLatch ) \
     { \
       /* Callback at PPU read/write: the pattern table address of the row */ \
+      nLatch = nTile; \
       MapperPPU( (WORD)( ( nTable << 10 ) + ( nTile << 4 ) + ( nYBit >> 2 ) ) ); \
     } \
   }
@@ -834,33 +856,31 @@ static void InfoNES_SetupSprLines()
 
 /* Background tiles nX0..nX1-1 of one name table row into pOut, 8 pixels
    each */
-static inline __attribute__((always_inline)) PIXWORD *InfoNES_BgRun( PIXWORD *pOut, const BYTE *pbyNameTable, const BYTE *pAttrBase,
-                                                                   int nX0, int nX1, int nY4, int nYBit, int nTable, const int bLatch )
-{
-  BYTE **ppBank = &ChrBank[ nTable ];
-  int nX = nX0;
+#define BG_RUN( pbyTiles, pbyAttrs, nX0, nX1 ) \
+  { \
+    const BYTE *pbyNameTable = ( pbyTiles ); \
+    const BYTE *pAttrBase = ( pbyAttrs ); \
+    int nRunX = ( nX0 ), nRunEnd = ( nX1 ); \
+    if ( ( nRunX & 1 ) && nRunX < nRunEnd ) \
+    { \
+      uint32_t dwAttr = BG_ATTR( nRunX ); \
+      BG_TILE( dwAttr ); \
+      ++nRunX; \
+    } \
+    for ( ; nRunX + 1 < nRunEnd; nRunX += 2 ) \
+    { \
+      uint32_t dwAttr = BG_ATTR( nRunX ); \
+      BG_TILE( dwAttr ); \
+      BG_TILE( dwAttr ); \
+    } \
+    if ( nRunX < nRunEnd ) \
+    { \
+      uint32_t dwAttr = BG_ATTR( nRunX ); \
+      BG_TILE( dwAttr ); \
+    } \
+  }
 
-  if ( ( nX & 1 ) && nX < nX1 )
-  {
-    uint32_t dwAttr = BG_ATTR( nX );
-    BG_TILE( dwAttr );
-    ++nX;
-  }
-  for ( ; nX + 1 < nX1; nX += 2 )
-  {
-    uint32_t dwAttr = BG_ATTR( nX );
-    BG_TILE( dwAttr );
-    BG_TILE( dwAttr );
-  }
-  if ( nX < nX1 )
-  {
-    uint32_t dwAttr = BG_ATTR( nX );
-    BG_TILE( dwAttr );
-  }
-  return pOut;
-}
-
-static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch )
+static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bShift )
 {
   int nNameTable = PPU_NameTableBank;
   int nY = PPU_Scr_V_Byte + ( PPU_Scanline >> 3 );
@@ -884,22 +904,35 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   int nX = PPU_Scr_H_Byte;
   int nY4 = ( ( nY & 2 ) << 1 );
   PIXWORD *pOut = (PIXWORD *)( LineBuf + LINE_PAD );
+  BYTE **ppBank = &ChrBank[ nTable ];
+  uint32_t dwCarry = 0;
+  unsigned nLatch = 0;
 
   // The left table: from the scroll's tile to its right edge
-  pOut = InfoNES_BgRun( pOut, PPUBANK[ nNameTable ] + nY * 32 + nX, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8,
-                        nX, 32, nY4, nYBit, nTable, bLatch );
+  BG_RUN( PPUBANK[ nNameTable ] + nY * 32 + nX, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8, nX, 32 );
 
   // Holizontal Mirror
   nNameTable ^= NAME_TABLE_H_MASK;
 
   // The right table: its first tiles, the last one shown in part
-  InfoNES_BgRun( pOut, PPUBANK[ nNameTable ] + nY * 32, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8,
-                 0, nX + 1, nY4, nYBit, nTable, bLatch );
+  BG_RUN( PPUBANK[ nNameTable ] + nY * 32, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8, 0, nX + 1 );
+
+  if ( bShift )
+    pOut[ 0 ] = dwCarry;
+  (void)nLatch;
 }
 
-static __attribute__((noinline)) void InfoNES_DrawBgLatch()
+static __attribute__((noinline)) void InfoNES_DrawBgShift()
 {
-  InfoNES_DrawBg( 1 );
+  InfoNES_DrawBg( 0, 1 );
+}
+
+static __attribute__((noinline)) void InfoNES_DrawBgLatch( int bShift )
+{
+  if ( bShift )
+    InfoNES_DrawBg( 1, 1 );
+  else
+    InfoNES_DrawBg( 1, 0 );
 }
 
 void InfoNES_DrawLine()
@@ -925,13 +958,19 @@ void InfoNES_DrawLine()
   }
   else
   {
-    if ( MapperPPU == Map0_PPU )
-      InfoNES_DrawBg( 0 );
-    else
-      InfoNES_DrawBgLatch();
+    // The 256 pixels shown start at the fine scroll: at an even address
+    // ( the tiles are drawn a pixel further on for an odd one )
+    int bShift = PPU_Scr_H_Bit & 1;
 
-    // The 256 pixels shown start at the fine scroll
-    pLine += PPU_Scr_H_Bit;
+    if ( MapperPPU != Map0_PPU )
+      InfoNES_DrawBgLatch( bShift );
+    else
+    if ( bShift )
+      InfoNES_DrawBgShift();
+    else
+      InfoNES_DrawBg( 0, 0 );
+
+    pLine += PPU_Scr_H_Bit + bShift;
 
     /*-------------------------------------------------------------------*/
     /*  Backgroud Clipping                                               */
@@ -1245,4 +1284,5 @@ void InfoNES_SetupPalette()
   for ( int nIdx = 0; nIdx < 32; ++nIdx )
     PalTable[ nIdx ] = NesPalette[ PPURAM[ 0x3f00 + ( ( nIdx & 3 ) ? nIdx : 0 ) ] & 0x3f ];
   PalTable[ PIX_BLACK ] = 0;
+  PalDirty = 0xffffffff;
 }

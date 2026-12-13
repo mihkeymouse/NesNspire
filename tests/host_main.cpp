@@ -15,6 +15,7 @@
 #include "../src/InfoNES.h"
 #include "../src/InfoNES_System.h"
 #include "../src/InfoNES_pAPU.h"
+#include "../src/NES_Video.h"
 
 #ifndef HOST_NO_PALETTE
 WORD NesPalette[64] = {
@@ -46,7 +47,7 @@ static InputStep steps[256];
 static int step_count;
 
 static int no_hash;           // -n: the speed runs don't hash
-static int present;           // -P n: show the picture as the calculator build does (1: 256 wide, 2: 320)
+static int present;           // -P n: show the picture as the calculator build does (see InfoNES_LineOut)
 
 // The speed harness (tests/speed.sh) counts from the first run of this
 // function, and per frame between its runs: called at every vertical blank
@@ -99,26 +100,53 @@ static uint32_t fnv(uint32_t h, const void *data, size_t n) {
 static WORD HostFrame[NES_DISP_WIDTH * NES_DISP_HEIGHT];
 #define HOST_PIXEL(i) (HostFrame[i] & 0x7fff)
 
-// What the calculator build does with a line (-P): through the palette into a 5:6:5 frame the LCD shows,
-// 256 pixels stretched to 320 (-P 2) or as they are (-P 1).
-static uint16_t lcd_fb[320 * 240];
-void InfoNES_LineOut(int nLine, const BYTE *px) {
-  if (present) {
-    const WORD *pal = PalTable;
-    uint16_t *dst = &lcd_fb[nLine * 320];
-    if (present == 1) {
-      dst += 32;
-      for (int x = 0; x < 256; x += 4) {
-        dst[0] = pal[px[x]]; dst[1] = pal[px[x + 1]]; dst[2] = pal[px[x + 2]]; dst[3] = pal[px[x + 3]];
-        dst += 4;
+// What the calculator build does with a line (-P n): through NES_Video into a frame the LCD shows, which is never
+// read. n: 1-3 a landscape frame at 256, 292, 320 pixels across; 4-6 a portrait one (the CX II's).
+// -V: every line through all six, each compared with the same picture made a pixel at a time.
+static uint32_t lcd_fb[320 * 240 / 2];
+static const BYTE *upper_line;
+static int verify, verify_bad;
+static uint16_t ref_fb[320 * 240], got_fb[320 * 240];
+static int src_of(int width, int x) {   // the scanline's pixel shown at x of a picture this wide
+  if (width == NES_WIDTH_256) return x;
+  if (width == NES_WIDTH_320) return x / 5 * 4 + (x % 5 ? x % 5 - 1 : 0);
+  return x < 288 ? x / 8 * 7 + (x % 8 ? x % 8 - 1 : 0) : x - 36;
+}
+static void verify_line(int nLine, const BYTE *px) {
+  static const BYTE *prev;
+  for (int width = 0; width < NES_WIDTHS; ++width) {
+    int w = NesVideo_Width(width), left = NesVideo_Left(width);
+    // landscape
+    memset(got_fb, 0xa5, 320 * 2); memset(ref_fb, 0xa5, 320 * 2);
+    for (int x = 0; x < w; ++x) ref_fb[left + x] = PalTable[px[src_of(width, x)]];
+    NesVideo_Line(width, px, (uint32_t *)(got_fb + left));
+    if (memcmp(got_fb, ref_fb, 320 * 2)) { if (!verify_bad++) fprintf(stderr, "verify: landscape width %d line %d differs\n", w, nLine); }
+    // portrait: this line and the one before
+    if (nLine & 1) {
+      memset(got_fb, 0xa5, sizeof got_fb); memset(ref_fb, 0xa5, sizeof ref_fb);
+      for (int x = 0; x < w; ++x) {
+        ref_fb[(left + x) * 240 + 239 - (nLine - 1)] = PalTable[prev[src_of(width, x)]];
+        ref_fb[(left + x) * 240 + 239 - nLine] = PalTable[px[src_of(width, x)]];
       }
-    } else {
-      for (int x = 0; x < 256; x += 4) {
-        uint16_t c0 = pal[px[x]];
-        dst[0] = c0; dst[1] = c0; dst[2] = pal[px[x + 1]]; dst[3] = pal[px[x + 2]]; dst[4] = pal[px[x + 3]];
-        dst += 5;
-      }
+      NesVideo_Turn(width, prev, px, (uint32_t *)(got_fb + left * 240 + 239 - nLine));
+      if (memcmp(got_fb, ref_fb, sizeof got_fb)) { if (!verify_bad++) fprintf(stderr, "verify: portrait width %d line %d differs\n", w, nLine); }
     }
+  }
+  prev = px;
+}
+void InfoNES_LineOut(int nLine, const BYTE *px) {
+  if (present || verify) NesVideo_Sync();
+  if (verify) {
+    if ((uintptr_t)px & 1) { if (!verify_bad++) fprintf(stderr, "verify: line %d at an odd address\n", nLine); }
+    else verify_line(nLine, px);
+  }
+  if (present >= 1 && present <= 3) {
+    int width = present - 1;
+    NesVideo_Line(width, px, lcd_fb + (nLine * 320 + NesVideo_Left(width)) / 2);
+  } else if (present >= 4) {
+    int width = present - 4;
+    if (nLine & 1) NesVideo_Turn(width, upper_line, px, lcd_fb + (NesVideo_Left(width) * 240 + 239 - nLine) / 2);
+    else upper_line = px;
   }
   if (no_hash) return;
   WORD *out = &HostFrame[nLine * NES_DISP_WIDTH];
@@ -153,6 +181,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-s")) sound = 1;
     else if (!strcmp(argv[i], "-n")) no_hash = 1;
     else if (!strcmp(argv[i], "-P") && i + 1 < argc) present = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "-V")) verify = 1;
     else rom_path = argv[i];
   }
   if (!rom_path) { fprintf(stderr, "usage: nes-host ROM [-f frames] [-i input] [-p out.ppm] [-e every] [-w out.raw] [-s] [-k skip] [-m frame]\n"); return 2; }
@@ -164,6 +193,7 @@ int main(int argc, char **argv) {
   if (ppm_path) write_ppm(ppm_path);
   if (wav_fp) fclose(wav_fp);
   printf("frames %d video %08x audio %08x samples %ld\n", frame_no, (unsigned)video_hash, (unsigned)audio_hash, audio_samples);
+  if (verify_bad) { fprintf(stderr, "verify: %d lines differ\n", verify_bad); return 3; }
   return 0;
 }
 

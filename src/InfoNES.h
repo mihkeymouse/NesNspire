@@ -200,8 +200,10 @@ extern BYTE *ChrCache;
 extern DWORD ChrCacheSize;
 
 /* A pixel of a drawn line ( InfoNES_LineOut ) is an index into PalTable:
-   0-31 the PPU's palette, PIX_BLACK black */
-#define PIX_BLACK 63
+   0-31 the PPU's palette, PIX_BLACK black. PalDirty: a bit for each of
+   the 32 written since the frontend cleared it. */
+extern DWORD PalDirty;
+#define PIX_BLACK 32
 
 extern BYTE ChrBufUpdate;
 
