@@ -1551,6 +1551,10 @@ static void save_sram(void) {
   log_message(fp ? "SRAM saved" : "Failed to write SRAM file");
 }
 
+// why the last game did not load (rom_source.h's or the core's words), for the box that says it did not
+static const char *rom_load_reason = NULL;
+
+
 // What the device layer asks of the frontend (nes_devices.h)
 static void host_message(const char *text) { say(text); }
 static void host_timing_reset(void) { pacer_resync(&pacer, plat_ticks()); }
@@ -1687,10 +1691,10 @@ int main(int argc, char *argv[]) {
         if (why)
           InfoNES_MessageBox("%s", why);
         else
-          InfoNES_MessageBox("Failed to load ROM:\n%s", rom_name);
+          InfoNES_MessageBox("Failed to load ROM:\n%s\n%s", rom_name, rom_load_reason ? rom_load_reason : "");
         continue;
       }
-      InfoNES_MessageBox("Failed to load ROM:\n%s", rom_name);
+      InfoNES_MessageBox("Failed to load ROM:\n%s\n%s", rom_name, rom_load_reason ? rom_load_reason : "");
       rc = 1;
     }
 
@@ -1728,6 +1732,7 @@ int InfoNES_ReadRom(const char *filename) {
   else
     InfoNES_ReadRomImage(NULL, 0);   // nothing of the game before is left
   free(image);
+  rom_load_reason = error;
   if (error) {
     log_message("%s: %s", error, filename);
     return -1;

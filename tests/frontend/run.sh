@@ -353,6 +353,7 @@ cp $B/cut.zip $B/calc-zip-cut/Cut.zip.tns; head -c 300000 /dev/urandom > $B/calc
 KEEP=1 run zip-cut landscape 300 "200:=zc-list,500:ENTER,600:-,3000:HOME" 1
 expect zip-cut "The zip file is damaged: .*Cut.zip.tns"
 expect zip-cut "MSGBOX NesNspire: Failed to load ROM"
+expect zip-cut "The zip file is damaged"
 expect zip-cut "Loading details: title=Cut region=Unknown mapper=-1 prg=0KB chr=0KB"
 
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
