@@ -120,6 +120,22 @@ BYTE PPU_ScanTable[ 263 ];
 /* Name Table Bank */
 BYTE PPU_NameTableBank;
 
+/* Name Table Bank from the next scanline on */
+BYTE PPU_NameTableBank_Next;
+
+/* PPU_Addr was set by $2006 on a visible scanline while the screen was off */
+BYTE PPU_Addr_Set_Blank;
+
+/* Clocks of this scanline before the running K6502_Step() call */
+WORD PPU_SliceClock;
+
+/* Where in a scanline's CPU time $2006 moves the picture ( see
+   InfoNES_ScrollFromAddr() ): before the middle of the picture this
+   scanline is drawn from the new row, from the last clocks on the new row
+   is the next scanline's */
+#define SCROLL_CLOCK_THIS_LINE   69
+#define SCROLL_CLOCK_NEXT_LINE  104
+
 /* BG Base Address */
 BYTE *PPU_BG_Base;
 
@@ -536,7 +552,9 @@ void InfoNES_SetupPPU()
 
   // Reset information on PPU_R0
   PPU_Increment = 1;
-  PPU_NameTableBank = NAME_TABLE0;
+  PPU_NameTableBank = PPU_NameTableBank_Next = NAME_TABLE0;
+  PPU_Addr_Set_Blank = 0;
+  PPU_SliceClock = 0;
   PPU_BG_Base = ChrBuf;
   PPU_SP_Base = ChrBuf + 256 * 64;
   PPU_SP_Height = 8;
@@ -655,7 +673,9 @@ void InfoNES_Cycle()
         NMI_REQ;
 
       // Execute instructions
+      PPU_SliceClock = nStep;
       K6502_Step( STEP_PER_SCANLINE - nStep );
+      PPU_SliceClock = 0;
     }
     else
     {
@@ -700,6 +720,12 @@ int InfoNES_HSync()
  */
 
   /*-------------------------------------------------------------------*/
+  /*  The frame starts where the PPU's address latch says              */
+  /*-------------------------------------------------------------------*/
+  if ( PPU_Scanline == 0 )
+    InfoNES_ScrollFromTemp();
+
+  /*-------------------------------------------------------------------*/
   /*  Render a scanline                                                */
   /*-------------------------------------------------------------------*/
   if ( FrameCnt == 0 &&
@@ -718,6 +744,8 @@ int InfoNES_HSync()
   PPU_Scr_H      = PPU_Scr_H_Next;
   PPU_Scr_H_Byte = PPU_Scr_H_Byte_Next;
   PPU_Scr_H_Bit  = PPU_Scr_H_Bit_Next;
+
+  PPU_NameTableBank = PPU_NameTableBank_Next;
 
   /*-------------------------------------------------------------------*/
   /*  Next Scanline                                                    */
@@ -788,6 +816,133 @@ int InfoNES_HSync()
 
   // Successful
   return 0;
+}
+
+/*===================================================================*/
+/*                                                                   */
+/*   InfoNES_ScrollFromTemp(), InfoNES_ScrollFromAddr() :            */
+/*           The scroll position from the PPU's address registers    */
+/*                                                                   */
+/*===================================================================*/
+
+/*
+ *  The PPU has no scroll registers. It has an address latch ( PPU_Temp,
+ *  "t" ) that $2000, $2005 and $2006 write parts of, and the address it
+ *  fetches tiles from ( "v", the PPU_Addr of $2007 ): coarse X in bits 0-4,
+ *  coarse Y in 5-9, name table in 10-11, fine Y in 12-14. At the start of
+ *  a frame v is loaded from t, and at the start of every scanline its
+ *  horizontal bits are again; the second write to $2006 loads all of v at
+ *  once, which is how games restart the picture from another row in the
+ *  middle of a frame ( a status bar below the playfield ).
+ *
+ *  InfoNES_DrawLine() wants the scroll as an offset from the top of the
+ *  frame ( PPU_Scr_V + PPU_Scanline is the row it draws, with the name
+ *  table switching at row 240 ), so these two turn "this row on that
+ *  scanline" into such an offset.
+ */
+static void InfoNES_SetScrollRow( int nRow, int nNameTable, int nLine )
+{
+/*
+ *  Scanline nLine and the ones after it show pixel row nRow ( 0-255 ) of
+ *  name table nNameTable and what follows
+ */
+  int nScrV;
+
+  if ( nRow > 239 )
+  {
+    // Rows 30 and 31 are the attribute table read as tiles, then the same
+    // name table again from row 0: garbage for 16 - ( nRow - 240 ) lines
+    // on the real thing, here the last rows of the other name table
+    nRow -= 16;
+    nNameTable ^= NAME_TABLE_V_MASK;
+  }
+
+  nScrV = nRow - nLine;
+  if ( nScrV < 0 )
+  {
+    // InfoNES_DrawLine() is past row 240 on that line and will have
+    // switched name tables
+    nScrV += 240;
+    nNameTable ^= NAME_TABLE_V_MASK;
+  }
+
+  PPU_Scr_V_Next      = (BYTE)nScrV;
+  PPU_Scr_V_Byte_Next = (BYTE)( nScrV >> 3 );
+  PPU_Scr_V_Bit_Next  = (BYTE)( nScrV & 7 );
+  PPU_NameTableBank_Next = (BYTE)nNameTable;
+}
+
+void InfoNES_ScrollFromTemp()
+{
+/*
+ *  Start of a frame: called at the H-Sync of scanline 0, before it is drawn
+ */
+  InfoNES_SetScrollRow( ( ( PPU_Temp >> 5 ) & 0x1f ) * 8 + ( ( PPU_Temp >> 12 ) & 7 ),
+                        NAME_TABLE0 + ( ( PPU_Temp >> 10 ) & 3 ), 0 );
+
+  // Coarse X; the fine X of $2005 is not part of the latch
+  PPU_Scr_H_Byte_Next = (BYTE)( PPU_Temp & 0x1f );
+  PPU_Scr_H_Next      = (BYTE)( ( PPU_Scr_H_Byte_Next << 3 ) | PPU_Scr_H_Bit_Next );
+
+  // From this scanline on
+  PPU_Scr_V      = PPU_Scr_V_Next;
+  PPU_Scr_V_Byte = PPU_Scr_V_Byte_Next;
+  PPU_Scr_V_Bit  = PPU_Scr_V_Bit_Next;
+  PPU_Scr_H      = PPU_Scr_H_Next;
+  PPU_Scr_H_Byte = PPU_Scr_H_Byte_Next;
+  PPU_Scr_H_Bit  = PPU_Scr_H_Bit_Next;
+  PPU_NameTableBank = PPU_NameTableBank_Next;
+
+  PPU_Addr_Set_Blank = 0;
+}
+
+void InfoNES_ScrollFromAddr()
+{
+/*
+ *  $2006 was written for the second time on a visible scanline, or the
+ *  screen was turned on again after that: the picture goes on from
+ *  PPU_Addr's row.
+ *
+ *  From which scanline depends on when in the scanline. The CPU time of
+ *  scanline n ( the K6502_Step() calls before n is drawn ) starts where
+ *  the mapper's H-Sync is, at the end of the picture of scanline n - 1:
+ *  first the 26 clocks of the horizontal blank before scanline n, then
+ *  the 86 of its picture, at the end of which the PPU goes one row down.
+ *    - in that blank: scanline n already starts at the new row;
+ *    - during the picture: the rest of scanline n does ( drawn whole
+ *      here if that is most of it ), n + 1 is one row further;
+ *    - after it ( the blank a game aims for, the last clocks here ):
+ *      n + 1 starts at the new row.
+ *  With the screen off the PPU does not go down a row, which is why
+ *  turning it on again comes here too.
+ */
+  int nRow       = ( ( PPU_Addr >> 5 ) & 0x1f ) * 8 + ( ( PPU_Addr >> 12 ) & 7 );
+  int nNameTable = NAME_TABLE0 + ( ( PPU_Addr >> 10 ) & 3 );
+  int nClock     = PPU_SliceClock + g_wPassedClocks;
+
+  PPU_Scr_H_Byte_Next = (BYTE)( PPU_Addr & 0x1f );
+  PPU_Scr_H_Next      = (BYTE)( ( PPU_Scr_H_Byte_Next << 3 ) | PPU_Scr_H_Bit_Next );
+
+  if ( nClock >= SCROLL_CLOCK_NEXT_LINE )
+  {
+    InfoNES_SetScrollRow( nRow, nNameTable, PPU_Scanline + 1 );
+  }
+  else
+  {
+    InfoNES_SetScrollRow( nRow, nNameTable, PPU_Scanline );
+
+    if ( nClock < SCROLL_CLOCK_THIS_LINE )
+    {
+      // This scanline too
+      PPU_Scr_V      = PPU_Scr_V_Next;
+      PPU_Scr_V_Byte = PPU_Scr_V_Byte_Next;
+      PPU_Scr_V_Bit  = PPU_Scr_V_Bit_Next;
+      PPU_Scr_H      = PPU_Scr_H_Next;
+      PPU_Scr_H_Byte = PPU_Scr_H_Byte_Next;
+      PPU_Scr_H_Bit  = PPU_Scr_H_Bit_Next;
+      PPU_NameTableBank = PPU_NameTableBank_Next;
+    }
+  }
 }
 
 /*===================================================================*/

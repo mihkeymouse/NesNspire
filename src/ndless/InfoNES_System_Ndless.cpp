@@ -983,6 +983,8 @@ static void load_state(void) {
   PPU_Increment = quick_state.PPU_Increment;
   PPU_Scanline = quick_state.PPU_Scanline;
   PPU_NameTableBank = quick_state.PPU_NameTableBank;
+  PPU_NameTableBank_Next = PPU_NameTableBank;   // not in the state: the same until the next $2000/$2006 or frame
+  PPU_Addr_Set_Blank = 0;
   PPU_UpDown_Clip = quick_state.PPU_UpDown_Clip;
   byVramWriteEnable = quick_state.byVramWriteEnable;
   PPU_SP_Height = quick_state.PPU_SP_Height;
