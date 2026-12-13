@@ -1,0 +1,33 @@
+/* Where a game's file comes from and what is in it.
+ *
+ * The frontend knows a game by one path. Whatever that path names (a .nes file beside the program today), the
+ * game's image, the bytes of the .nes file itself, is read whole into memory here and handed to the core
+ * (src/InfoNES_RomFile.h, InfoNES_ReadRomImage). The list of games asks the same file for its name and its first
+ * bytes. Every kind of file a game can be in, and every place it can lie, is added in rom_source.c and nowhere
+ * else. */
+#ifndef NES_ROM_SOURCE_H
+#define NES_ROM_SOURCE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Is a file of this name a game's? The length of the name without what marks it as one (".nes.tns"), which is
+ * the game's title as the file has it; 0 if it is not. */
+size_t rom_source_title_len(const char *file_name);
+
+/* The game's image, whole. NULL on success: *image is then malloc'ed (the caller frees it) and *size its length.
+ * Otherwise a message for the user, and *image is NULL. */
+const char *rom_source_read(const char *path, uint8_t **image, size_t *size);
+
+/* The image's first bytes, for the list's details: how many of the n asked for were there (0: none). */
+size_t rom_source_peek(const char *path, uint8_t *buf, size_t n);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

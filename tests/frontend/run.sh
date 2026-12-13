@@ -17,7 +17,7 @@ SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
 M=src/ndless/menu
 set -e
 for c in $M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M/nes_osd.c src/ndless/pacer.c \
-         src/ndless/nes_sound.c tests/frontend/fake_devices.c; do
+         src/ndless/nes_sound.c src/ndless/rom_source.c tests/frontend/fake_devices.c; do
     gcc -std=gnu99 -O1 -g $SAN $([ "${c#src/ndless/menu}" = "$c" ] && echo -Wall || echo -w) -c $c -o $B/$(basename $c .c).o
 done
 # the mapper's variables are read and written as one block by NES_State: neither is instrumented
@@ -28,7 +28,7 @@ g++ -O1 -g $SAN -w -Isrc -Itests/frontend/fake -Dmain=frontend_main -c src/ndles
 g++ -O1 -g $SAN -w -Isrc -o $B/frontend-test tests/frontend/fake_platform.cpp $B/frontend.o \
     src/InfoNES.cpp src/K6502.cpp src/InfoNES_pAPU.cpp src/NES_Video.cpp $B/mapper.o $B/state.o \
     $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o \
-    $B/nes_sound.o $B/fake_devices.o
+    $B/nes_sound.o $B/rom_source.o $B/fake_devices.o
 set +e
 
 bad=0

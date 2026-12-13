@@ -10,6 +10,7 @@ OBJS := \
 	src/ndless/pacer.o \
 	src/ndless/ptimer.o \
 	src/ndless/tickrate.o \
+	src/ndless/rom_source.o \
 	src/ndless/menu/nes_menu.o \
 	src/ndless/menu/nes_menu_screens.o \
 	src/ndless/menu/nspire_ui.o \
@@ -81,7 +82,7 @@ LDFLAGS += -Wl,--defsym=snprintf=sniprintf,--defsym=vsnprintf=vsniprintf,--defsy
 # the frontend but for its scanline function, which says O3 for itself ) is compiled for size.
 COLD_OBJS := src/ndless/menu/nes_menu.o src/ndless/menu/nes_menu_screens.o src/ndless/menu/nspire_ui.o \
              src/ndless/menu/nes_settings.o src/ndless/menu/nes_osd.o src/ndless/InfoNES_System_Ndless.o \
-             src/ndless/nes_platform.o src/ndless/tickrate.o src/NES_State.o
+             src/ndless/nes_platform.o src/ndless/tickrate.o src/ndless/rom_source.o src/NES_State.o
 $(COLD_OBJS): CFLAGS := $(CFLAGS:-O3=-Os)
 $(COLD_OBJS): CXXFLAGS := $(CXXFLAGS:-O3=-Os)
 

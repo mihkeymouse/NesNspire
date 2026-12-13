@@ -16,6 +16,7 @@
 #include "../NES_State.h"
 #include "nes_platform.h"
 #include "nes_devices.h"
+#include "rom_source.h"
 #include "menu/nes_menu.h"
 #include "menu/menu_port.h"
 extern "C" {
@@ -191,9 +192,9 @@ static const char *guess_region_from_name(const char *name) {
 }
 
 static void build_rom_title(char *dest, size_t dest_size, const char *file_name) {
-  size_t len = strlen(file_name);
-  if (len >= 8 && strcasecmp(file_name + len - 8, ".nes.tns") == 0)
-    len -= 8;
+  size_t len = rom_source_title_len(file_name);
+  if (len == 0)
+    len = strlen(file_name);
   if (len >= dest_size)
     len = dest_size - 1;
 
@@ -229,15 +230,9 @@ static void fill_rom_browser_entry(RomBrowserEntry *entry, const char *full_path
     entry->has_state = file_exists(temp_path);
   }
 
-  FILE *fp = fopen(full_path, "rb");
-  if (!fp)
-    return;
-
   struct NesHeader_tag header;
-  bool ok = (fread(&header, sizeof(header), 1, fp) == 1);
-  fclose(fp);
-
-  if (!ok || memcmp(header.byID, "NES\x1a", 4) != 0)
+  if (rom_source_peek(full_path, (uint8_t *)&header, sizeof(header)) != sizeof(header) ||
+      memcmp(header.byID, "NES\x1a", 4) != 0)
     return;
 
   entry->valid_header = true;
@@ -1064,8 +1059,7 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
 }
 
 static int has_nes_extension(const char *name) {
-  size_t len = strlen(name);
-  return (len >= 8 && strcasecmp(name + len - 8, ".nes.tns") == 0);
+  return rom_source_title_len(name) != 0;
 }
 
 // Scan for ROMs
@@ -1398,14 +1392,15 @@ int InfoNES_Menu() {
 
 // Parse iNES header, allocate and fill PRG/CHR buffers
 int InfoNES_ReadRom(const char *filename) {
-  FILE *fp = fopen(filename, "rb");
-  if (!fp) {
-    log_message("Failed to open ROM: %s", filename);
-    return -1;
-  }
-
-  const char *error = InfoNES_ReadRomFile(fp);
-  fclose(fp);
+  // the game's image whole, from wherever the list's path leads (rom_source.h), then the core's copy of it
+  uint8_t *image = NULL;
+  size_t size = 0;
+  const char *error = rom_source_read(filename, &image, &size);
+  if (!error)
+    error = InfoNES_ReadRomImage(image, size);
+  else
+    InfoNES_ReadRomImage(NULL, 0);   // nothing of the game before is left
+  free(image);
   if (error) {
     log_message("%s: %s", error, filename);
     return -1;
