@@ -117,8 +117,9 @@ BYTE Map5_ReadApu( WORD wAddr )
   switch ( wAddr )
   {
     case 0x5204:
+      /* Bit 7: IRQ pending ( reading acknowledges it ), bit 6: in frame */
       byRet = Map5_IRQ_Status;
-      Map5_IRQ_Status = 0;
+      Map5_IRQ_Status &= ~0x80;
       break;
 
     case 0x5205:
@@ -252,16 +253,16 @@ void Map5_Apu( WORD wAddr, BYTE byData )
       break;
 
     case 0x5203:
-      if ( Map5_IRQ_Line >= 0x40 )
-      {
-        Map5_IRQ_Line = byData;
-      } else {
-        Map5_IRQ_Line += byData;
-      }
+      /* The scanline the IRQ is wanted on */
+      Map5_IRQ_Line = byData;
       break;
 
     case 0x5204:
-      Map5_IRQ_Enable = byData;
+      Map5_IRQ_Enable = byData & 0x80;
+      if ( Map5_IRQ_Enable && ( Map5_IRQ_Status & 0x80 ) )
+      {
+        IRQ_REQ;
+      }
       break;
 
     case 0x5205:
@@ -345,23 +346,30 @@ void Map5_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 void Map5_HSync()
 {
-  if ( PPU_Scanline <= 240 )
+/*
+ *  The MMC5 counts the scanlines the PPU draws: 0 on scanline 0, one more
+ *  at the start of each one after it, and the IRQ is pending from the start
+ *  of the scanline whose number is in $5203 ( never for 0 ). "In frame" is
+ *  set while the PPU draws. This is the H-Sync at the end of PPU_Scanline:
+ *  the scanline that starts now is the next one.
+ */
+  int nNext = ( PPU_Scanline == SCAN_VBLANK_END ) ? 0 : PPU_Scanline + 1;
+
+  if ( nNext < SCAN_UNKNOWN_START && ( PPU_R1 & ( R1_SHOW_SCR | R1_SHOW_SP ) ) )
   {
-    if ( PPU_Scanline == Map5_IRQ_Line )
+    Map5_IRQ_Status |= 0x40;
+
+    if ( nNext != 0 && nNext == Map5_IRQ_Line )
     {
       Map5_IRQ_Status |= 0x80;
-
-      if ( Map5_IRQ_Enable && Map5_IRQ_Line < 0xf0 )
+      if ( Map5_IRQ_Enable )
       {
         IRQ_REQ;
       }
-      if ( Map5_IRQ_Line >= 0x40 )
-      {
-        Map5_IRQ_Enable = 0;
-      }
     }
   } else {
-    Map5_IRQ_Status |= 0x40;
+    /* Not drawing: out of the frame, and nothing pending any more */
+    Map5_IRQ_Status = 0;
   }
 }
 
