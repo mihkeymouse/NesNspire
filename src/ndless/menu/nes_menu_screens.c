@@ -436,19 +436,25 @@ static void kp_draw_key(int x, int y, int w, int h, int state, const struct ui_c
 {
   x += KP_X;
   y += KP_Y;
-  if (state == KS_LIT)
-    ui_rect(x, y, w, h, UI_ACCENT);
   if (row && state != KS_NONE)
   {
     /* what it does, as long as fits the key ("START", "ST"); on a key too narrow for either, the key's own
      * name, in the black of a key that does something (the list says what) */
     const char *m = row->mark;
+    int mw;
     if (m && ui_text_width(m, &ui_font_small_strong) > w + 2)
     {
       m = row->mark_short ? row->mark_short : m;
       if (ui_text_width(m, &ui_font_small_strong) > w && cap)
         m = cap;
     }
+    mw = m ? ui_text_width(m, &ui_font_small_strong) : 0;
+    if (state == KS_LIT && mw > w)
+      /* (NesNspire: a word a hair wider than its key, "MENU" on menu, has a block as wide as itself: in gpSP's
+       * the word's first and last strokes are white on the white beside the block) */
+      ui_rect(x + w / 2 + (w & 1) - mw / 2 - 1, y, mw + 2, h, UI_ACCENT);
+    else if (state == KS_LIT)
+      ui_rect(x, y, w, h, UI_ACCENT);
     if (m)
       ui_text_center(x + w / 2 + (w & 1), y + 10, m, &ui_font_small_strong, state == KS_LIT ? UI_ON_ACCENT : UI_TEXT);
   }

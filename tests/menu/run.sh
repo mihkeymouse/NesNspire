@@ -1,0 +1,277 @@
+#!/bin/bash
+# The in-game menu (src/ndless/menu) on the PC: every screen and state drawn into build/menu-shots/*.png through
+# the real code, and what nes_menu_run returns checked for scripted key sequences.
+#   tests/menu/run.sh           build, draw, check; exits 1 when a check fails
+#   tests/menu/run.sh --arm     also compile the module with the calculator's compiler and print its size
+# The pictures are real NES frames, made here by build/host/nes-host from a ROM under $NES_ROMS (default
+# ~/nspire/build/nes-testroms): neither ROMs nor pictures are in the repository.
+# The scripts' words are tests/menu/menu_test.c's. What a case must print is written out here by hand from
+# src/ndless/menu/README.txt ("What the keys do"), not copied from a run.
+set -u
+cd "$(dirname "$0")/../.."
+ROMS=${NES_ROMS:-$HOME/nspire/build/nes-testroms}
+M=src/ndless/menu
+OUT=build/menu-shots
+SRC=$OUT/src
+T=build/menu/menu-test
+SOURCES="$M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M/nes_osd.c"
+mkdir -p build/menu "$SRC"
+rm -f "$OUT"/*.png "$OUT"/*.ppm
+
+# ---- build: the module as C99 with every warning an error (but the kit's own cut-short snprintf), and the test
+# with the sanitizers on
+gcc -std=c99 -Wall -Wextra -pedantic -Werror -Wno-format-truncation -O1 -g -fsanitize=address,undefined \
+    -fno-sanitize-recover=undefined -DNES_MENU_HOST -o $T tests/menu/menu_test.c $SOURCES || exit 1
+# the frontend is C++: the two headers it sees must read as C++ too
+printf '#include "%s/nes_menu.h"\n#include "%s/menu_port.h"\nint main() { nes_settings s; nes_settings_defaults(&s); return MK_COUNT + NES_MENU_QUIT + s.volume; }\n' "$PWD/$M" "$PWD/$M" \
+    | g++ -std=c++11 -Wall -Wextra -Werror -fsyntax-only -x c++ - || exit 1
+
+# ---- the pictures: Super Mario Bros. at ten moments of tests/scenes.txt's smb-1-1, and Zelda's title
+make -s -f tests/Makefile build/host/nes-host || exit 1
+SMB_IN="150:T,160:-,340:R,420:RA,450:R,520:RA,560:R,600:RA,640:R"
+for f in 100 300 420 500 560 620 700 760 820 900; do
+    [ -s $SRC/smb-$f.ppm ] || build/host/nes-host "$ROMS/smb.nes" -f $f -i "$SMB_IN" -n -p $SRC/smb-$f.ppm > /dev/null || exit 1
+done
+[ -s $SRC/zelda-300.ppm ] || build/host/nes-host "$ROMS/zelda.nes" -f 300 -n -p $SRC/zelda-300.ppm > /dev/null || exit 1
+
+# ---- the games the cases open the menu on
+# GAME: four saves. Slot 4 is 6 minutes old, slot 2 two hours, slot 1 three days, slot 7's time isn't known.
+#       The tiles: RESUME 0, SAVE 1, SLOT 4 2, SLOT 2 3, SLOT 1 4, SLOT 7 5. The first free slot is slot 3 (the
+#       host's 2: it counts from 0, the menu says them from 1).
+GAME=(--picture $SRC/smb-700.ppm --slot 1:$SRC/smb-300.ppm:260000 --slot 2:$SRC/smb-420.ppm:7300
+      --slot 4:$SRC/smb-560.ppm:400 --slot 7:$SRC/smb-100.ppm:0)
+# FULL: all nine slots used; the oldest is slot 5 (the host's 4). Eleven tiles, four rows.
+FULL=(--picture $SRC/smb-900.ppm --slot 1:$SRC/smb-100.ppm:90000 --slot 2:$SRC/smb-300.ppm:80000
+      --slot 3:$SRC/smb-420.ppm:70000 --slot 4:$SRC/smb-500.ppm:60000 --slot 5:$SRC/smb-560.ppm:950000
+      --slot 6:$SRC/smb-620.ppm:40000 --slot 7:$SRC/smb-700.ppm:30000 --slot 8:$SRC/smb-760.ppm:2000
+      --slot 9:$SRC/smb-820.ppm:30)
+# NEW: a game with no save yet
+NEW=(--picture $SRC/zelda-300.ppm --title "The Legend of Zelda")
+D="settings 14,2,0,0,0,0;"   # the defaults, as every case that changes nothing ends
+
+fails=0
+cases=0
+err=$(mktemp)
+# check NAME "WHAT IT MUST PRINT, ITS LINES JOINED BY ;" ARGS...
+check() {
+    local name=$1 want=$2 got
+    shift 2
+    got=$($T --out $OUT "$@" 2> "$err" | tr '\n' ';')
+    cases=$((cases + 1))
+    if [ -s "$err" ]; then
+        echo "FAIL $name: it says on stderr:"; sed 's/^/     /' "$err"; fails=$((fails + 1))
+    elif [ "$got" != "$want" ]; then
+        echo "FAIL $name"; echo "     want: $want"; echo "     got:  $got"; fails=$((fails + 1))
+    else
+        echo "ok   $name"
+    fi
+}
+
+# ---- how it opens, and the ways back to the game
+check "opens on SAVES, RESUME picked; enter resumes" "shot saves_resume saves:0;result RESUME;$D" \
+    "${GAME[@]}" menu "shot:saves_resume enter"
+check "esc resumes" "result RESUME;$D" "${GAME[@]}" menu "esc"
+check "menu resumes" "result RESUME;$D" "${GAME[@]}" menu "menu"
+check "shift (the NES's B) is esc" "result RESUME;$D" "${GAME[@]}" menu "shift"
+check "the menu key still down from opening it does nothing until let go" "at saves:0;at saves:0;result RESUME;$D" \
+    "${GAME[@]}" --held menu menu "? wait:30 ? menu"
+check "an arrow held when it opens doesn't move" "at saves:0;at saves:1;result RESUME;$D" \
+    "${GAME[@]}" --held right menu "? right ? esc"
+check "enter held when it opens doesn't resume" "at saves:0;host save 2;result RESUME;$D" \
+    "${GAME[@]}" --held enter menu "? right enter"
+
+# ---- SAVES: save
+check "SAVE: enter saves to the first free slot and resumes" "shot saves_save saves:1;host save 2;result RESUME;$D" \
+    "${GAME[@]}" menu "right shot:saves_save enter"
+check "S on RESUME saves as SAVE does" "host save 2;result RESUME;$D" "${GAME[@]}" menu "s"
+check "S on SAVE saves" "host save 2;result RESUME;$D" "${GAME[@]}" menu "right s"
+check "a save that fails: said, and back on SAVE" \
+    "host save 2;shot message_couldnt_save dialog:0;at saves:1;result RESUME;$D" \
+    "${GAME[@]}" --fail save menu "right enter shot:message_couldnt_save enter ? esc"
+check "a game with no save: RESUME and SAVE alone; SAVE to slot 1" \
+    "shot saves_none saves:0;shot saves_none_save saves:1;at saves:1;at saves:1;host save 0;result RESUME;$D" \
+    "${NEW[@]}" menu "shot:saves_none right shot:saves_none_save right ? down ? enter"
+check "every slot used: SAVE asks to replace the oldest; no keeps it" \
+    "shot saves_full_save saves:1;shot question_replace_oldest dialog:0;at saves:1;result RESUME;$D" \
+    "${FULL[@]}" menu "right shot:saves_full_save enter shot:question_replace_oldest enter ? esc"
+check "every slot used: SAVE, replace: over the oldest" "host save 4;result RESUME;$D" \
+    "${FULL[@]}" menu "right enter right enter"
+
+# ---- SAVES: load
+check "enter on a state loads it" "shot saves_state saves:2;host load 3;result LOADED;$D" \
+    "${GAME[@]}" menu "right right shot:saves_state enter"
+check "the second row: down, right; the newest first" "shot saves_second_row saves:3;at saves:4;host load 0;result LOADED;$D" \
+    "${GAME[@]}" menu "down shot:saves_second_row right ? enter"
+check "a state whose time isn't known is last" "shot saves_time_unknown saves:5;host load 6;result LOADED;$D" \
+    "${GAME[@]}" menu "down right right shot:saves_time_unknown enter"
+check "a load that fails: said, and back on the state" \
+    "host load 3;shot message_cant_load dialog:0;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" --fail load menu "right right enter shot:message_cant_load enter ? esc"
+
+# ---- SAVES: S on a state saves over it, after a question
+check "S on a state asks; no (picked first) keeps it" "shot question_replace_slot dialog:0;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right s shot:question_replace_slot enter ? esc"
+check "S on a state; esc on the question keeps it" "at dialog:0;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right s ? esc ? esc"
+check "S on a state; replace: saved over it, back to the game" \
+    "shot question_replace_slot_picked dialog:1;host save 3;result RESUME;$D" \
+    "${GAME[@]}" menu "right right s right shot:question_replace_slot_picked enter"
+
+# ---- SAVES: D deletes, after a question
+check "D on a state asks; no keeps it: nothing deleted, the arrows where they were" \
+    "shot question_delete_slot dialog:0;shot saves_nothing_deleted saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right d shot:question_delete_slot enter shot:saves_nothing_deleted esc"
+check "D on a state; delete: gone, the arrows where they were" \
+    "shot question_delete_slot_picked dialog:1;host delete 3;shot saves_deleted saves:2;host load 1;result LOADED;$D" \
+    "${GAME[@]}" menu "right right d right shot:question_delete_slot_picked enter shot:saves_deleted enter"
+check "del deletes as D does (left picks the other answer too)" "host delete 3;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right del left enter ? esc"
+check "the last state deleted: the arrows on the one before" "at saves:5;host delete 6;at saves:4;result RESUME;$D" \
+    "${GAME[@]}" menu "down right right ? d right enter ? esc"
+check "D on RESUME and on SAVE does nothing" "at saves:0;at saves:1;result RESUME;$D" \
+    "${GAME[@]}" menu "d ? right d ? del esc"
+check "a delete that fails says so" "host delete 3;shot saves_delete_failed saves:2;result RESUME;$D" \
+    "${GAME[@]}" --fail delete menu "right right d right enter shot:saves_delete_failed esc"
+check "the menu key on a question is esc" "at dialog:0;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right d ? menu ? esc"
+check "a key held through its question doesn't answer it" "at dialog:0;at dialog:0;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right d*40 ? wait:5 ? esc ? esc"
+check "an answer is taken only once the key that asked is let go" "at dialog:0;at dialog:0;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right +d wait:3 ? enter ? -d enter ? esc"
+
+# ---- SAVES: the arrows (nothing goes round; up from the first row is the top row)
+check "left and right stop at the row's ends" "at saves:0;at saves:2;at saves:3;at saves:5;result RESUME;$D" \
+    "${GAME[@]}" menu "left ? right right right ? down left left left ? right right right ? esc"
+check "down stops at the last row; up from the first row is the top row" "at saves:3;at saves:0;at main:1;result RESUME;$D" \
+    "${GAME[@]}" menu "down down ? up ? up ? esc"
+check "four rows: the grid moves a row at a time" \
+    "shot saves_nine_first saves:0;at saves:6;shot saves_nine_third_row saves:6;shot saves_nine_last_row saves:9;at saves:10;at saves:10;shot saves_nine_back_up saves:4;at saves:1;result RESUME;$D" \
+    "${FULL[@]}" menu "shot:saves_nine_first down down ? shot:saves_nine_third_row down shot:saves_nine_last_row right ? right down ? up up shot:saves_nine_back_up up ? esc"
+check "down from a row above a shorter last row: its last tile" "at saves:8;at saves:10;result RESUME;$D" \
+    "${FULL[@]}" menu "right right down down ? down ? esc"
+
+# ---- the top row
+check "the row: left and right go round; what is under a word shows at once" \
+    "shot row_saves main:1;shot row_settings main:0;shot row_quit main:3;shot row_games main:2;at main:1;at main:1;result RESUME;$D" \
+    "${GAME[@]}" menu "up shot:row_saves left shot:row_settings left shot:row_quit left shot:row_games left ? right right right right ? esc"
+check "the row: menu resumes" "at main:0;result RESUME;$D" "${GAME[@]}" menu "up left ? menu"
+check "down from the row: the tile the arrows left" "at main:1;at saves:2;at main:1;at saves:2;result RESUME;$D" \
+    "${GAME[@]}" menu "right right up ? down ? up ? enter ? esc"
+check "the row with a state picked: it stays in colour, no block on it" "shot row_saves_state_in_colour main:1;result RESUME;$D" \
+    "${GAME[@]}" menu "right right up shot:row_saves_state_in_colour esc"
+check "GAMES: enter leaves for the game picker" "result GAMES;$D" "${GAME[@]}" menu "up right enter"
+check "GAMES: down too" "result GAMES;$D" "${GAME[@]}" menu "up right down"
+check "QUIT: enter quits" "result QUIT;$D" "${GAME[@]}" menu "up right right enter"
+check "QUIT: down does nothing; left of SETTINGS is QUIT" "at main:3;at main:3;result QUIT;$D" \
+    "${GAME[@]}" menu "up left left ? down ? enter"
+
+check "a held arrow repeats: after 0.4 s, 15 a second (ten words along in a second)" "at main:3;result RESUME;$D" \
+    "${GAME[@]}" menu "up right*60 ? esc"
+
+# ---- SETTINGS: the tiles (VOLUME 0, SCREEN SIZE 1, FRAMESKIP 2, FPS COUNTER 3, PALETTE 4, EDGES 5, KEYS 6,
+# RESET GAME 7, ABOUT 8). A host line is the settings as the host is told of a change: volume, screen size,
+# frameskip, fps counter, palette, edges.
+S="up left down"   # from RESUME: the row, SETTINGS, into its tiles
+check "SETTINGS: down goes into the tiles; esc back to the row, then to the game" \
+    "at main:0;shot settings Settings:0;at main:0;result RESUME;$D" "${GAME[@]}" menu "up left ? down shot:settings esc ? esc"
+check "SETTINGS: enter goes in too; menu comes back as esc does" "at Settings:0;at main:0;result RESUME;$D" \
+    "${GAME[@]}" menu "up left enter ? menu ? menu"
+check "the tiles' arrows: left and right in order, going round; down from the last row goes round; up from the first is the row" \
+    "at Settings:8;at Settings:0;at Settings:6;at Settings:0;at Settings:4;at Settings:1;at main:0;result RESUME;$D" \
+    "${GAME[@]}" menu "$S left ? right ? down down ? down ? right right right right ? up ? up ? esc"
+check "up within the tiles; back into them on the tile the arrows left" "at Settings:7;at Settings:4;at main:0;at Settings:2;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down down right ? up ? left left up ? down ? esc esc"
+
+check "VOLUME is a range: enter, left and right, enter keeps it; and put back" \
+    "shot settings_volume_changing Settings:0;host changed 15,2,0,0,0,0;host changed 16,2,0,0,0,0;shot settings_volume_16 Settings:0;at Settings:0;host changed 15,2,0,0,0,0;host changed 14,2,0,0,0,0;shot settings_volume_back Settings:0;result RESUME;$D" \
+    "${GAME[@]}" menu "$S enter shot:settings_volume_changing right right shot:settings_volume_16 enter ? enter left left enter shot:settings_volume_back esc esc"
+check "VOLUME: esc puts it back as it was" \
+    "host changed 15,2,0,0,0,0;host changed 16,2,0,0,0,0;host changed 17,2,0,0,0,0;host changed 14,2,0,0,0,0;at Settings:0;result RESUME;$D" \
+    "${GAME[@]}" menu "$S enter right right right esc ? esc esc"
+check "VOLUME: up or down keeps the value and moves on" "host changed 15,2,0,0,0,0;at Settings:3;result RESUME;settings 15,2,0,0,0,0;" \
+    "${GAME[@]}" menu "$S enter right down ? esc esc"
+check "VOLUME stops at 0; a held arrow changes it 15 times a second" \
+    "at Settings:0;$(for n in 1 2 3 4 5 6 7 8 9 10; do printf 'host changed %d,2,0,0,0,0;' $n; done)shot settings_volume_10_changing Settings:0;result RESUME;settings 10,2,0,0,0,0;" \
+    "${GAME[@]}" --set 0,2,0,0,0,0 menu "$S enter left ? right*60 shot:settings_volume_10_changing enter esc esc"
+check "VOLUME stops at 20" "host changed 20,2,0,0,0,0;shot settings_volume_20 Settings:0;result RESUME;settings 20,2,0,0,0,0;" \
+    "${GAME[@]}" --set 19,2,0,0,0,0 menu "$S enter right right right enter shot:settings_volume_20 esc esc"
+check "SCREEN SIZE: enter is the next of its three, round to where it was" \
+    "shot settings_screen_stretch Settings:1;host changed 14,0,0,0,0,0;shot settings_screen_original Settings:1;host changed 14,1,0,0,0,0;shot settings_screen_fit Settings:1;host changed 14,2,0,0,0,0;at Settings:1;result RESUME;$D" \
+    "${GAME[@]}" menu "$S right shot:settings_screen_stretch enter shot:settings_screen_original enter shot:settings_screen_fit enter ? esc esc"
+check "FRAMESKIP is a range of five: there and back, stopping at its ends" \
+    "shot settings_frameskip_auto Settings:2;shot settings_frameskip_changing Settings:2;host changed 14,2,1,0,0,0;shot settings_frameskip_off Settings:2;host changed 14,2,2,0,0,0;shot settings_frameskip_1 Settings:2;host changed 14,2,3,0,0,0;host changed 14,2,4,0,0,0;shot settings_frameskip_3 Settings:2;host changed 14,2,3,0,0,0;host changed 14,2,2,0,0,0;host changed 14,2,1,0,0,0;host changed 14,2,0,0,0,0;at Settings:2;result RESUME;$D" \
+    "${GAME[@]}" menu "$S right right shot:settings_frameskip_auto enter shot:settings_frameskip_changing right shot:settings_frameskip_off right shot:settings_frameskip_1 right right right shot:settings_frameskip_3 left left left left left enter ? esc esc"
+check "FPS COUNTER: enter turns it on, enter again off" \
+    "at Settings:3;host changed 14,2,0,1,0,0;shot settings_fps_on Settings:3;host changed 14,2,0,0,0,0;shot settings_fps_off Settings:3;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down ? enter shot:settings_fps_on enter shot:settings_fps_off esc esc"
+check "PALETTE: NTSC and back" \
+    "host changed 14,2,0,0,1,0;shot settings_palette_ntsc Settings:4;host changed 14,2,0,0,0,0;shot settings_palette_default Settings:4;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down right enter shot:settings_palette_ntsc enter shot:settings_palette_default esc esc"
+check "EDGES: hidden and back" \
+    "host changed 14,2,0,0,0,1;shot settings_edges_hidden Settings:5;host changed 14,2,0,0,0,0;shot settings_edges_shown Settings:5;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down right right enter shot:settings_edges_hidden enter shot:settings_edges_shown esc esc"
+check "every setting at its other end: the longest values fit their tiles" \
+    "shot settings_all_changed Settings:0;result RESUME;settings 20,0,4,1,1,1;" \
+    "${GAME[@]}" --set 20,0,4,1,1,1 menu "$S shot:settings_all_changed esc esc"
+
+check "KEYS: the page; up and down along the list, going round; esc back to its tile" \
+    "shot settings_keys_tile Settings:6;shot keys_up keys:0;shot keys_down keys:1;shot keys_right keys:3;shot keys_a keys:4;shot keys_b keys:5;shot keys_start keys:6;shot keys_select keys:7;shot keys_menu keys:8;at keys:0;at keys:8;at keys:8;at Settings:6;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down down shot:settings_keys_tile enter shot:keys_up down shot:keys_down down down shot:keys_right down shot:keys_a down shot:keys_b down shot:keys_start down shot:keys_select down shot:keys_menu down ? up ? enter ? esc ? esc esc"
+check "ABOUT: the page; esc or menu back to its tile" \
+    "shot settings_about_tile Settings:8;shot about About:0;at About:0;at Settings:8;result RESUME;$D" \
+    "${GAME[@]}" menu "$S left shot:settings_about_tile enter shot:about enter ? menu ? esc esc"
+check "RESET GAME asks; keep playing (picked first) goes back to the tile" \
+    "shot settings_reset_tile Settings:7;shot question_reset dialog:0;at Settings:7;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down down right shot:settings_reset_tile enter shot:question_reset enter ? esc esc"
+check "RESET GAME; reset" "shot question_reset_picked dialog:1;result RESET;$D" \
+    "${GAME[@]}" menu "$S down down right enter right shot:question_reset_picked enter"
+
+# ---- names that don't fit
+check "a game's name too long for the band is cut" "shot saves_long_title saves:0;result RESUME;$D" \
+    "${GAME[@]}" --title "Kirby's Adventure and a Subtitle Much Too Long for One Line of the Band" menu "shot:saves_long_title esc"
+
+# ---- over the game: the fps and the message
+check "the fps readout and the message, and the message's clock" "osd clock ok;" --picture $SRC/smb-700.ppm osd
+
+# ---- the settings inside the program file, on a copy of a file
+cp build/host/nes-host build/menu/program-copy.tns
+check "the settings' round trip through the program file" "settings round trip ok;" settings build/menu/program-copy.tns
+cases=$((cases + 1))
+if cmp -s -n "$(stat -c %s build/host/nes-host)" build/host/nes-host build/menu/program-copy.tns; then
+    echo "ok   the program's own bytes are as they were"
+else
+    echo "FAIL the program's own bytes changed"; fails=$((fails + 1))
+fi
+rm -f build/menu/program-copy.tns "$err"
+
+# ---- the shots as PNG, twice the size (as gpSP's reference shots are)
+python3 -I - "$OUT" <<'PY' || exit 1
+import glob, os, sys
+from PIL import Image
+n = 0
+for p in sorted(glob.glob(os.path.join(sys.argv[1], '*.ppm'))):
+    im = Image.open(p)
+    im.resize((640, 480), Image.NEAREST).save(p[:-4] + '.png')
+    os.remove(p)
+    n += 1
+print('%d screens in %s' % (n, sys.argv[1]))
+PY
+
+# ---- the calculator's compiler (--arm): that it compiles there, how big it is, what it needs from outside
+if [ "${1:-}" = --arm ]; then
+    . "$HOME/nspire/build/env.sh"
+    mkdir -p build/menu/arm
+    for c in $SOURCES; do
+        nspire-gcc -std=gnu99 -Wall -Wno-format-truncation -O2 -marm -march=armv5te -mtune=arm926ej-s -ffunction-sections \
+            -fdata-sections -c $c -o build/menu/arm/$(basename $c .c).o || exit 1
+    done
+    echo "the calculator's build (nspire-gcc -O2 -marm -march=armv5te -mtune=arm926ej-s):"
+    arm-none-eabi-size -t build/menu/arm/*.o
+    echo "what it takes from outside itself:"
+    arm-none-eabi-nm -u build/menu/arm/*.o | grep ' U ' | awk '{ print $2 }' | sort -u | \
+        grep -v -x -f <(arm-none-eabi-nm --defined-only build/menu/arm/*.o | awk 'NF == 3 { print $3 }' | sort -u) | tr '\n' ' '
+    echo
+fi
+
+if [ $fails -ne 0 ]; then echo "menu: $fails of $cases checks FAILED"; exit 1; fi
+echo "menu: all $cases checks pass"

@@ -17,9 +17,9 @@
  *           --set v,s,f,c,p,e    the settings the menu starts with (else the defaults)
  *
  * SCRIPT: words separated by spaces. A key's name (up down left right enter esc menu s d del shift) is a tap:
- * down for 2 frames, up for 3. KEY*N: held for N frames. wait:N: N frames with no key. shot:NAME: the screen
- * as it is then goes to DIR/NAME.ppm. ?: what is shown then (ui_shown) is printed. Time is the script's: a frame
- * is 1/60 s, whatever the PC does. */
+ * down for 2 frames, up for 3. KEY*N: held for N frames. +KEY: down from here on, under the keys that follow;
+ * -KEY: let go. wait:N: N frames with no key. shot:NAME: the screen as it is then goes to DIR/NAME.ppm. ?: what
+ * is shown then (ui_shown) is printed. Time is the script's: a frame is 1/60 s, whatever the PC does. */
 
 #include "../../src/ndless/menu/menu_port.h"
 #include "../../src/ndless/menu/nes_menu.h"
@@ -145,10 +145,12 @@ static int key_of(const char *name, size_t n)
   return -1;
 }
 
+static unsigned kept_down;   /* +KEY */
+
 static void line_add(unsigned keys, int frames)
 {
   while (frames-- > 0 && line_count < POLLS_MAX - 1)
-    line_keys[line_count++] = (uint16_t)keys;
+    line_keys[line_count++] = (uint16_t)(keys | kept_down);
 }
 
 static void script_read(const char *script, int held)
@@ -180,6 +182,14 @@ static void script_read(const char *script, int held)
     }
     else if (!strncmp(word, "wait:", 5))
       line_add(0, atoi(word + 5));
+    else if ((word[0] == '+' || word[0] == '-') && key_of(word + 1, n - 1) >= 0)
+    {
+      if (word[0] == '+')
+        kept_down |= 1u << key_of(word + 1, n - 1);
+      else
+        kept_down &= ~(1u << key_of(word + 1, n - 1));
+      line_add(0, 3);
+    }
     else
     {
       const char *star = strchr(word, '*');
