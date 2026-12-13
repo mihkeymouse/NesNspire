@@ -81,6 +81,7 @@ int main(int argc, char **argv) {
   region("SRAM", SRAM, SRAM_SIZE);
   region("RAM", RAM, RAM_SIZE);
   region("DRAM", DRAM, DRAM_SIZE);
+  region("CRAM_Ext", CRAM_Ext, CRAM_EXT_SIZE);
   region("Map5_Wram", Map5_Wram, 0x2000 * 8);
   region("Map5_Ex_Ram", Map5_Ex_Ram, 0x400);
   region("Map5_Ex_Vram", Map5_Ex_Vram, 0x400);

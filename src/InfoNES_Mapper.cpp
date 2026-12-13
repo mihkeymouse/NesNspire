@@ -22,6 +22,9 @@
 /* Disk System RAM */
 BYTE DRAM[ DRAM_SIZE ];
 
+/* CHR RAM pages 8-31 ( see CRAMPAGE ) */
+BYTE CRAM_Ext[ CRAM_EXT_SIZE ];
+
 /* Cartridge sizes in bank units ( see InfoNES_Mapper.h ) */
 DWORD ROM_8K_Banks = 1;
 DWORD ROM_8K_Mask = 0;
