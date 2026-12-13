@@ -61,7 +61,8 @@ void Map241_Init()
 /*-------------------------------------------------------------------*/
 void Map241_Write( WORD wAddr, BYTE byData )
 {
-  if( wAddr == 0x8000 ) {
+  ( void )wAddr;   /* ( any address of $8000-$FFFF ) */
+  {
     /* Set ROM Banks */
     ROMBANK0 = ROMPAGE(((byData<<2)+0) % ROM_8K_Banks);
     ROMBANK1 = ROMPAGE(((byData<<2)+1) % ROM_8K_Banks);
