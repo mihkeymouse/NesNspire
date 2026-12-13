@@ -326,4 +326,7 @@ void InfoNES_SetupChrCache();
 /* PalTable again from the palette the PPU holds ( after NesPalette changed, or a state was loaded ) */
 void InfoNES_SetupPalette();
 
+/* After RAM, registers and banks were replaced ( a state was loaded ) */
+void InfoNES_StateLoaded();
+
 #endif /* !InfoNES_H_INCLUDED */

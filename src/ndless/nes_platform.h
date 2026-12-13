@@ -1,0 +1,85 @@
+/* The calculator under NesNspire: a clock, the keys, and frames on the LCD. After the owner's PocketSNES
+ * (frontend/platform_nspire.cpp) and ndspire (src/app/platform_nspire.c) ports, cut down to what a NES needs. */
+#ifndef NES_PLATFORM_H
+#define NES_PLATFORM_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define PLAT_W 320
+#define PLAT_H 240
+
+/* 0: the screen could not be set up (nothing was changed). */
+int  plat_init(void);
+void plat_shutdown(void);
+/* Around an OS dialog (show_msgbox): the LCD as the OS has it, and ours again. */
+void plat_suspend(void);
+void plat_resume(void);
+
+/* ---- the clock: 32768 ticks a second, wrapping. Without a timer that runs the ticks only move by waiting, so
+ * a game is not held back (and runs as fast as it can). plat_wait_until never waits more than a second. */
+uint32_t plat_ticks(void);
+void     plat_wait_until(uint32_t tick);
+int      plat_timer_runs(void);
+uint32_t plat_time(void);            /* seconds since 1970 */
+uint32_t plat_cpu_mhz(void);         /* from the clock registers; 0 if not known */
+
+/* ---- the keys: sampled by plat_poll, numbered 1 + the bit over the four keypad words at 0x900E0010 (the CX
+ * and CX II layout; PocketSNES's and gpSP's numbers). The touchpad's arrows are the arrow keys. */
+#define PK_ENTER  2
+#define PK_HOME   10      /* the On key */
+#define PK_S      23
+#define PK_P      35
+#define PK_L      49
+#define PK_D      67
+#define PK_DEL    90
+#define PK_CLICK  98
+#define PK_DOC    100
+#define PK_MENU   102
+#define PK_ESC    104
+#define PK_TAB    106
+#define PK_UP     113
+#define PK_RIGHT  115
+#define PK_DOWN   117
+#define PK_LEFT   119
+#define PK_SHIFT  121
+#define PK_CTRL   122
+#define PK_2      101
+#define PK_4      40
+#define PK_6      36
+#define PK_8      103
+void plat_poll(void);
+int  plat_key_down(int key);
+int  plat_key_pressed(int key);      /* went down at the last poll */
+
+/* ---- frames.
+ * A whole 320x240 5:6:5 landscape picture (the ROM list, the menu): */
+void plat_present_screen(const uint16_t *screen);
+
+/* A game's frame is written straight into the buffer the LCD will read, a word at a time and never read back
+ * (the data cache only fills on reads; the LCD reads memory). Which kind of buffer depends on the calculator: */
+enum {
+  PLAT_LANDSCAPE,   /* 240 lines of 320 pixels: pixel ( x, y ) at [ y * 320 + x ] (a CX before hardware W) */
+  PLAT_PORTRAIT,    /* 320 lines of 240: pixel ( x, y ) at [ x * 240 + 239 - y ] (the CX II, a hardware W CX) */
+};
+int plat_layout(void);
+/* The buffer for the next frame, once the LCD is done reading it; black all over when it last held something
+ * drawn for another 'look' (a number the caller changes when what lies around the picture changes). */
+uint16_t *plat_frame_begin(uint32_t look);
+/* A rectangle of a 320x240 landscape picture put into that buffer (the fps readout, a message). */
+void plat_frame_overlay(const uint16_t *screen, int x, int y, int w, int h);
+/* Black into a rectangle of it. */
+void plat_frame_black(int x, int y, int w, int h);
+/* Show it. */
+void plat_frame_present(void);
+/* How frames reach the LCD, for the log: "flip", "turned flip" or "lcd_blit". */
+const char *plat_output_name(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

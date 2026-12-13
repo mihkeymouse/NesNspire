@@ -16,6 +16,7 @@
 #include "../src/InfoNES_System.h"
 #include "../src/InfoNES_pAPU.h"
 #include "../src/NES_Video.h"
+#include "../src/NES_State.h"
 
 #ifndef HOST_NO_PALETTE
 WORD NesPalette[64] = {
@@ -41,6 +42,10 @@ static int quit;
 static uint32_t video_hash = 2166136261u, audio_hash = 2166136261u;
 static long audio_samples;
 static int marker_frame = -1;
+// States (tests/state.sh): -S frame:file saves there, -L frame:file loads there, -H frame starts the hashes
+// over there, -I frame takes no input before it.
+static int save_frame = -1, load_frame = -1, hash_from = -1, input_from = 0;
+static const char *save_path, *load_path;
 
 struct InputStep { int frame; DWORD pad; };
 static InputStep steps[256];
@@ -182,6 +187,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-n")) no_hash = 1;
     else if (!strcmp(argv[i], "-P") && i + 1 < argc) present = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-V")) verify = 1;
+    else if (!strcmp(argv[i], "-S") && i + 1 < argc) { save_frame = atoi(argv[++i]); save_path = strchr(argv[i], ':') + 1; }
+    else if (!strcmp(argv[i], "-L") && i + 1 < argc) { load_frame = atoi(argv[++i]); load_path = strchr(argv[i], ':') + 1; }
+    else if (!strcmp(argv[i], "-H") && i + 1 < argc) hash_from = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "-I") && i + 1 < argc) input_from = atoi(argv[++i]);
     else rom_path = argv[i];
   }
   if (!rom_path) { fprintf(stderr, "usage: nes-host ROM [-f frames] [-i input] [-p out.ppm] [-e every] [-w out.raw] [-s] [-k skip] [-m frame]\n"); return 2; }
@@ -234,9 +243,12 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   static DWORD held;
   static int next;
   while (next < step_count && steps[next].frame <= frame_no) held = steps[next++].pad;
-  *pad1 = held;
+  *pad1 = frame_no >= input_from ? held : 0;
   *pad2 = 0;
   *system = 0;
+  if (frame_no == save_frame && NesState_Save(save_path, NULL, 0) != 0) { fprintf(stderr, "state: save failed\n"); exit(4); }
+  if (frame_no == load_frame && NesState_Load(load_path) != 0) { fprintf(stderr, "state: load failed\n"); exit(4); }
+  if (frame_no == hash_from) { video_hash = audio_hash = 2166136261u; audio_samples = 0; }
   if (marker_frame >= 0 && frame_no >= marker_frame) timing_frame_mark();
   ++frame_no;
   if (frame_no >= frames_to_run) {

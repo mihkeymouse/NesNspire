@@ -1276,6 +1276,31 @@ void InfoNES_SetupChr()
 
 /*===================================================================*/
 /*                                                                   */
+/*  InfoNES_StateLoaded() : after the machine's state was replaced   */
+/*                                                                   */
+/*===================================================================*/
+void InfoNES_StateLoaded()
+{
+/*
+ *  What the core keeps beside the machine's state, made again: the
+ *  developed pattern data, the palette, the sprites of each scanline
+ */
+
+  for ( int nBank = 0; nBank < 8; ++nBank )
+  {
+    pbyPrevBank[ nBank ] = NULL;
+    ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
+  }
+  ChrBufUpdate = 0xff;
+  InfoNES_SetupChr();
+  InfoNES_SetupPalette();
+  SprDirty = 1;
+  PPU_BG_Base = ( PPU_R0 & R0_BG_ADDR ) ? ChrBuf + 256 * 64 : ChrBuf;
+  PPU_SP_Base = ( PPU_R0 & R0_SP_ADDR ) ? ChrBuf + 256 * 64 : ChrBuf;
+}
+
+/*===================================================================*/
+/*                                                                   */
 /*      InfoNES_SetupPalette() : PalTable from the PPU's palette     */
 /*                                                                   */
 /*===================================================================*/

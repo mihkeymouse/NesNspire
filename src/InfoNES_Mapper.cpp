@@ -19,6 +19,13 @@
 /*  Mapper resources                                                 */
 /*-------------------------------------------------------------------*/
 
+/* Every variable of this file lies between MapperStateBegin and
+   MapperStateEnd ( its last line ): what a state file keeps of the mapper
+   ( NES_State.cpp ). The file is compiled with -fno-toplevel-reorder,
+   which keeps them in the order written; all but the table of mappers
+   are zero at the start. tools/check_mapper_state.sh checks it. */
+BYTE MapperStateBegin[ 8 ];
+
 /* Disk System RAM */
 BYTE DRAM[ DRAM_SIZE ];
 
@@ -311,5 +318,7 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_251.cpp"
 #include "mapper/InfoNES_Mapper_252.cpp"
 #include "mapper/InfoNES_Mapper_255.cpp"
+
+BYTE MapperStateEnd[ 8 ];
 
 /* End of InfoNES_Mapper.cpp */
