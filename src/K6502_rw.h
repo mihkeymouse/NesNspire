@@ -358,6 +358,7 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
                 BYTE *pbyPage = PPUBANK[ addr >> 10 ];
                 struct ChrRamPage_tag *pPage = &ChrRamPage[ CHR_RAM_PLACE( pbyPage ) ];
                 ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
+                ++BgGen;  // ( pattern RAM can be in place as a name table too )
                 if ( pPage->pbySrc == pbyPage )
                   pPage->dwDirty[ ( addr >> 9 ) & 1 ] |= 1u << ( ( addr >> 4 ) & 31 );
                 pbyPage[ addr & 0x3ff ] = byData;
@@ -367,6 +368,7 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             if ( addr < 0x3f00 )  /* 0x2000 - 0x3eff */
             {
               // Name Table and mirror
+              ++BgGen;
               PPUBANK[   addr            >> 10 ][ addr & 0x3ff ] = byData;
               PPUBANK[ ( addr ^ 0x1000 ) >> 10 ][ addr & 0x3ff ] = byData;
             }

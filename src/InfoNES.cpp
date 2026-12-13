@@ -196,6 +196,10 @@ BYTE ChrBufUpdate;
    Switching such a page into a bank is then a change of pointer, and a
    write to it develops the tile written to, not the page. */
 struct ChrRamPage_tag ChrRamPage[ CHR_RAM_PAGES ];
+
+/* Counts the writes to name table memory ( and anything else a background
+   row is made from that no pointer shows ): see BgRow */
+uint32_t BgGen = 1;
 static BYTE ChrRamPix[ CHR_RAM_PAGES ][ 64 * 64 ] __attribute__((aligned(8)));
 
 /* The PPU's palette in the frontend's pixels ( NesPalette's ): what a
@@ -1043,7 +1047,36 @@ static void InfoNES_SetupSprLines()
   SprDirty = 0;
 }
 
-/* One background tile's row to pOut. bShift: a pixel further on ( the
+/* A row of background tiles as it was last looked up: for each of the 33
+   tiles of a scanline where its pixels are ( the row 0 of the tile in its
+   pattern bank ) and its attribute word. The seven other scanlines of the
+   row are drawn from this, without reading the name and attribute tables
+   again, as long as nothing it was made from has changed: the scroll's
+   tile, the name tables and pattern banks in place, and the name tables'
+   contents ( BgGen ). The pixels themselves are read every time. */
+struct BgCell_tag
+{
+  const BYTE *pbyTile;
+  uint32_t dwAttr;
+};
+
+/* 0: every scanline is looked up afresh ( tests/rowcache.sh compares the
+   pictures of the two ) */
+#ifndef NES_BG_ROW_CACHE
+#define NES_BG_ROW_CACHE 1
+#endif
+
+static struct
+{
+  uint32_t dwGen;             /* BgGen when it was made; 0: never */
+  uint32_t dwPlace;           /* nX | nY << 8 */
+  const BYTE *apbyName[ 2 ];  /* the left and the right name table */
+  const BYTE *apbyBank[ 4 ];  /* the background's pattern banks */
+  struct BgCell_tag aCell[ 33 ];
+} BgRow;
+
+/* One background tile's row to pOut. bBuild: its place goes into BgRow
+   as well. bShift: a pixel further on ( the
    line's first shown pixel is then at an even address whatever the
    scroll ), the pixel pushed out of each word going into the next.
    bLatch: the mapper watches the fetches of tiles $FD and $FE ( the MMC2
@@ -1052,7 +1085,14 @@ static void InfoNES_SetupSprLines()
 #define BG_TILE( dwAttr ) \
   { \
     unsigned nTile = *pbyNameTable++; \
-    const PIXWORD *pRow = (const PIXWORD *)( ppBank[ nTile >> 6 ] + ( ( nTile & 63 ) << 6 ) + nYBit ); \
+    const BYTE *pbyTile = ppBank[ nTile >> 6 ] + ( ( nTile & 63 ) << 6 ); \
+    const PIXWORD *pRow = (const PIXWORD *)( pbyTile + nYBit ); \
+    if ( bBuild ) \
+    { \
+      pCell->pbyTile = pbyTile; \
+      pCell->dwAttr = ( dwAttr ); \
+      ++pCell; \
+    } \
     if ( bShift ) \
     { \
       uint32_t dw0 = pRow[ 0 ] | ( dwAttr ), dw1 = pRow[ 1 ] | ( dwAttr ); \
@@ -1103,7 +1143,10 @@ static void InfoNES_SetupSprLines()
     } \
   }
 
-static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bShift )
+static void InfoNES_DrawBgBuild();
+static void InfoNES_DrawBgBuildShift();
+
+static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch, const int bShift, const int bBuild )
 {
   int nNameTable = PPU_NameTableBank;
   int nY = PPU_Scr_V_Byte + ( PPU_Scanline >> 3 );
@@ -1130,6 +1173,69 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   BYTE **ppBank = &ChrBank[ nTable ];
   uint32_t dwCarry = 0;
   unsigned nLatch = 0;
+  struct BgCell_tag *pCell = BgRow.aCell;
+
+  if ( NES_BG_ROW_CACHE && !bLatch )
+  {
+    const BYTE *pbyLeft = PPUBANK[ nNameTable ];
+    const BYTE *pbyRight = PPUBANK[ nNameTable ^ NAME_TABLE_H_MASK ];
+    const uint32_t dwPlace = (uint32_t)nX | ( (uint32_t)nY << 8 );
+
+    if ( !bBuild )
+    {
+      // The row as it was looked up for the scanline before?
+      if ( BgRow.dwGen != BgGen || BgRow.dwPlace != dwPlace ||
+           BgRow.apbyName[ 0 ] != pbyLeft || BgRow.apbyName[ 1 ] != pbyRight ||
+           BgRow.apbyBank[ 0 ] != ppBank[ 0 ] || BgRow.apbyBank[ 1 ] != ppBank[ 1 ] ||
+           BgRow.apbyBank[ 2 ] != ppBank[ 2 ] || BgRow.apbyBank[ 3 ] != ppBank[ 3 ] )
+      {
+        // No: look it up, drawing
+        if ( bShift )
+          InfoNES_DrawBgBuildShift();
+        else
+          InfoNES_DrawBgBuild();
+        return;
+      }
+
+      const struct BgCell_tag *pFrom = BgRow.aCell;
+      const struct BgCell_tag *const pEnd = pFrom + 33;
+      if ( bShift )
+      {
+        do
+        {
+          const PIXWORD *pRow = (const PIXWORD *)( pFrom->pbyTile + nYBit );
+          const uint32_t dwAttr = pFrom->dwAttr;
+          const uint32_t dw0 = pRow[ 0 ] | dwAttr, dw1 = pRow[ 1 ] | dwAttr;
+          pOut[ 0 ] = dwCarry | ( dw0 << 8 );
+          pOut[ 1 ] = ( dw0 >> 24 ) | ( dw1 << 8 );
+          dwCarry = dw1 >> 24;
+          pOut += 2;
+        } while ( ++pFrom != pEnd );
+        pOut[ 0 ] = dwCarry;
+      }
+      else
+      {
+        do
+        {
+          const PIXWORD *pRow = (const PIXWORD *)( pFrom->pbyTile + nYBit );
+          const uint32_t dwAttr = pFrom->dwAttr;
+          pOut[ 0 ] = pRow[ 0 ] | dwAttr;
+          pOut[ 1 ] = pRow[ 1 ] | dwAttr;
+          pOut += 2;
+        } while ( ++pFrom != pEnd );
+      }
+      return;
+    }
+
+    BgRow.dwGen = BgGen;
+    BgRow.dwPlace = dwPlace;
+    BgRow.apbyName[ 0 ] = pbyLeft;
+    BgRow.apbyName[ 1 ] = pbyRight;
+    BgRow.apbyBank[ 0 ] = ppBank[ 0 ];
+    BgRow.apbyBank[ 1 ] = ppBank[ 1 ];
+    BgRow.apbyBank[ 2 ] = ppBank[ 2 ];
+    BgRow.apbyBank[ 3 ] = ppBank[ 3 ];
+  }
 
   // The left table: from the scroll's tile to its right edge
   BG_RUN( PPUBANK[ nNameTable ] + nY * 32 + nX, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8, nX, 32 );
@@ -1143,19 +1249,30 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLat
   if ( bShift )
     pOut[ 0 ] = dwCarry;
   (void)nLatch;
+  (void)pCell;
+}
+
+static __attribute__((noinline)) void InfoNES_DrawBgBuild()
+{
+  InfoNES_DrawBg( 0, 0, 1 );
+}
+
+static __attribute__((noinline)) void InfoNES_DrawBgBuildShift()
+{
+  InfoNES_DrawBg( 0, 1, 1 );
 }
 
 static __attribute__((noinline)) void InfoNES_DrawBgShift()
 {
-  InfoNES_DrawBg( 0, 1 );
+  InfoNES_DrawBg( 0, 1, 0 );
 }
 
 static __attribute__((noinline)) void InfoNES_DrawBgLatch( int bShift )
 {
   if ( bShift )
-    InfoNES_DrawBg( 1, 1 );
+    InfoNES_DrawBg( 1, 1, 0 );
   else
-    InfoNES_DrawBg( 1, 0 );
+    InfoNES_DrawBg( 1, 0, 0 );
 }
 
 void InfoNES_DrawLine()
@@ -1191,7 +1308,7 @@ void InfoNES_DrawLine()
     if ( bShift )
       InfoNES_DrawBgShift();
     else
-      InfoNES_DrawBg( 0, 0 );
+      InfoNES_DrawBg( 0, 0, 0 );
 
     pLine += PPU_Scr_H_Bit + bShift;
 
@@ -1516,6 +1633,7 @@ void InfoNES_SetupChrCache()
   free( ChrCache );
   ChrCache = NULL;
   ChrCacheSize = 0;
+  ++BgGen;
   for ( int nBank = 0; nBank < 8; ++nBank )
   {
     pbyPrevBank[ nBank ] = NULL;
@@ -1648,6 +1766,7 @@ void InfoNES_StateLoaded()
  *  developed pattern data, the palette, the sprites of each scanline
  */
 
+  ++BgGen;
   for ( int nBank = 0; nBank < 8; ++nBank )
   {
     pbyPrevBank[ nBank ] = NULL;

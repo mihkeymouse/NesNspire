@@ -17,6 +17,10 @@ QEMU_INCLUDE=${QEMU_INCLUDE:-$(dirname "$(dirname "$QEMU")")/include/qemu}
 B=build/speed
 FUNCS=${FUNCS:-0}
 SOUND=${SOUND:-0}
+# SCENES=file: another list of scenes (tests/scenes-long.txt: 3000 frames of each game, random buttons after
+# the scene's own); RANDOM_SEED=n: random buttons once a scene's input is over
+SCENES=${SCENES:-tests/scenes.txt}
+RANDOM_SEED=${RANDOM_SEED:-}
 command -v arm-none-eabi-g++ >/dev/null || . "$HOME/nspire/build/env.sh"
 mkdir -p "$B"
 make -s -f tests/Makefile "$B/nes-arm" || exit 1
@@ -38,7 +42,7 @@ start_scene() {
         local fill=118 write=6 word=6 wb=60
         [ $mhz = 132 ] && { fill=60; write=3; word=3; wb=24; }
         "$QEMU" -cpu arm926 -plugin "$PLUGIN,mark=$MARK,out=$B/$name.$mhz.out,fill=$fill,write=$write,word=$word,writeback=$wb" \
-            "$B/nes-arm" "$B/rom-$name" -f "$last" -m "$first" -i "@$B/in-$name" -n -P ${PRESENT:-3} -k ${SKIP:-0} $snd > "$B/$name.$mhz.log" 2>&1 &
+            "$B/nes-arm" "$B/rom-$name" -f "$last" -m "$first" -i "@$B/in-$name" -n -P ${PRESENT:-3} -k ${SKIP:-0} $snd ${RANDOM_SEED:+-r $RANDOM_SEED} > "$B/$name.$mhz.log" 2>&1 &
     done
 }
 report_scene() {
@@ -95,7 +99,7 @@ while IFS='|' read -r name rom first last input; do
     [ -n "${SCENE:-}" ] && [ "$SCENE" != "$name" ] && continue
     names+=("$name")
     start_scene "$name" "$(trim "$rom")" "$(trim "$first")" "$(trim "$last")" "$(trim "$input")"
-done < tests/scenes.txt
+done < "$SCENES"
 wait
 {
     printf '%-12s %9s %9s %8s %8s %7s %7s  %s\n' scene insns/fr worst ms@396 ms@132 fps@396 fps@132 speedup@132

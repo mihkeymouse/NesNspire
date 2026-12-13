@@ -147,6 +147,10 @@ void Map5_Apu( WORD wAddr, BYTE byData )
 {
   int nPage;
 
+  /* The chip's own name table memory, fill tile and attribute are written
+     here: no background row looked up before is good any more */
+  ++BgGen;
+
   switch ( wAddr )
   {
     case 0x5100:
