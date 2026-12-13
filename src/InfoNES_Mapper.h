@@ -506,12 +506,28 @@ void Map119_Set_PPU_Banks();
 void Map120_Init();
 void Map120_Apu( WORD wAddr, BYTE byData );
 
+void Map121_Init();
+void Map121_Write( WORD wAddr, BYTE byData );
+void Map121_Apu( WORD wAddr, BYTE byData );
+BYTE Map121_ReadApu( WORD wAddr );
+void Map121_Sync();
+
 void Map122_Init();
 void Map122_Sram( WORD wAddr, BYTE byData );
+
+void Map123_Init();
+void Map123_Write( WORD wAddr, BYTE byData );
+void Map123_Apu( WORD wAddr, BYTE byData );
+void Map123_Sync();
 
 void Map125_Init();
 void Map125_Write( WORD wAddr, BYTE byData );
 void Map125_Sram( WORD wAddr, BYTE byData );
+
+void Map126_Init();
+void Map126_Write( WORD wAddr, BYTE byData );
+void Map126_Sram( WORD wAddr, BYTE byData );
+void Map126_Sync();
 
 void Map133_Init();
 void Map133_Apu( WORD wAddr, BYTE byData );
