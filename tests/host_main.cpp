@@ -18,6 +18,7 @@
 #include "../src/InfoNES.h"
 #include "../src/InfoNES_System.h"
 #include "../src/InfoNES_pAPU.h"
+#include "../src/InfoNES_RomFile.h"
 
 #ifndef HOST_NO_PALETTE
 WORD NesPalette[64] = {
@@ -219,16 +220,9 @@ int InfoNES_Menu() { return quit ? -1 : 0; }
 int InfoNES_ReadRom(const char *filename) {
   FILE *fp = fopen(filename, "rb");
   if (!fp) return -1;
-  if (fread(&NesHeader, sizeof(NesHeader), 1, fp) != 1 || memcmp(NesHeader.byID, "NES\x1a", 4) != 0) { fclose(fp); return -1; }
-  memset(SRAM, 0, SRAM_SIZE);
-  if (NesHeader.byInfo1 & 4) { if (fread(&SRAM[0x1000], 512, 1, fp) != 1) { fclose(fp); return -1; } }
-  ROM = (BYTE *)malloc(NesHeader.byRomSize * 0x4000);
-  if (fread(ROM, 0x4000, NesHeader.byRomSize, fp) != NesHeader.byRomSize) { fclose(fp); return -1; }
-  if (NesHeader.byVRomSize > 0) {
-    VROM = (BYTE *)malloc(NesHeader.byVRomSize * 0x2000);
-    if (fread(VROM, 0x2000, NesHeader.byVRomSize, fp) != NesHeader.byVRomSize) { fclose(fp); return -1; }
-  }
+  const char *error = InfoNES_ReadRomFile(fp);
   fclose(fp);
+  if (error) { fprintf(stderr, "%s: %s\n", filename, error); return -1; }
   return 0;
 }
 

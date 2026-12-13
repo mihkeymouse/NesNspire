@@ -290,6 +290,9 @@ void InfoNES_Fin();
 /* Load a cassette */
 int InfoNES_Load( const char *pszFileName );
 
+/* Mapper number of a .nes header ( -1: not supported ) */
+int InfoNES_MapperNumber( const struct NesHeader_tag *pHeader );
+
 /* Reset InfoNES */
 int InfoNES_Reset();
 

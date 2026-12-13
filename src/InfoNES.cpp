@@ -338,6 +338,45 @@ int InfoNES_Load( const char *pszFileName )
 
 /*===================================================================*/
 /*                                                                   */
+/*      InfoNES_MapperNumber() : Mapper number of a .nes header      */
+/*                                                                   */
+/*===================================================================*/
+int InfoNES_MapperNumber( const struct NesHeader_tag *pHeader )
+{
+/*
+ *  Mapper number of a .nes header
+ *
+ *  Return values
+ *    0-255 : Mapper number
+ *    -1    : NES 2.0 header that needs a mapper number above 255 or a
+ *            ROM of 4MB or more
+ */
+  int nMapper = pHeader->byInfo1 >> 4;
+  int nIdx;
+
+  if ( ( pHeader->byInfo2 & 0x0c ) == 0x08 )
+  {
+    // NES 2.0 header: bytes 8-15 are in use (and not zero), the high
+    // nibble of the mapper number is valid.
+    if ( ( pHeader->byReserve[ 0 ] & 0x0f ) || pHeader->byReserve[ 1 ] )
+      return -1;
+    nMapper |= ( pHeader->byInfo2 & 0xf0 );
+  }
+  else
+  {
+    // iNES header: the high nibble is junk if bytes 12-15 are not zero
+    // (old headers with "DiskDude!" and the like in bytes 7-15).
+    for ( nIdx = 4; nIdx < 8 && pHeader->byReserve[ nIdx ] == 0; ++nIdx )
+      ;
+
+    if ( nIdx == 8 )
+      nMapper |= ( pHeader->byInfo2 & 0xf0 );
+  }
+  return nMapper;
+}
+
+/*===================================================================*/
+/*                                                                   */
 /*                 InfoNES_Reset() : Reset InfoNES                   */
 /*                                                                   */
 /*===================================================================*/
@@ -362,34 +401,13 @@ int InfoNES_Reset()
   /*-------------------------------------------------------------------*/
 
   // Get Mapper Number
-  MapperNo = NesHeader.byInfo1 >> 4;
-
-  if ( ( NesHeader.byInfo2 & 0x0c ) == 0x08 )
+  nIdx = InfoNES_MapperNumber( &NesHeader );
+  if ( nIdx < 0 )
   {
-    // NES 2.0 header: bytes 8-15 are in use (and not zero), the high
-    // nibble of the mapper number is valid. Mapper numbers of 256 and
-    // more (byte 8, low nibble) and ROMs of 4MB and more (byte 9) are
-    // not supported.
-    if ( ( NesHeader.byReserve[ 0 ] & 0x0f ) || NesHeader.byReserve[ 1 ] )
-    {
-      InfoNES_MessageBox( "This NES 2.0 ROM is not supported.\n" );
-      return -1;
-    }
-    MapperNo |= ( NesHeader.byInfo2 & 0xf0 );
+    InfoNES_MessageBox( "This NES 2.0 ROM is not supported.\n" );
+    return -1;
   }
-  else
-  {
-    // iNES header: the high nibble is junk if bytes 12-15 are not zero
-    // (old headers with "DiskDude!" and the like in bytes 7-15).
-    for ( nIdx = 4; nIdx < 8 && NesHeader.byReserve[ nIdx ] == 0; ++nIdx )
-      ;
-
-    if ( nIdx == 8 )
-    {
-      // Mapper Number is 8bits
-      MapperNo |= ( NesHeader.byInfo2 & 0xf0 );
-    }
-  }
+  MapperNo = (BYTE)nIdx;
 
   // Get information on the ROM
   ROM_Mirroring = NesHeader.byInfo1 & 1;

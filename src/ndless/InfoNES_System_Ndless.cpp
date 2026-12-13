@@ -11,6 +11,7 @@
 #include "../InfoNES.h"
 #include "../InfoNES_System.h"
 #include "../InfoNES_pAPU.h"
+#include "../InfoNES_RomFile.h"
 
 // K6502 CPU registers (defined in K6502.cpp, not fully exposed via K6502.h)
 extern WORD PC;
@@ -239,7 +240,7 @@ static void fill_rom_browser_entry(RomBrowserEntry *entry, const char *full_path
     return;
 
   entry->valid_header = true;
-  entry->mapper = (header.byInfo1 >> 4) | (header.byInfo2 & 0xf0);
+  entry->mapper = InfoNES_MapperNumber(&header);   // -1: a mapper number this emulator cannot hold
   entry->prg_kb = header.byRomSize * 16;
   entry->chr_kb = header.byVRomSize * 8;
   entry->battery = (header.byInfo1 & 0x02) != 0;
@@ -1408,39 +1409,13 @@ int InfoNES_ReadRom(const char *filename) {
     return -1;
   }
 
-  fread(&NesHeader, sizeof(NesHeader), 1, fp);
-
-  if (memcmp(NesHeader.byID, "NES\x1a", 4) != 0) {
-    log_message("Bad ROM header: %s", filename);
-    fclose(fp);
-    return -1;
-  }
-
-  memset(SRAM, 0, SRAM_SIZE);
-
-  if (NesHeader.byInfo1 & 4) // 512-byte trainer 
-    fread(&SRAM[0x1000], 512, 1, fp);
-
-  ROM = (BYTE *)malloc(NesHeader.byRomSize * 0x4000);
-  if (!ROM) {
-    log_message("ROM malloc failed");
-    fclose(fp);
-    return -1;
-  }
-  fread(ROM, 0x4000, NesHeader.byRomSize, fp);
-
-  if (NesHeader.byVRomSize > 0) {
-    VROM = (BYTE *)malloc(NesHeader.byVRomSize * 0x2000);
-    if (!VROM) {
-      log_message("VROM malloc failed");
-      free(ROM); ROM = NULL;
-      fclose(fp);
-      return -1;
-    }
-    fread(VROM, 0x2000, NesHeader.byVRomSize, fp);
-  }
-
+  const char *error = InfoNES_ReadRomFile(fp);
   fclose(fp);
+  if (error) {
+    log_message("%s: %s", error, filename);
+    return -1;
+  }
+
   log_message("ROM: PRG=%ux16KB CHR=%ux8KB info1=0x%02x info2=0x%02x",
     (unsigned)NesHeader.byRomSize, (unsigned)NesHeader.byVRomSize,
     (unsigned)NesHeader.byInfo1,   (unsigned)NesHeader.byInfo2);
