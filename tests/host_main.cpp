@@ -4,7 +4,7 @@
 // (tests/speed.sh runs it as an ARM binary under an instruction counter).
 //
 //   nes-host ROM [-f frames] [-i "frame:buttons[,frame:buttons...]"] [-p out.ppm]
-//            [-e every] [-w out.raw] [-s] [-k skip] [-m marker_frame] [-r seed]
+//            [-e every] [-w out.raw] [-s] [-k skip] [-m marker_frame] [-r seed] [-E]
 // buttons: letters of R L D U T(start) S(select) B A, '-' for none; held until
 // the next entry. -s turns the sound chip on; -k is InfoNES's FrameSkip.
 // -r SEED presses pseudo-random buttons from where the -i script ends (start
@@ -36,6 +36,7 @@ WORD NesPalette[64] = {
 static const char *rom_path;
 static int frames_to_run = 600;
 static int hash_every = 0;
+static int hash_each = 0;     // -E: print the hash of every single picture
 static const char *ppm_path;
 static const char *wav_path;
 static FILE *wav_fp;
@@ -200,6 +201,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-r") && i + 1 < argc) { random_input = 1; random_state = (uint32_t)strtoul(argv[++i], NULL, 0) * 2654435761u + 1; if (!random_state) random_state = 1; }
     else if (!strcmp(argv[i], "-s")) sound = 1;
     else if (!strcmp(argv[i], "-n")) no_hash = 1;
+    else if (!strcmp(argv[i], "-E")) hash_each = 1;
     else if (!strcmp(argv[i], "-P")) present = 1;
     else rom_path = argv[i];
   }
@@ -240,6 +242,11 @@ void InfoNES_LoadFrame() {
   }
   if (hash_every && frame_no % hash_every == 0)
     printf("frame %d video %08x\n", frame_no, (unsigned)video_hash);
+  if (hash_each) {   // this picture alone, to find the frames two builds differ in
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < NES_DISP_WIDTH * NES_DISP_HEIGHT; ++i) { uint16_t c = (uint16_t)HOST_PIXEL(i); h = fnv(h, &c, 2); }
+    printf("picture %d %08x\n", frame_no, (unsigned)h);
+  }
 }
 
 void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
