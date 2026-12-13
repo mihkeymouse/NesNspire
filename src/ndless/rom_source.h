@@ -5,6 +5,10 @@
  * (src/InfoNES_RomFile.h, InfoNES_ReadRomImage). The list of games asks the same file for its name and its first
  * bytes. Every kind of file a game can be in, and every place it can lie, is added in rom_source.c and nowhere
  * else. */
+/* A game can also lie in a zip file, as it was downloaded: "Game (USA).zip" as "Game (USA).zip.tns", a game to the
+ * list by that name, its title what stands before ".zip.tns". The image is then the first file in the zip that is
+ * named as a game image (rom_zip.h reads it, through this file's raw_* functions like everything else). Whether a
+ * file is a zip, its first bytes say, not its name. */
 #ifndef NES_ROM_SOURCE_H
 #define NES_ROM_SOURCE_H
 

@@ -1,5 +1,6 @@
 /* rom_source.h: a game's image from the file the list named. */
 #include "rom_source.h"
+#include "rom_zip.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -62,6 +63,34 @@ static size_t ends_with(const char *name, const char *end) {
   return (len > n && strcasecmp(name + len - n, end) == 0) ? len - n : 0;
 }
 
+/* ---- A game in a zip file (rom_zip.h reads it, through raw_* like everything here) ---- */
+static int is_game_name(const char *name) {
+  for (size_t i = 0; i < GAME_ENDS; ++i)
+    if (ends_with(name, game_ends[i]))
+      return 1;
+  return 0;
+}
+
+static size_t zip_read_at(void *from, uint32_t at, void *buf, size_t n) {
+  raw_file *f = (raw_file *)from;
+  return raw_seek(f, (long)at) == 0 ? raw_read(f, buf, n) : 0;
+}
+
+/* Is the file just opened a zip? Its first four bytes say, whatever its name: they are read into head (*head_n:
+ * how many of them there were). 1: it is, and *zip is how rom_zip.c reads it. 0: it is not; it is read on from
+ * after them. */
+static int zip_in(raw_file *f, rom_zip_file *zip, uint8_t *head, size_t *head_n) {
+  *head_n = raw_read(f, head, 4);
+  if (*head_n != 4 || !rom_zip_is(head))
+    return 0;
+  long len = raw_size(f);
+  zip->from = f;
+  zip->size = (len < 0 || len > 0x7fffffffL) ? 0 : (uint32_t)len;   /* (nothing is found in a zip of no length) */
+  zip->read = zip_read_at;
+  zip->is_game = is_game_name;
+  return 1;
+}
+
 size_t rom_source_title_len(const char *file_name) {
   size_t len = ends_with(file_name, ".tns");
   if (len == 0 || len >= 256)
@@ -74,7 +103,7 @@ size_t rom_source_title_len(const char *file_name) {
     if (title)
       return title;
   }
-  return 0;
+  return ends_with(name, ".zip");   /* a zip, as downloaded, with the game in it */
 }
 
 const char *rom_source_read(const char *path, uint8_t **image, size_t *size) {
@@ -84,6 +113,14 @@ const char *rom_source_read(const char *path, uint8_t **image, size_t *size) {
   raw_file *f = raw_open(path);
   if (!f)
     return "The file cannot be opened";
+  rom_zip_file zip;
+  uint8_t head[4];
+  size_t head_n;
+  if (zip_in(f, &zip, head, &head_n)) {
+    error = rom_zip_read(&zip, ROM_IMAGE_MAX, image, size);
+    raw_close(f);
+    return error;
+  }
   long len = raw_size(f);
   if (len <= 0)
     error = "The file is empty or cannot be read";
@@ -107,7 +144,18 @@ size_t rom_source_peek(const char *path, uint8_t *buf, size_t n) {
   raw_file *f = raw_open(path);
   if (!f)
     return 0;
-  size_t got = raw_read(f, buf, n);
+  rom_zip_file zip;
+  uint8_t head[4];
+  size_t head_n, got;
+  if (zip_in(f, &zip, head, &head_n)) {
+    got = rom_zip_peek(&zip, buf, n);
+  } else {
+    /* a plain image: the bytes that were looked at, then the ones after them */
+    got = head_n < n ? head_n : n;
+    memcpy(buf, head, got);
+    if (got == 4)
+      got += raw_read(f, buf + 4, n - 4);
+  }
   raw_close(f);
   return got;
 }

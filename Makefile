@@ -86,6 +86,22 @@ COLD_OBJS := src/ndless/menu/nes_menu.o src/ndless/menu/nes_menu_screens.o src/n
 $(COLD_OBJS): CFLAGS := $(CFLAGS:-O3=-Os)
 $(COLD_OBJS): CXXFLAGS := $(CXXFLAGS:-O3=-Os)
 
+# ---- Games in zip files: src/ndless/rom_zip.c (for size, like the rest of what runs once a game) and zlib's
+# inflate, built here from the SDK's own zlib sources.
+# The SDK's libz.a, which its linker adds by itself, is whole files compiled -O3: inflate with its gzip half and
+# every function nothing calls, and crc32's 8 KB of tables, 33 KB in all, 21 KB of the compressed NesNspire.tns.
+# Here: for size, function by function (--gc-sections drops what nothing calls), NO_GZIP (a zip's deflate has no
+# gzip header), and the CRC's one table made when it is first asked for (DYNAMIC_CRC_TABLE, NOBYFOUR: 1 KB of
+# bss): 11 KB, 6 KB of NesNspire.tns. An SDK without the sources links its libz.a.
+ZLIB_DIR := $(shell dirname "$$(command -v $(GCC))")/../thirdparty/zlib
+ZLIB_OBJS := $(if $(wildcard $(ZLIB_DIR)/inflate.c),$(addprefix build/zlib/,inflate.o inffast.o inftrees.o zutil.o adler32.o crc32.o))
+ZLIB_FLAGS := -Os -marm -DNO_GZIP -DDYNAMIC_CRC_TABLE -DNOBYFOUR -DHAVE_HIDDEN -ffunction-sections -fdata-sections
+OBJS += src/ndless/rom_zip.o $(ZLIB_OBJS)
+src/ndless/rom_zip.o: CFLAGS := $(CFLAGS:-O3=-Os)
+build/zlib/%.o: $(ZLIB_DIR)/%.c
+	@mkdir -p build/zlib
+	$(GCC) $(ZLIB_FLAGS) -c $< -o $@
+
 .PHONY: all clean FORCE
 all: $(TARGET).tns
 
