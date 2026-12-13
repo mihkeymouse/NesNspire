@@ -124,7 +124,7 @@ rtab    .req    lr
 #define L_ROMBANK   -4
 #define L_REGS      -8
 #define L_RAM       -12
-#define L_ROM_SRAM  -16
+#define L_SRAM_PLAIN -16
 #define L_SRAMBANK  -20
 #define L_SRAM      -24
 #define L_THIRD     -28
@@ -974,7 +974,7 @@ _Z10K6502_Stept:
         .word   0xaaaaaaab              @ L_THIRD: 2 / 3 as a fraction of 2^32
         .word   SRAM
         .word   SRAMBANK
-        .word   ROM_SRAM
+        .word   SRAM_PLAIN
         .word   RAM
         .word   K6502_regs
         .word   ROMBANK
@@ -1148,18 +1148,14 @@ _Z10K6502_Stept:
         PART    read_cart
         tst     r0, #0x8000
         bne     .Lread_rom
-        ldr     r1, [rtab, #L_ROM_SRAM] @ ( ROM_SRAM ? SRAM : SRAMBANK )[ r0 & 0x1fff ]
-        ldr     r2, [rtab, #L_SRAMBANK]
-        ldrb    r1, [r1]
+        ldr     r2, [rtab, #L_SRAMBANK] @ SRAMBANK[ r0 & 0x1fff ]
         ldr     r2, [r2]
-        cmp     r1, #0
-        ldrne   r2, [rtab, #L_SRAM]
         mov     r0, r0, lsl #19
         ldrb    r0, [r2, r0, lsr #19]
         bx      r3
 
 /* r1 to the byte at r0 ( bit 16 may be set ), then to r3. r0-r2
-   destroyed. As WR() in K6502.cpp: the battery RAM and the RAM's mirrors
+   destroyed. As WR() in K6502.cpp: the cartridge RAM and the RAM's mirrors
    here, the rest by .Lwrite_io. */
         SPARE   0x37
         PART    write_any
@@ -1176,7 +1172,7 @@ _Z10K6502_Stept:
 
         SPARE   0x47
         PART    write_cart
-        ldr     r2, [rtab, #L_ROM_SRAM]
+        ldr     r2, [rtab, #L_SRAM_PLAIN]  @ a mapper with nothing here: the RAM's alone
         ldrb    r2, [r2]
         cmp     r2, #0
         beq     .Lwrite_io

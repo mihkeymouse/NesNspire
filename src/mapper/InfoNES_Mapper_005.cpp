@@ -39,8 +39,8 @@ void Map5_Init()
   /* Write to Mapper */
   MapperWrite = Map5_Write;
 
-  /* Write to SRAM */
-  MapperSram = Map0_Sram;
+  /* Write to SRAM: the RAM page $5113 chose ( the core writes page 0, the cartridge RAM, itself ) */
+  MapperSram = Map5_Sram;
 
   /* Write to APU */
   MapperApu = Map5_Apu;
@@ -307,7 +307,7 @@ void Map5_Sram( WORD wAddr, BYTE byData )
   {
     if ( Map5_Wram_Reg[ 3 ] != 0xff )
     {
-      Map5_Wram[ 0x2000 * Map5_Wram_Reg[ 3 ] + ( wAddr - 0x6000) ] = byData;
+      Map5_ROMPAGE( Map5_Wram_Reg[ 3 ] )[ wAddr - 0x6000 ] = byData;
     }
   }
 }
@@ -324,21 +324,21 @@ void Map5_Write( WORD wAddr, BYTE byData )
       case 0x8000:      /* $8000-$9fff */
         if ( Map5_Wram_Reg[ 4 ] != 0xff )
         {
-          Map5_Wram[ 0x2000 * Map5_Wram_Reg[ 4 ] + ( wAddr - 0x8000) ] = byData;
+          Map5_ROMPAGE( Map5_Wram_Reg[ 4 ] )[ wAddr - 0x8000 ] = byData;
         }
         break;
 
       case 0xa000:      /* $a000-$bfff */
         if ( Map5_Wram_Reg[ 5 ] != 0xff )
         {
-          Map5_Wram[ 0x2000 * Map5_Wram_Reg[ 5 ] + ( wAddr - 0xa000) ] = byData;
+          Map5_ROMPAGE( Map5_Wram_Reg[ 5 ] )[ wAddr - 0xa000 ] = byData;
         }
         break;
 
       case 0xc000:      /* $c000-$dfff */
         if ( Map5_Wram_Reg[ 6 ] != 0xff )
         {
-          Map5_Wram[ 0x2000 * Map5_Wram_Reg[ 6 ] + ( wAddr - 0xc000) ] = byData;
+          Map5_ROMPAGE( Map5_Wram_Reg[ 6 ] )[ wAddr - 0xc000 ] = byData;
         }
         break;
     }

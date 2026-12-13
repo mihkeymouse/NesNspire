@@ -72,9 +72,11 @@ __attribute__((noinline)) void Map158_Sync()
     PPUBANK[ nBank ^ nSwap ] = VROMPAGE( abyChr[ nBank ] );
   InfoNES_SetupChr();
 
-  /* The name tables: bit 7 of what is now at $0000, $0400, $0800, $0C00 */
-  for ( nBank = 0; nBank < 4; ++nBank )
-    PPUBANK[ NAME_TABLE0 + nBank ] = VRAMPAGE( abyChr[ nBank ^ nSwap ] >> 7 );
+  /* The name tables: bit 7 of what is now at $0000, $0400, $0800, $0C00 ( this board's; mapper 64's has a
+     mirroring register instead, InfoNES_Mapper_064.cpp ) */
+  if ( MapperInit != Map64_Init )
+    for ( nBank = 0; nBank < 4; ++nBank )
+      PPUBANK[ NAME_TABLE0 + nBank ] = VRAMPAGE( abyChr[ nBank ^ nSwap ] >> 7 );
 
   nBank = ( Map158_Cmd & 0x40 ) ? 15 : 6;
   ROMBANK0 = ROMPAGE( Map158_Regs[ nBank ] );

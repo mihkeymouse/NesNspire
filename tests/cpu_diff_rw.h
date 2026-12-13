@@ -12,7 +12,7 @@ extern BYTE RAM[];
 extern BYTE SRAM[];
 extern BYTE *SRAMBANK;
 extern BYTE *ROMBANK[ 4 ];
-extern BYTE ROM_SRAM;
+extern BYTE SRAM_PLAIN;
 
 extern "C" unsigned cpudiff_io_read( unsigned wAddr );
 extern "C" void cpudiff_io_write( unsigned wAddr, unsigned byData );
@@ -27,7 +27,7 @@ static inline BYTE K6502_Read( WORD wAddr )
     case 0x4000:
       return cpudiff_io_read( wAddr );
     case 0x6000:
-      return ROM_SRAM ? SRAM[ wAddr & 0x1fff ] : SRAMBANK[ wAddr & 0x1fff ];
+      return SRAMBANK[ wAddr & 0x1fff ];
     default:
       return ROMBANK[ ( wAddr >> 13 ) & 3 ][ wAddr & 0x1fff ];
   }
@@ -41,8 +41,9 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
       RAM[ wAddr & 0x7ff ] = byData;
       break;
     case 0x6000:
-      SRAM[ wAddr & 0x1fff ] = byData;
-      if ( !ROM_SRAM )
+      if ( SRAM_PLAIN || SRAMBANK == SRAM )
+        SRAM[ wAddr & 0x1fff ] = byData;
+      if ( !SRAM_PLAIN )   // (a mapper with nothing here: K6502_rw.h's call is to Map0_Sram, which does nothing)
         cpudiff_io_write( wAddr, byData );
       break;
     default:
