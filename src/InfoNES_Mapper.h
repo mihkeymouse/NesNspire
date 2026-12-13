@@ -508,8 +508,44 @@ void Map119_HSync();
 void Map119_Set_CPU_Banks();
 void Map119_Set_PPU_Banks();
 
+void Map120_Init();
+void Map120_Apu( WORD wAddr, BYTE byData );
+
+void Map121_Init();
+void Map121_Write( WORD wAddr, BYTE byData );
+void Map121_Apu( WORD wAddr, BYTE byData );
+BYTE Map121_ReadApu( WORD wAddr );
+void Map121_Sync();
+
 void Map122_Init();
 void Map122_Sram( WORD wAddr, BYTE byData );
+
+void Map123_Init();
+void Map123_Write( WORD wAddr, BYTE byData );
+void Map123_Apu( WORD wAddr, BYTE byData );
+void Map123_Sync();
+
+void Map125_Init();
+void Map125_Write( WORD wAddr, BYTE byData );
+void Map125_Sram( WORD wAddr, BYTE byData );
+
+void Map126_Init();
+void Map126_Write( WORD wAddr, BYTE byData );
+void Map126_Sram( WORD wAddr, BYTE byData );
+void Map126_Sync();
+
+void Map128_Init();
+void Map128_Write( WORD wAddr, BYTE byData );
+void Map128_Sync();
+
+void Map130_Init();
+void Map130_Write( WORD wAddr, BYTE byData );
+void Map130_Sync();
+
+void Map132_Init();
+void Map132_Write( WORD wAddr, BYTE byData );
+void Map132_Apu( WORD wAddr, BYTE byData );
+BYTE Map132_ReadApu( WORD wAddr );
 
 void Map133_Init();
 void Map133_Apu( WORD wAddr, BYTE byData );
@@ -521,9 +557,42 @@ void Map135_Init();
 void Map135_Apu( WORD wAddr, BYTE byData );
 void Map135_Set_PPU_Banks();
 
+void Map136_Init();
+void Map136_Write( WORD wAddr, BYTE byData );
+void Map136_Apu( WORD wAddr, BYTE byData );
+BYTE Map136_ReadApu( WORD wAddr );
+
+void Map137_Init();
+void Map137_Apu( WORD wAddr, BYTE byData );
+void Map137_Sync();
+
 void Map140_Init();
 void Map140_Sram( WORD wAddr, BYTE byData );
 void Map140_Apu( WORD wAddr, BYTE byData );
+
+void Map142_Init();
+void Map142_Write( WORD wAddr, BYTE byData );
+void Map142_HSync();
+
+void Map143_Init();
+BYTE Map143_ReadApu( WORD wAddr );
+
+void Map144_Init();
+void Map144_Write( WORD wAddr, BYTE byData );
+
+void Map145_Init();
+void Map145_Apu( WORD wAddr, BYTE byData );
+
+void Map148_Init();
+void Map148_Write( WORD wAddr, BYTE byData );
+
+void Map149_Init();
+void Map149_Write( WORD wAddr, BYTE byData );
+
+void Map150_Init();
+void Map150_Apu( WORD wAddr, BYTE byData );
+BYTE Map150_ReadApu( WORD wAddr );
+void Map150_Sync();
 
 void Map151_Init();
 void Map151_Write( WORD wAddr, BYTE byData );
