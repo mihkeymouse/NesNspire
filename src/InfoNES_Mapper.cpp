@@ -177,6 +177,7 @@ struct MapperTable_tag MapperTable[] =
   { 128, Map128_Init },
   { 129, Map58_Init  },   /* a second number that was given to mapper 58's board */
   { 130, Map130_Init },
+  { 131, Map205_Init },   /* the wiki: the same board as 205 */
   { 132, Map132_Init },
   { 133, Map133_Init },
   { 134, Map134_Init },
@@ -261,6 +262,7 @@ struct MapperTable_tag MapperTable[] =
   { 219, Map219_Init },
   { 221, Map221_Init },
   { 222, Map222_Init },
+  { 223, Map199_Init },   /* the wiki: a second number of 199 */
   { 224, Map224_Init },
   { 225, Map225_Init },
   { 226, Map226_Init },
