@@ -68,8 +68,8 @@
  *  The layout: K6502_Step() and what every instruction may need first,
  *  then the addresses, then the 256 slots of 64 bytes ( subsection n + 1
  *  is opcode n's ), then what does not fit in a slot or is seldom run
- *  ( subsection 300 ). A handler too long for its slot does not assemble
- *  ( .org backwards ).
+ *  ( subsection 300 ). A handler too long for its slot is an error when
+ *  the slots are filled ( SLOT_END ).
  */
 
         .arch   armv5te
@@ -986,6 +986,8 @@ _Z10K6502_Stept:
         .word   ROMBANK
         .subsection 1
 .Lslots:
+        OP      00                      @ here, so that the assembler marks the
+        b       .Lbrk                   @ slots as code again after the addresses
 
 /*-------------------------------------------------------------------*/
 /*  The ways in and out                                               */
@@ -1084,7 +1086,8 @@ _Z10K6502_Stept:
 /*  The instructions                                                  */
 /*-------------------------------------------------------------------*/
 
-        OPX     00                      @ BRK: rpc is two past it
+        FAR     00                      @ BRK: rpc is two past it
+.Lbrk:
         ldr     r2, [sp, #F_OFF]
         sub     r0, rpc, r2
         mov     r1, r0, lsr #8
@@ -1369,7 +1372,10 @@ _Z10K6502_Stept:
         OP      \code
         NEXT1   2
 .endif
-        .org    .Lop_\code + 64
+.if . - .Lop_\code > 64
+        .error "the handler of \code does not fit in its slot"
+.endif
+        .balign 64
 .endm
 
 .irp hi, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A, B, C, D, E, F
