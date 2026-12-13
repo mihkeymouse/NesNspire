@@ -59,6 +59,19 @@ static inline BYTE *InfoNES_VromPage( DWORD dwPage )
   return &VROM_Base[ dwPage << 10 ];
 }
 
+/* A bank number % ROM_8K_Banks ( % VROM_1K_Banks ) without the division,
+   which the calculator's CPU does in software, when the size is a power of
+   two, as nearly every cartridge's is. For the few mappers whose bank
+   switch runs many times a frame. */
+static inline DWORD InfoNES_RomWrap( DWORD dwPage )
+{
+  return ( ROM_8K_Mask + 1 == ROM_8K_Banks ) ? ( dwPage & ROM_8K_Mask ) : ( dwPage % ROM_8K_Banks );
+}
+static inline DWORD InfoNES_VromWrap( DWORD dwPage )
+{
+  return ( VROM_1K_Mask + 1 == VROM_1K_Banks ) ? ( dwPage & VROM_1K_Mask ) : ( dwPage % VROM_1K_Banks );
+}
+
 /* The address of 8Kbytes unit of the ROM */
 #define ROMPAGE(a)     InfoNES_RomPage( (DWORD)(a) )
 /* From behind the ROM, the address of 8kbytes unit */

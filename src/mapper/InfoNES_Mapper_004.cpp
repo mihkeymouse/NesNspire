@@ -271,12 +271,12 @@ MAP_FAST void Map4_Set_CPU_Banks()
   if ( Map4_Prg_Swap() )
   {
     ROMBANK0 = ROMLASTPAGE( 1 );
-    ROMBANK1 = ROMPAGE( Map4_Prg1 % ROM_8K_Banks );
-    ROMBANK2 = ROMPAGE( Map4_Prg0 % ROM_8K_Banks );
+    ROMBANK1 = ROMPAGE( InfoNES_RomWrap( Map4_Prg1 ) );
+    ROMBANK2 = ROMPAGE( InfoNES_RomWrap( Map4_Prg0 ) );
     ROMBANK3 = ROMLASTPAGE( 0 );
   } else {
-    ROMBANK0 = ROMPAGE( Map4_Prg0 % ROM_8K_Banks );
-    ROMBANK1 = ROMPAGE( Map4_Prg1 % ROM_8K_Banks );
+    ROMBANK0 = ROMPAGE( InfoNES_RomWrap( Map4_Prg0 ) );
+    ROMBANK1 = ROMPAGE( InfoNES_RomWrap( Map4_Prg1 ) );
     ROMBANK2 = ROMLASTPAGE( 1 );
     ROMBANK3 = ROMLASTPAGE( 0 );
   }
@@ -291,24 +291,24 @@ MAP_FAST void Map4_Set_PPU_Banks()
   {
     if ( Map4_Chr_Swap() )
     { 
-      PPUBANK[ 0 ] = VROMPAGE( Map4_Chr4 % VROM_1K_Banks );
-      PPUBANK[ 1 ] = VROMPAGE( Map4_Chr5 % VROM_1K_Banks );
-      PPUBANK[ 2 ] = VROMPAGE( Map4_Chr6 % VROM_1K_Banks );
-      PPUBANK[ 3 ] = VROMPAGE( Map4_Chr7 % VROM_1K_Banks );
-      PPUBANK[ 4 ] = VROMPAGE( ( Map4_Chr01 + 0 ) % VROM_1K_Banks );
-      PPUBANK[ 5 ] = VROMPAGE( ( Map4_Chr01 + 1 ) % VROM_1K_Banks );
-      PPUBANK[ 6 ] = VROMPAGE( ( Map4_Chr23 + 0 ) % VROM_1K_Banks );
-      PPUBANK[ 7 ] = VROMPAGE( ( Map4_Chr23 + 1 ) % VROM_1K_Banks );
+      PPUBANK[ 0 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr4 ) );
+      PPUBANK[ 1 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr5 ) );
+      PPUBANK[ 2 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr6 ) );
+      PPUBANK[ 3 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr7 ) );
+      PPUBANK[ 4 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 0 ) ) );
+      PPUBANK[ 5 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 1 ) ) );
+      PPUBANK[ 6 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 0 ) ) );
+      PPUBANK[ 7 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 1 ) ) );
       InfoNES_SetupChr();
     } else {
-      PPUBANK[ 0 ] = VROMPAGE( ( Map4_Chr01 + 0 ) % VROM_1K_Banks );
-      PPUBANK[ 1 ] = VROMPAGE( ( Map4_Chr01 + 1 ) % VROM_1K_Banks );
-      PPUBANK[ 2 ] = VROMPAGE( ( Map4_Chr23 + 0 ) % VROM_1K_Banks );
-      PPUBANK[ 3 ] = VROMPAGE( ( Map4_Chr23 + 1 ) % VROM_1K_Banks );
-      PPUBANK[ 4 ] = VROMPAGE( Map4_Chr4 % VROM_1K_Banks );
-      PPUBANK[ 5 ] = VROMPAGE( Map4_Chr5 % VROM_1K_Banks );
-      PPUBANK[ 6 ] = VROMPAGE( Map4_Chr6 % VROM_1K_Banks );
-      PPUBANK[ 7 ] = VROMPAGE( Map4_Chr7 % VROM_1K_Banks );
+      PPUBANK[ 0 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 0 ) ) );
+      PPUBANK[ 1 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 1 ) ) );
+      PPUBANK[ 2 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 0 ) ) );
+      PPUBANK[ 3 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 1 ) ) );
+      PPUBANK[ 4 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr4 ) );
+      PPUBANK[ 5 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr5 ) );
+      PPUBANK[ 6 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr6 ) );
+      PPUBANK[ 7 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr7 ) );
       InfoNES_SetupChr();
     }
   }
