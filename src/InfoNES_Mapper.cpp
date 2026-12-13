@@ -168,11 +168,14 @@ struct MapperTable_tag MapperTable[] =
   { 117, Map117_Init },
   { 118, Map118_Init },
   { 119, Map119_Init },
+  { 120, Map120_Init },
   { 122, Map122_Init },
+  { 125, Map125_Init },
   { 133, Map133_Init },
   { 134, Map134_Init },
   { 135, Map135_Init },
   { 140, Map140_Init },
+  { 142, Map142_Init },
   { 151, Map151_Init }, 
   { 152, Map70_Init  },   /* the same board with the one-screen switch: what Map70 does with bit 7 */
   { 160, Map160_Init }, 
@@ -316,11 +319,14 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_117.cpp"
 #include "mapper/InfoNES_Mapper_118.cpp"
 #include "mapper/InfoNES_Mapper_119.cpp"
+#include "mapper/InfoNES_Mapper_120.cpp"
 #include "mapper/InfoNES_Mapper_122.cpp"
+#include "mapper/InfoNES_Mapper_125.cpp"
 #include "mapper/InfoNES_Mapper_133.cpp"
 #include "mapper/InfoNES_Mapper_134.cpp"
 #include "mapper/InfoNES_Mapper_135.cpp"
 #include "mapper/InfoNES_Mapper_140.cpp"
+#include "mapper/InfoNES_Mapper_142.cpp"
 #include "mapper/InfoNES_Mapper_151.cpp"
 #include "mapper/InfoNES_Mapper_160.cpp"
 #include "mapper/InfoNES_Mapper_180.cpp"
