@@ -1,6 +1,6 @@
 /* TI's "being aborted" mark on a transfer block, and the host controller's
  * pool of free blocks (2026-11-16). Read from the CX II's OS 6.4.0.74 code
- * (a 512 KB capture of 109c0000-10a40000, calc-logs/usbaudio-20261114b);
+ * (a 512 KB capture of 109c0000-10a40000);
  * the addresses below are that OS's.
  *
  * The defect. A transfer block is 136 bytes (10a0f88c). Byte 84 holds two

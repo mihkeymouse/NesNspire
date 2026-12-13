@@ -239,7 +239,7 @@ struct usbpad_os_witness {
 
 /* A device offered at device level only (no interface offer followed), as
  * read when the driver judged it and posted USBPAD_EV_NEEDS_POWER (match-fix
- * review F2). Two causes fit that shape: TI's root port refused the
+ * F2). Two causes fit that shape: TI's root port refused the
  * configuration's power (NetBSD's set_config failure), or one of the OS's
  * own drivers claimed the device at device level (it has bDeviceClass FF).
  * The usbd_device words below tell them apart if ND Screen Mirror's reading
@@ -316,7 +316,7 @@ struct usbpad_os_info {
     /* match-fix (2026-11-11) */
     struct usbpad_os_witness witness;
     struct usbpad_os_dump dump;
-    /* match-fix review F2 (2026-11-11) */
+    /* match-fix F2 (2026-11-11) */
     struct usbpad_os_judge judge;
     /* Interrupt OUT by caller. R10a's status 2 was originally miscounted
      * as an error because SDK/NetBSD enums differ from TI's. These count
@@ -337,7 +337,7 @@ struct usbpad_os_info {
     uint32_t kept_unclaimed;        /* attaches kept with no driver port (all taken, or
                                        unreadable at attach): nothing open, nothing to close */
     uint32_t set_report_ok, set_report_err;   /* HID SET_REPORT output reports (start()) */
-    /* 2026-11-15 (review F2, F3) */
+    /* 2026-11-15 (F2, F3) */
     int8_t   abi_bad;               /* init's usbd_errstr check: -1 passed (or not run),
                                        else the first status index whose name differs
                                        from the CX II OS 6.4.0.74 capture */

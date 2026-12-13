@@ -1,6 +1,6 @@
 /* TI's USB stack puts what nobody uses to sleep, and the port does not come
  * back from it (2026-11-17). Read from the CX II's OS 6.4.0.74 code (the
- * 512 KB capture of 109c0000-10a40000, calc-logs/usbaudio-20261114b); the
+ * 512 KB capture of 109c0000-10a40000); the
  * addresses below are that OS's.
  *
  * What the code does. It is Jungo's stack with selective suspend:

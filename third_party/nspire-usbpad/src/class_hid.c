@@ -283,8 +283,8 @@ static int hid_match(const struct usbpad_iface *ifc)
      * it after its report descriptor, and on TI's OS an interface whose
      * attach failed is not known to be offered to another driver, so a
      * CLASS score could take it from the OS's own keyboard driver. Only
-     * IFACECLASS (3): an OS driver that wants it scores more (match-fix
-     * review F6). The report descriptor is not readable in match(). */
+     * IFACECLASS (3): an OS driver that wants it scores more. The
+     * report descriptor is not readable in match(). */
     if (!k && cfg_has_boot_kbd_mouse(ifc))
         return USBPAD_MATCH_IFACECLASS;
     /* Known pads of other kinds (DS4, Switch Pro) score only CLASS here, so

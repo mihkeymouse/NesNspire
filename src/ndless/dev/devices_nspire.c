@@ -32,6 +32,7 @@
 #include "dev_pace.h"
 #include "dev_host.h"
 #include "../pacer.h"
+#include "menu/nes_menu.h"
 
 /* ---- the settings the vendored files read (gpSP's config) ---- */
 unsigned int nspire_audio_enabled = 1;                  /* (r19: no switch beside the volume: 0 is off) */
@@ -218,6 +219,31 @@ const char *devices_pad_status(void)
   return text;
 }
 
+int devices_controllers(struct nes_pad_line *out, int max)
+{
+  int n = 0, p, s;
+
+  /* by player: 1, 2, then the ones that play nothing */
+  for (p = 0; p < SRCS && n < max; p++)
+    for (s = 0; s < SRCS && n < max; s++)
+      if (src_player[s] == p)
+      {
+        const char *name = s < SRC_BT0 ? nspire_usbpad_slot_name(s) : nspire_bt_glue_slot_name(s - SRC_BT0);
+        snprintf(out[n].name, sizeof(out[n].name), "%s", name && name[0] ? name : "Controller");
+        out[n].player = (uint8_t)(p < 2 ? p + 1 : 0);
+        out[n].bluetooth = (uint8_t)(s >= SRC_BT0);
+        n++;
+      }
+  return n;
+}
+
+static uint32_t hotkey_now;
+
+void devices_hotkey(void)
+{
+  hotkey_now = 1;
+}
+
 void devices_poll(int game)
 {
   nspire_audio_poll();                 /* in:173 */
@@ -261,9 +287,10 @@ static const char *replug_text(void)
 void devices_frame(int mode)
 {
   /* in:909-911: the drivers' messages */
-  nspire_usbpad_frame(0);
+  nspire_usbpad_frame(hotkey_now);
   if (!NSPIRE_BT_IDLE())
-    nspire_bt_glue_frame(0);
+    nspire_bt_glue_frame(hotkey_now);
+  hotkey_now = 0;
   /* in:912: the drive's look again, and "USB drive removed; game is in memory" once when the game's own drive
    * went (never a command to the drive) */
   nspire_drive_frame();

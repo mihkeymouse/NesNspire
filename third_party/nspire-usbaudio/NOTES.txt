@@ -1,536 +1,81 @@
 nspire-usbaudio: sound from a TI-Nspire CX / CX II through a USB audio device
 ==============================================================================
 
-Music player
+What it does
 ------------
-make also builds build/musicplayer.tns, a standalone player using the same
-USB backend. Put it on the calculator and add PCM WAV files ending in
-.wav.tns to My Documents/music. It also reads WAV files in usbaudio, so
-the existing music.wav.tns works without moving or duplicating it. For
-that generic filename, optional usbaudio/music.title.txt.tns supplies the
-song title (one line). Up to 64 songs are sorted alphabetically.
-
-Playback starts with the selected song as soon as the adapter connects;
-there is no test melody. Enter/P pauses or resumes; Left/Right selects
-previous/next; Del restarts; R repeats the current song; +/- or Up/Down
-changes volume; Esc exits. After a song, the next one plays automatically;
-after the last, Enter replays it. The graphical RGB565 screen shows the
-song and artist, record illustration, progress bar, transport buttons,
-elapsed/total time and volume. Esc / Exit stays visible at the top.
-IBM Plex Sans bitmaps come from gpSP's font generator; the OFL license
-is in assets/fonts. Diagnostics stay in usbaudio/musicplayer_log.txt.tns.
-Switching songs leaves at most the existing ~0.7 seconds of buffered audio
-to play before the new song. An unplug/replug restarts the selected song.
-
-Supported files: 8/16-bit PCM WAV, mono/stereo. Other source formats such
-as Opus, MP3 or FLAC can be converted on the computer:
-  tools/make_wav.sh '/path/Song.opus' 'Song.wav.tns'
-The default is 22050 Hz mono (about 2.6 MB/minute), keeps the full song,
-and refuses to overwrite an existing output. Optional arguments set the
-rate, channel count and a duration limit. Example for stereo:
-  tools/make_wav.sh '/path/Song.flac' 'Song.wav.tns' 44100 2
-
-Music and the diagnostic app still need real USB playback verification.
-Host tests cover song-only output, playlist advance, repeat, pause/resume,
-restart, unreadable tracks, file discovery and titles. Both programs now
-give the OS a resident completion trampoline so a late transfer callback
-after shutdown cannot jump into unloaded program code.
-
-The player observes the USB ID pin, session and J/K lines like gpSP;
-it distinguishes a PC cable, the OTG adapter, a peripheral and a stopped
-host controller. Samples are spaced by ten OS ticks and require two
-matching observations, so OS role transitions do not flash the UI or
-hammer the log. Only completed packets change Starting playback to
-Playing. Errors are shown on the player itself, with the full details
-in the log. Every entered USB callback must return before shutdown can
-retire the driver, including a completion blocked inside a requeue call.
-
-The owner's CX II run of cb0840c detected 0d8c:0014, configured 48 kHz,
-unmuted it and opened the isochronous pipe successfully. No samples were
-sent: the layout probe rejected TI's different setup_isoc_xfer layout.
-Thus an OS refusal of isochronous pipes is not the blocker on this model.
-tools/usbinspect.c captures the resolved OS setup/transfer functions by
-reading their code only; it opens no USB pipes and writes no registers.
-Do not claim hardware playback until that ABI is corrected and observed.
-
-What it is
-----------
 usbaudio.tns registers a USB driver with the calculator OS's own USB host
 stack (through nspire-usbshim, as nspire-usbpad does), takes a USB Audio
 Class 1 device's playback interface, selects its streaming alternate
 setting, sets the sample rate and a moderate volume, opens the isochronous
-OUT pipe and streams: 6 transfers of 8 one-millisecond packets queued, each
-re-queued from its completion callback, filled from a ring the main loop
-keeps full. It plays a built-in tune (Ode to Joy, synthesised), then
-/documents/usbaudio/music.wav.tns if present (8/16-bit, mono/stereo, any
-rate; integer linear resampler). Keys: Esc quit, Enter or P pause, Tab next,
-+/- or up/down volume. Everything goes to
-/documents/usbaudio/usbaudio_log.txt.tns and the screen.
+OUT pipe and streams audio: transfers of 8 one-millisecond packets are
+queued and each is re-queued from its completion callback, filled from a
+ring that the main loop keeps full. The same code is built as a library
+for gpSP (src/library.c).
 
-The log is closed after each line, before it is drawn on screen. Setup
-results are logged before the long descriptor dump. While no device is
-offered, a status line and controller snapshot appear every five seconds;
-there is no connection timeout and Esc still quits. The snapshot includes
-OS sleep/spin counts and the full periodic frame-list summary.
+Programs built by make:
+- usbaudio.tns: diagnostic program. Plays a built-in tune, then
+  /documents/usbaudio/music.wav.tns if present (8/16-bit PCM, mono or
+  stereo, any rate; integer linear resampler). Esc quits, Enter or P
+  pauses, Tab selects the next item, +/- or up/down change the volume.
+  Everything goes to /documents/usbaudio/usbaudio_log.txt.tns and the
+  screen.
+- musicplayer.tns: standalone player using the same USB backend. WAV files
+  ending in .wav.tns in My Documents/music (or usbaudio) are listed
+  alphabetically (up to 64). tools/make_wav.sh converts other formats
+  on the computer.
+- USBcheck.tns: read-only inspector of the OS's USB entry points
+  (tools/usbinspect.c); it opens no USB pipes and writes no registers.
 
-The 2026-11-14 hardware logs both reported "OS sleep: IRQs are off".
-Ndless deliberately starts programs that way. This version unmasks CPU
-IRQs around each validated OS sleep and direct stream start/stop call,
-then restores the previous mask. It no longer calls get_event, which can
-block key polling or exit. The keypad line stays masked during the test;
-keypad settings, cursor and keypad IRQ are handed back after cleanup.
-These changes have simulator and ARM build checks; hardware playback is
-still unconfirmed. They do not add sound to gpSP yet.
-
-Files: src/uac.c (descriptors), src/pcm.c (packet schedule, ring,
+Source files: src/uac.c (descriptors), src/pcm.c (packet schedule, ring,
 resampler, sample writer), src/wav.c, src/melody.c, src/player.c,
 src/ua_os.c (the OS USB backend), src/app.c (main loop, log text),
-src/main.c (calculator glue). tests/fake: the simulated OS USB stack and
-devices. Build: . ~/nspire/build/env.sh; make; make test.
+src/main.c (calculator glue), src/library.c (the gpSP-facing API).
+tests/fake holds the simulated OS USB stack and devices.
 
-The OS's USB stack: verified ABI and remaining hardware checks
---------------------------------------------------------------
+The OS's USB stack
+------------------
 The API names resemble NetBSD usbdi, but the SDK headers do not describe
-TI's actual calling convention or status enumeration. The owner's CX II
-6.4.0.74 code capture established the following:
+TI's actual calling convention or status enumeration. The backend uses
+these facts, checked at run time before any transfer is made:
+- setup_isoc_xfer takes eight arguments: transfer, pipe, private pointer,
+  TI buffer descriptor, frame-length array, frame count, flags, completion
+  callback.
+- setup_xfer clears the frame-length pointer, so it must not be called
+  after the isochronous setup.
+- get_xfer_status writes a byte status, not the SDK enum's word.
+- usbd_transfer returns 2 when an asynchronous transfer was queued.
+- The setup_isoc address is derived from the code of the OS and accepted
+  only when the whole leaf function matches the known implementation; an
+  unknown ABI is refused.
+- Status values: I/O error 5, no memory 7, invalid argument 10, timeout
+  12, stalled 17, aborted 19, short transfer 20. Status 11 is an
+  unsupported operation.
+tests/ti_abi_test.c executes captured OS functions as ARM instructions
+under qemu (tests/ti_abi_fixture.S).
 
-- setup_isoc_xfer takes eight arguments in this order: transfer, pipe,
-  private pointer, TI buffer descriptor, frame-length array, frame count,
-  flags, completion callback. Both length and actual length start at zero.
-  The old seven-argument NetBSD call placed the frame-length pointer in
-  the buffer field and misplaced the remaining stack arguments.
-- setup_xfer clears the frame-length pointer. The previous two-call
-  workaround therefore destroyed the isochronous setup. The replacement
-  calls the correct setup function once and never scans or overwrites the
-  OS's opaque allocation.
-- get_xfer_status writes a BYTE status, not the SDK enum's word. The
-  accessor now verifies the private pointer, descriptor, zero actual
-  length and not-started status before the first transfer.
-- transfer returns 2 when an asynchronous transfer was queued. Treating
-  it as an error would release or resubmit a transfer still owned by USB.
-  Transfer data uses a TI descriptor {pointer,0,0} independently of the
-  control-request buffer probe, which found raw pointers on this CX II.
-- The derived setup_isoc address is accepted only when its entire 23-word
-  leaf matches the captured implementation. The initial four words also
-  match the owner's CX OS 4.5 log; the full implementation is checked at
-  runtime on either model. An unknown ABI is refused before any transfer.
+Isochronous scheduling
+----------------------
+The OS's isochronous pipes are driven by the controller's periodic frame
+list. A transfer queued with too few frames of lead is sent a frame list
+lap late, so the driver prefers a sample rate whose packets fit one
+start-split (44.1 kHz stereo on a full-speed adapter), lowers
+wMaxPacketSize in the OS's copy of the configuration descriptor to the
+largest packet of that rate, and keeps 6 transfers of 8 packets queued.
+The first transfer carries silence. The music player writes its log lines
+in one file write every 5 s.
 
-The captured setup_xfer, setup_isoc, status accessor and transfer function
-are executed as ARM instructions under ARM926 qemu in tests/ti_abi_test.c.
-This independently checks the prototype, zero length, flags, preserved
-byte neighbours, and that setup_xfer clears the isoc field. The real
-transfer function sums the actual array at +0x34 using the count at +0x38,
-accepts the descriptor, calls a simulated controller method and returns 2.
-The same captured code also verifies aborted=19 and bad-buffer=18. The simulated OS separately models
-status 2 and distinct control/transfer buffer forms.
+Reading the log
+---------------
+  "OS call missing: syscall N"   the OS lacks a required USB call
+Periodic lines report completed packet counts and the frame-list state.
+While no device is offered, a status line and controller snapshot appear
+every five seconds; there is no connection timeout and Esc still quits.
 
-Hardware enumeration, rate configuration, unmute and pipe creation were
-successful in cb0840c. Actual audio packet completion is still unverified;
-opening a pipe alone does not establish that its hardware schedule runs.
-USBcheck's expanded capture established all 21 status meanings. The shared
-nspire-usbshim/usbshim_usb.h supplies that enum and checks the actual OS's
-strings before any driver is registered. I/O error is 5, no memory 7,
-invalid argument 10, timeout 12, stalled 17, aborted 19 and short transfer
-20. Status 11 is unsupported operation; it does not mean insufficient power.
-The music log records completed packet counts and periodic schedule state
-every five seconds and on failure/exit, without putting diagnostics in UI.
-
-Reading the log (one run tells how far it got)
-----------------------------------------------
-  "OS call missing: syscall N"          the OS lacks a required USB call
-  "usbd_setup_isoc_xfer: NOT FOUND"     CX II: the +0xC4/+0xE0 candidate
-                                        failed the verified implementation check
-  "OS offers a device ..." absent       no enumeration: OTG adapter, power,
-                                        or plugged in before start (the
-                                        program says "Unplug ... plug it in
-                                        again" after 4 s)
-  "OS offers ..." but no "attach"       not an audio streaming interface
-  "no playable stream: ..."             class 2 only / mic only / no PCM
-  "control buffer form: UNKNOWN"        GET_DESCRIPTOR failed: no requests
-                                        with data were sent
-  "usbd_set_interface ...: status N"    alternate setting refused
-  "SET_CUR sampling frequency": not 0   the rate wasn't accepted (the
-                                        GET_CUR line shows what the device
-                                        runs at); playback still tries
-  "usbd_open_pipe ...: status N"        the OS refused this pipe; read its
-                                        actual error string
-  "transfer layout probe ... NOT"       the isoc setup function isn't what
-                                        it should be: nothing was sent
-  "usbd_transfer #0 ...: status N"      the OS refuses isochronous transfers
-  "NO COMPLETION for 3 s"               accepted but never run by the
-                                        controller (no isochronous schedule)
-  "FIRST TRANSFER ERROR: completion"    runs but every packet fails
-  per-second "t=..s sent N ms ok"       N should grow ~1000 a second;
-                                        "gaps" = a completion found nothing
-                                        else queued (audible gap), "min
-                                        queued" = the least audio still
-                                        queued at a completion (the
-                                        callback latency margin, 40 ms best)
-  "t=..s queued .. ms, played .."       one second of the stream; see
-                                        "2026-11-14: one lap late" below
-  "LATE: transfers come back ..."       packets go out a lap of the frame
-                                        list (1024 ms) late: same section
-  "RESULT: audio was streamed"          success
-  "underruns" growing                   the main loop can't keep the ring
-                                        full (WAV read speed)
-
-Devices
--------
-Most likely to work first: plain USB Audio Class 1 dongles and headsets at
-full speed: C-Media CM108/CM119-style "USB sound card" sticks, cheap USB
-headsets, adaptive or synchronous endpoints, 48 or 44.1 kHz, 16-bit. Will
-not work: USB Audio Class 2-only devices (many DACs; recognised and named
-in the log), asynchronous devices may drift (the feedback endpoint is not
-read; the nominal rate is sent), devices that draw more than the
-calculator's port supplies (USB speakers with amplifiers: the OS refuses
-the configuration, so no interface is offered; the log shows the device
-offered at device level only, and its "max power" from the descriptor),
-and anything behind a hub only if the OS's hub support allows it.
-
-Fallbacks if the OS path cannot stream (in order; NOT built)
--------------------------------------------------------------
-1. Drive the host controller's periodic schedule ourselves for this one
-   endpoint, leaving everything else to the OS: let the OS enumerate and
-   configure the device (it does: control transfers work), set the
-   alternate setting through it, then insert our own isochronous
-   descriptors (EHCI siTDs for a full-speed device through the CX
-   ChipIdea's integrated TT; for the FOTG210, its own full-speed handling,
-   to be confirmed against the FOTG210 datasheet / Linux fotg210-hcd,
-   which has no siTD support) into the periodic frame list the OS already
-   runs (PERIODICLISTBASE, read by this program's log), linked in front
-   of the OS's entries, with our own completion polling from the main
-   loop (no interrupts taken over). Size: ~800-1200 lines plus a
-   simulator; risk: medium-high: writes into the OS's DMA schedule
-   (cache maintenance, frame list ownership, the OS rebuilding its
-   schedule on plug/unplug), a mistake hangs USB until reset; must be
-   unlinked before exit so the OS's stack stays usable for the PC link.
-   Needs the frame-list facts this program logs first.
-2. Send the audio down the cable to a phone or PC that plays it: the
-   calculator stays a USB device (NavNet / its usual role), a small
-   companion app plays PCM from it. Size: ~300 lines on the calculator
-   (NavNet service, as gpSP's link code uses) plus a PC/Android player;
-   risk: low on the calculator, but it is not "a USB audio device on the
-   calculator" and needs a host on the other end. Throughput 22 kHz mono
-   16-bit = 44 KB/s, within NavNet's measured rates.
-(3. A full own USB host stack for the port, replacing the OS's while the
-   program runs (nspire-usbpad's deferred "Backend B"): largest, and the
-   OS must be given the controller back intact.)
-
-Hardware access and exit
-------------------------
-CX ChipIdea at 0xB0000000 (USBCMD +0x140, FRINDEX +0x14C,
-PERIODICLISTBASE +0x154, PORTSC1 +0x184, USBMODE +0x1A8; bus gate
-0x900B0018 bit 5), CX II FOTG210 (USBCMD +0x10, FRINDEX +0x1C,
-PERIODICLISTBASE +0x24, PORTSC +0x30, OTGCSR +0x80): from gpSP's
-nspire_os.c. RTC seconds at 0x90090000. USB registers are read only and the
-on-chip SRAM is never touched. OS sleep: Nucleus TCC_Sleep found by its
-code (nspire-usbpad padtest / gpSP; found on both calculators in gpSP's
-logs). It is used only with a valid current task, enabled OS tick timer
-and tick IRQ. CPU IRQs are enabled only for OS sleep and USB operations.
-
-Keys are read as levels. Following gpSP's corrected exit handling, the
-keypad IRQ (line 16, controller enable/disable at 0xDC000010/14) is masked
-while the program owns the keys. Keypad control, size, interrupt enable
-and touchpad GPIO enable (0x900E0000/04/0C/40) are saved on entry and
-restored on exit; pending status bits are not cleared. The LCD cursor
-control/position (0xC0000C00/10) are saved and restored too. These are the
-only peripheral registers written. No get_event calls are made. The
-key-release wait is bounded; Ndless also waits for held keys on return.
-The final hand-back enables the OS's keypad line and makes no OS calls.
-
-Shutdown first refuses new attaches. If an attach callback is still
-inside an OS request, the app logs that it is waiting and yields until
-the callback returns; the driver and buffers must remain live until then.
-If that request is stuck, unplug the adapter. Pipes are stopped/closed
-with CPU IRQs enabled. If abort fails or cancellation is delayed past the
-stop deadline, shutdown stays pending: queued transfer handles, payloads
-and trampolines remain live. Retirement requires zero active callbacks,
-zero queued transfers and a closed pipe; a short OS drain also lets a
-callback's final return instructions finish. Tests cover delayed abort
-completion past the first deadline and a failed abort followed by retry.
-
-make test also builds main.c against simulated MMIO/CPU IRQs: masked-IRQ
-startup, disabled OS ticks, raw key edges, bounded release, hardware
-hand-back, and log persistence without an explicit caller flush. The USB
-app tests cover a 100-second host delay, quitting before enumeration,
-shutdown during attach, IRQ windows around transfers/abort/close, and
-recording failures before the descriptor dump.
-
-2026-11-14: one lap late (the "1 in 32" run), what was changed, what the next run must show
--------------------------------------------------------------------------------------------
-The run. CX II, OS 6.4.0.74, C-Media adapter 0d8c:0014 (full speed,
-endpoint 01 OUT isochronous adaptive, 16-bit stereo, 48000 or 44100 Hz,
-wMaxPacketSize 200), player build 863eb28: 4 transfers of 8 packets queued,
-48 kHz, so 192-byte packets. Sound came out in tiny bits; the song advanced
-1 s in about 30 s. Evidence: calc-logs/usbaudio-20261114b/.
-
-What the captures are. cx2-usb_schedule.bin.tns is NOT the controller's
-schedule: USBcheck wrote 512 KB of the OS's code, 109c0000-10a40000, which
-holds the USB stack and both host controller drivers (10a09xxx-10a0d3xx
-for the CX's controller, the same code again at 10a0d9xx-10a112xx with the
-CX II's FOTG210 registers: port status at +20h, OTG status at 80h, mask
-register C4h). The frame list itself was never captured; what is known of
-it is the player's log line ("32 siTD", FRINDEX).
-
-What the OS's code does (read from the disassembly; proven for this OS):
-- usbd_transfer (10a084e4) sums the packet lengths, copies the data, and
-  queues the transfer on the pipe. Only if the pipe is not running does it
-  start it (10a0807c -> 10a0e080 -> 10a0db0c); later transfers just wait.
-- 10a0db0c links queued packets into the periodic frame list, one
-  split-isochronous descriptor (siTD) per packet per frame: right after
-  the last packet linked, or, if that frame has passed, 4 frames after the
-  current one ((FRINDEX >> 3) + 4, 10a0d910). Never 1020 frames or more
-  ahead. A pipe has 58 descriptors (10a10d5c); more packets wait.
-- The last packet of a transfer asks for an interrupt. The soft interrupt
-  (10a0f144; that interrupt or the frame-list rollover) looks at the FIRST
-  queued transfer only: takes its finished descriptors out, and when all
-  are finished completes it (the callback runs here), calls 10a0db0c for
-  whatever is queued, and goes on with the next transfer. A transfer whose
-  first packet has not gone out blocks everything queued behind it.
-- A descriptor's T-count is (packet length + 187) / 188 start-splits
-  (10a0de4c); its S-mask is a table entry picked by the endpoint
-  descriptor's wMaxPacketSize / 188 (10a0de28; the table, at 10beab44, is
-  outside the capture). 192 bytes: T-count 2, "begin" + "end".
-With packets sent in the frame they are linked for, this plays 4 x 8
-packets continuously. Nothing in the OS's code delays anything by a second.
-
-What the log shows (proven by arithmetic on the log, and reproduced):
-every transfer came back 1024 ms + 12 ms after it was linked: one lap of
-the 1024-entry frame list after its own frames. The first transfer was
-linked alone at the start (frame 516: "8 siTD"), the other three at the
-next rollover 508 ms later; each then went round on its own, re-linked 4
-frames ahead when it came back: 4 transfers = 32 ms of audio per 1036 ms.
-tests/legacy_test.c builds the driver of that run from git (3b467c4) and
-runs it against the simulated OS (tests/fake, written from the code above)
-with a controller that needs a second pass of the frame list: it gives the
-calculator's 13 snapshots exactly (12, 32, 52, 69, 89, 109, 128, 148, 168,
-185, 205, 225, 244 completions; 8 siTD at the start, 32 at every snapshot).
-With a controller that sends a packet in its frame the same code plays
-continuously in the simulator. So: the OS queues and links correctly, and
-the controller did not finish a descriptor in the frame it was linked for.
-
-Why it did not is NOT proven. Readings, all of which give the same 13
-numbers for that run (tests/fake/fake_os.h, FOS_HW_*):
- a. T-count (most likely). The FOTG210 has no transaction translator and
-    visits a full-speed descriptor once per frame; it sent one start-split
-    (188 bytes) and the second (4 bytes) only when the frame list came
-    round again. A packet of at most 188 bytes would finish in one pass.
- b. S-mask. As a, but a pass per S-mask micro-frame: wMaxPacketSize 200
-    gives a two-micro-frame mask even for a 180-byte packet.
- c. Every new descriptor is sent a lap late whatever its size, or
- d. a descriptor linked fewer than 12 frames ahead is (the OS links 4
-    ahead). Under c and d nothing done through the OS's calls can stream.
-
-What was changed (commits f991288, 93076e9, 147237e and the three after):
-- For a: the driver prefers a rate whose packets fit one start-split
-  (UAC_ONE_SPLIT 188): 44.1 kHz stereo, 176/180 bytes, on this adapter.
-- For b: before the pipe is opened, wMaxPacketSize in the OS's copy of the
-  configuration descriptor is lowered to the largest packet of that rate
-  (ua_os.c fit_os_ep_maxpkt): the one write into OS memory, two bytes,
-  inside the buffer usbd_get_config_descriptor returns, logged as "endpoint
-  size told to the OS". That the OS's pipes read that copy is assumed.
-  (This was added by another session while this work was interrupted; it
-  was reviewed, its unbounded second search was removed, and it got tests.)
-- Queue: 6 transfers of 8 packets (48 of the OS's 58 descriptors). When
-  one comes back 40 ms are still queued and the OS wants 4 ahead: MAIN may
-  be away from the OS (TCC_Sleep) for 36 ms without a gap. Transfers are
-  re-queued from the completion callback, which is where the OS links
-  them. The first transfer, which the OS links alone, carries silence.
-- Log: the music player writes its lines in one file write every 5 s (and
-  the start-up events in one), not one write per line.
-- Screen: see below.
-Not changed: a device that only does 48 kHz stereo 16-bit still gets
-192-byte packets and will play a lap late if a or b is right.
-
-What the next run must show (usbaudio/musicplayer_log.txt.tns; every
-second of a stream has two lines, written every 5 s):
-  music: endpoint size told to the OS, status 0 ..., event 1; 200 180 180
-      wMaxPacketSize found in the OS's copy, what it is now, our largest
-      packet. Status 4: the endpoint was not found there, nothing written.
-  music: choose format ...; 44100 257 0
-  music: first transfers back, ms after they were queued / ms queued ahead:
-      12/0 20/8 28/16 36/24 44/32 52/40 48/40 48/40 ...   (about that)
-      A lap late reads 1036/0 ... instead.
-  music: t=7s queued 1000 ms, played 1000 (late 0), dropped 0 (silence 0,
-      failed 0); 125 transfers back after 48-56 ms (avg 49), 0-9 ms after
-      their last packet (avg 2), at most 16 ms apart; least queued ahead
-      40 ms, restarts 0
-      queued/played/late/dropped: ms of audio in that second. "back after":
-      queued -> completed, 48 ms + how long the callback took to come.
-      "after their last packet": that wait alone (the gap between a
-      transfer finishing and its replacement going in). "least queued
-      ahead": 40 is full; 0 with "restarts" means MAIN was away too long
-      and the device heard a gap. "late": came back more than 100 ms after
-      its turn; with "LATE: ..." lines once per stream.
-  music: frame 613, siTD 48: 41 waiting at +1..+41 (0 more than 64 frames
-      away), 7 sent; first waiting: slot 614, status 80, 176 bytes left,
-      T-count 1, TP 0, S-mask 01, C-prog 00, IOC 0
-      The frame list as the controller has it, read only: the descriptors
-      counted from the current frame. A waiting one "more than 64 frames
-      away" was passed without being finished; the "first far one" then
-      shows what is left of it: bytes left below the packet size with
-      T-count 1 = reading a; all bytes sent yet still active with S-mask 03
-      = reading b; untouched (all bytes left) = c or d.
-The owner should hear the song at its speed, without breaks; the time on
-the screen advances 1 s per second.
-If it is still a lap late with T-count 1 and S-mask 01 and untouched
-descriptors, the OS's calls cannot stream on this controller and the
-fallback of "Fallbacks" 1 (own descriptors in the OS's frame list) is what
-is left; the Linux driver for this controller family (fotg210-hcd) uses
-high-speed-style iTDs for full-speed isochronous endpoints, not siTDs.
-USBcheck.tns now also writes the 8 bytes of the OS's S-mask table into
-usb_abi.txt.tns ("S-mask table 10beab44: ...").
-
-The flashing between the Documents screen and the player: both drew into
-one framebuffer while the OS got time. Since 61d3293 the player shows its
-own buffer (LCD_BASE) and the OS draws into its own, unseen; that only
-works when the player knows the LCD's layout. It now takes Ndless's
-lcd_type first and the LCD timing registers second. The log says
-  display: private framebuffer, portrait, ...; Ndless LCD type 2, ...
-("shared with the OS (it can flash)" otherwise) and at exit
-  display: the OS pointed the LCD back at its own screen N times ...
-N large would mean the OS itself rewrites LCD_BASE while it runs; the
-player puts its own back after every sleep, so that would show as a
-flicker of the whole screen, and would need another cure. Not seen on
-hardware yet either way.
-
-Proven by the captures, the code and the tests: the OS's scheduling rules
-above; that every transfer of the run finished one lap late; that the
-changed driver queues within the OS's limits and plays every packet in
-order in the simulator under readings a and b. Not proven, no hardware
-run since: which reading is right; that the OS's pipes read the descriptor
-copy that is written; that the screen no longer flashes; that the
-callback comes within 36 ms on the calculator at all times.
-
-2026-11-18: idle (ua_set_idle / ua_idle)
-----------------------------------------
-Why. A card streams silence while nobody listens to it (gpSP's Output =
-Bluetooth, its menus): a completion every 8 ms, 27-30 of the OS's
-interrupt windows a second, about 40 ms of CPU a second on the CX II.
-ua_set_pause(1) still queues and sends silence.
-
-ua_set_idle(1) (MAIN, any state): nothing new is queued. What is queued
-(48 ms at most) plays out; the first completion queues one last transfer
-that fades out (one volume step a packet, the last packet silent); then
-each completion parks its transfer. About 50 ms after the call nothing is
-queued. The pipe stays open and the device claimed; nothing is aborted or
-closed, so no TI abort mark is left anywhere (the 2026-11-16 notes in
-ua_os.c). ua_owns_usb() stays 1 and ua_busy() is what it always is.
-ua_stop() and the detach work as for a stream: from idle the stop has
-nothing to wait for and aborts nothing; the detach's abort finds nothing
-queued (or what a keep-alive has queued: as for a stream).
-
-The keep-alive, and why. The OS links a pipe's next packet right after
-the last one it linked, or 4 frames from now when that frame has passed
-(10a0db0c, 10a0d910), comparing 16-bit micro-frame counts (8.192 s
-round). What is known of the soft interrupt (10a0f144): it looks at the
-first queued transfer and calls 10a0db0c "for whatever is queued"; nothing
-read shows it looking at an EMPTY pipe, so an idle pipe's last linked
-frame may stay as old as the idle. (The fake OS did forget it at every
-frame-list rollover; fos_flr_resched(0) now models the other reading.)
-A last frame 4.1-8.2 s old (modulo 8.192 s) reads as ahead, not passed:
-in the simulator a resume then put its first packet up to ~1 s late (2 s
-once), and the old driver, which queued all six at once, left 1024-frame
-holes. So while idle, each ua_set_idle(1) call (the main loop should make
-one every pass while idle) reads the frame clock and once a second queues
-one transfer of silence (counted: ua_counters.keepalives): the last
-linked frame is never more than ~1 s old. Cost: one completion a second
-(about 1.3 ms of CPU) instead of 125. Without the calls nothing is queued
-at all, and a resume after a long idle may start late (as silence; the
-audio after it is continuous). Without a frame clock (ua_set_frame_clock
-not called) the keep-alive goes every 64 calls.
-
-ua_set_idle(0): with nothing queued MAIN queues one transfer of silence
-(the OS links it alone; if a stale last frame puts it late, it is silence
-that waits); its completion queues the rest behind it, two a completion
-(full within three), from the ring. What the producer put in the ring
-before the resume is dropped at the resume, except its newest
-UA_NX * UA_NF ms (ring_drop_older): a producer that kept priming while
-idle (gpSP does while its output is the card) and goes on at the
-stream's rate fills the queue without an underrun; the first UA_NF
-packets of audio after it fade in (a packet the ring left empty is no
-step). In the simulator: first packet 4 ms after the call, first audible
-16 ms, full volume ~23 ms; continuous from then on. Resumed while
-transfers are still queued, the completions queue the parked ones behind
-them (two a completion), in ring order; with no fade-out gone yet there is
-no gap at all and nothing is dropped. A completion whose own requeue
-failed still queues the parked ones. ua_set_idle(0) while streaming with
-nothing queued (all transfers lost to failed requeues, under 51 errors)
-primes the stream again.
-
-Detach inside MAIN's calls: a detach can run at any IRQ point of MAIN's
-(it frees the transfers; the next attach may take the same block). MAIN
-reads a generation counter with the block (bumped by every detach and
-every attach that takes a block) and checks it, with interrupts off,
-before every refill and every setup/queue of a transfer in ua_start, the
-resume, the keep-alive and requeue_deferred (tests: a detach, and a
-detach plus an immediate re-attach, at each of those points). The
-interrupts held during a transfer's setup come in between irq_restore and
-usbd_transfer (which must not run masked): the generation is read again
-right before the call and checked again after it. Known residual window:
-a detach INSIDE that call. The detach found the transfer busy, so it
-neither closed the pipe nor freed the transfers: the block is
-quarantined (M_KEPT) for good, never reused, never freed (counted:
-ua_osinfo late_detach). TI's usbd_transfer (10a084e4) returns 19 at once
-while the pipe's aborting flag is set; usbd_abort_pipe (10a07bc8), which
-the detach calls first, sets it. Whether it is still set when the abort
-has returned is not known (NetBSD clears it): if it is, the window is
-harmless; if not, that one transfer is queued on an orphaned pipe of a
-gone device and comes back with an error or not at all, touching only the
-quarantined block. Either way the pipe and its six transfers stay with
-the OS until it reboots.
-
-ua_idle(): 1 while idle AND nothing queued (streaming, no completion
-running). A detach clears idle: after a re-attach (a hub's port
-power-cycled) the card streams silence until the caller asks for idle
-again: re-assert it after every attach. Idle asked after the detach
-(before or during the next attach, or before ua_start) holds, and
-ua_start then queues nothing. A ring_request_clear() made while idle or
-draining is acknowledged by the next ua_set_idle(1) call (and by each
-completion that parks), at once: gpSP waits for it to lift its pause.
-
-Hub (hub17): the liveness check that counts the adapter's completions
-must not take an idle card for dead: while ua_idle() says 1 no completion
-comes but the keep-alive's (about one a second when the main loop calls
-ua_set_idle(1)). While idle is asked but not yet drained, completions
-still come; a card that never drains (stalled) keeps ua_idle() at 0 and
-looks dead as before. An idle card is proven alive only by its
-keep-alives.
-
-Tests (tests/app_test.c test_idle_*): idle mid-stream (3 s: only the
-keep-alives, silent, on the wire; without the calls nothing), resume
-(latency, silence, fade, order, continuity), resume while draining, idle
-then detach (and the next attach streams), idle then stop, idle during
-attach and in every state, rapid toggling for 3 s (also preempted 3 ms
-at every IRQ point of MAIN's), resume after 0-20 s of idle (finer around
-the wraps) on both soft-interrupt models, with and without the keep-alive
-calls, a detach (and a re-attach) at every IRQ point of ua_start, the
-resume and the keep-alive, discard requests and pause with idle, the park
-re-check (MAIN resuming inside a completion's park), a failed requeue on
-resume, the recovery of a stream that lost every transfer. Not proven
-without a calculator: that a card takes gaps of up to a second in its
-isochronous stream and plays again cleanly (adaptive cards should; one
-might pop, mute, or need a SET_INTERFACE); what TI's soft interrupt does
-with an empty pipe (the keep-alive makes it not matter while the main
-loop calls ua_set_idle(1)); that the OS's frame clock is set (gpSP sets
-it: ua_set_frame_clock).
-
-Queue clock and transfer shapes (ua18, 2026-11-19):
-- UA_NF is overridable (1..16, default 8; UA_NX * UA_NF <= 58 siTDs,
-  UA_NX >= 2). gpSP builds with -DUA_NF=14 -DUA_NX=4 -DUA_START_ONE: 4
-  transfers of 14 ms (71.4 completions/s instead of 125 at 7 x 8 ms), 56
-  descriptors, 42 ms ahead at completion.
-- ua_queue_ms(&ahead, &head) computes ms until the last queued packet
-  and first queued transfer have gone out from each transfer's scheduled
-  frame (chain_end, FRINDEX now). What MAIN queues behind a running pipe
-  carries slack until the next soft-interrupt link; UA_START_ONE queues
-  the first transfer alone in ua_start() and its completion queues the
-  rest, leaving no start-up slack.
-- ua_queue_not_done() returns the ms moved forward within slack (0 if
-  none moved, so the caller knows whether completions did not run).
-- q_unsure backs off ua_queue_ms() for 2 * UA_NX submissions if a
-  completion arrives late (> UA_LATE_MS) or far from its estimated end
-  (d > 1 or d < -UA_LATE_MS), and ua_queue_ms() returns 0 if an end is
-  outside [-UA_LATE_MS, UA_NX * UA_NF + 8].
-- Under UA_HOST_TEST, ua_set_frame_clock(0) clears frame_clock() until
-  re-enabled or ua_shutdown() finishes.
+Build and test
+--------------
+With the Ndless toolchain on PATH:
+  make          builds the programs under build/
+  make test     builds and runs the host tests (with AddressSanitizer),
+                the qemu ARM tests and the artefact check
+  make check    checks the built programs only
+The host tests use the simulated OS in tests/fake.

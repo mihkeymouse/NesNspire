@@ -31,7 +31,7 @@
  *    look after the gate opens if the ID pin still says the host's end
  *    (nspire_usb_power_restore, the arbiter's every tick) (SEAM-7);
  *  - whether the drop cuts VBUS at all (the CX's VBUS may be on GPIO 2:
- *    usbpad-notes brief.md C1): the log line has the registers before, in
+ *    an unconfirmed note): the log line has the registers before, in
  *    the drop and after, and says whether VBUS fell and the device left
  *    (SEAM-9). VBUS not back within 500 ms: 0, and the arbiter makes no
  *    second cycle. */

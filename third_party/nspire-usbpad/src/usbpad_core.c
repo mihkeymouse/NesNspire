@@ -1,4 +1,4 @@
-/* nspire-usbpad core: registries, ports (backend <-> main hand-off), player
+/* nspire-usbpad core: registries, ports (backend <-> main handover), player
  * slots, hot-plug state machine, event queue, normalisation, status text.
  * Contexts and memory-ordering rules: see usbpad_internal.h. Everything here
  * is static storage; nothing calls the OS. */
@@ -399,8 +399,8 @@ uint8_t usbpad_port_kind(int port)
 
 /* USB context, after start() returned: the backend keeps this CLAIMED port
  * attached but silent (backend_os.c P_QUIET). From now until release its
- * drv is no longer written, so usbpad_class_diag() (MAIN) may print it
- * (review F5, 2026-11-15). */
+ * drv is no longer written, so usbpad_class_diag() (MAIN) may print
+ * it (2026-11-15). */
 void usbpad_port_quiet(int port)
 {
     struct port *p = port_at(port, PORT_CLAIMED);
@@ -1290,7 +1290,7 @@ int usbpad_trace_text(const struct usbpad_trace *r, char *buf, unsigned size)
         usbpad_text_dec(&t, r->arg);
         put(&t, "B packets");
         break;
-    case USBPAD_STEP_DETACH:            /* backend_os.c, review F2 (2026-11-15) */
+    case USBPAD_STEP_DETACH:            /* backend_os.c */
         if (r->arg & 1)
             put(&t, " quiet");
         if (r->arg & 2) {

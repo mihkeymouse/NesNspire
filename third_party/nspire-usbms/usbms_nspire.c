@@ -455,7 +455,7 @@ static int t_bulk(void *ctx, int in, void *buf, uint32_t len, uint32_t *done)
   irq_restore(old);
   /* 2026-11-18: busy (the OS owns the memory) ends with the completion, or
    * at once with a status that left nothing queued. TI's usbd_transfer
-   * (CX II OS 6.4.0.74; calc-logs/usbaudio-20261114b/cx2-usb_schedule.bin.tns,
+   * (CX II OS 6.4.0.74; capture of
    * 109c0000-10a40000; usbd_transfer at 10a084e4), for a transfer without
    * the synchronous flag 2 (ours: 0 or 4):
    *   status       where                          queued?

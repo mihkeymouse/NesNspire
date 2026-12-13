@@ -1,4 +1,4 @@
-/* gpSP's build of nspire-usbaudio's ua_os.c (2026-11-15, controller review
+/* gpSP's build of nspire-usbaudio's ua_os.c (2026-11-15, controller fix
  * F1). That driver takes the first 01/02 (audio streaming) interface of any
  * device but a calculator. The DualShock 4 and the DualSense are also USB
  * sound cards (interfaces 0-2 audio, 3 the gamepad: the pad driver's corpus
@@ -8,7 +8,7 @@
  * that driver has never run), and while it holds the pad gpSP's audio
  * counts as active the whole session: the arbiter reads OTHER (the
  * come-up's OS-time burst ends early), link-log flushes and pad-log writes
- * are held, the halt watch is off. The owner's priority is the controller.
+ * are held, the halt watch is off. The controller comes first.
  *
  * So here a device the pad driver knows by vendor:product
  * (usbpad_known_kind: Sony's five, the Switch Pro, ...) is declined at

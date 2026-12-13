@@ -13,7 +13,7 @@
  * a pad (a keyboard, a mouse, a remote): nbt_hid_layout_build() says so and
  * the manager reports "not a controller".
  *
- * Mapping, as nspire-usbpad src/class_hid.c (same owner, 7548741):
+ * Mapping, as nspire-usbpad src/class_hid.c (commit 7548741):
  *   X/Y -> left stick. Z+Rz present -> right stick, and Rx/Ry are analog
  *   triggers (DS4-style / most PC pads); else Rx+Ry -> right stick.
  *   Simulation Brake / Accelerator -> L / R trigger. An analog trigger

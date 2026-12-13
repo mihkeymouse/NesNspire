@@ -24,7 +24,7 @@
 #define WAIT_MS     30000   /* a pairing or a connect with no word from the library: given up on */
 #define SEARCH_S    5       /* a search: Classic inquiry and LE scan (2026-12-02: 10 -> 5. A connect waits for the
                              * TP-Link's inquiry to end (its Inquiry Cancel goes unanswered): the DualSense's paged
-                             * 7.9 s after it was asked, and the owner's next try was stopped by enter at 0.6 s) */
+                             * 7.9 s after it was asked, and the next try was stopped by enter at 0.6 s) */
 
 static struct
 {
@@ -316,7 +316,7 @@ static int start_connect(const char *address, int pairing)
   pg.active = 1;
 #if NSPIRE_BT_API_LEVEL >= 2
   /* r19-bt: the line says PAIRING or CONNECTING while the library tries (waiting its turn or paging), and the
-   * band its key, "ENTER STOP" (the owner: a misclick stopped by enter again); its outcome is the band's then */
+   * band its key, "ENTER STOP" (a misclick stopped by enter again); its outcome is the band's then */
   pg.line[0] = 0;
   (void)name;
 #else
@@ -423,8 +423,7 @@ static const char *state_line(void)
   }
   if (in.firmware == 3)
     return "The dongle's firmware file is missing.";
-  /* (2026-12-04, later) no "Search waits for ...": the owner, "dont say that just do what i wanna do i wanna
-   * search". The library starts a search at once; what it still holds a moment for (a connect under way, a device
+  /* (2026-12-04, later) no "Search waits for ...": Search searches. The library starts a search at once; what it still holds a moment for (a connect under way, a device
    * calling in) the Search line's "Searching" covers. */
   return NULL;   /* (the Search line says "Searching"; a picked line's own word shows) */
 }

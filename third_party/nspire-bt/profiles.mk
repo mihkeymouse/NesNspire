@@ -5,7 +5,7 @@
 #
 #   NBT_ROOT     this worktree (set before including, or derived)
 #   BTSTACK      BTstack 1.8.3 (default: ../btstack beside the repo)
-#   USBPAD_DIR   nspire-usbpad, for usbpad.h (default: ../../usb8/nspire-usbpad-pad)
+#   USBPAD_DIR   nspire-usbpad, for usbpad.h (default: ../nspire-usbpad-pad, else ../nspire-usbpad)
 #   NBT_NO_LE=1  Classic only (no LE scan, no BLE pads): -DNSPIRE_BT_NO_LE
 #   NBT_LE_SCAN_ONLY=1  LE devices listed by a search, none connected (no
 #                BLE pads: no SM, ATT, GATT, HIDS): -DNSPIRE_BT_LE_SCAN_ONLY
@@ -14,7 +14,7 @@
 
 NBT_ROOT   ?= $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 BTSTACK    ?= $(NBT_ROOT)/../btstack
-USBPAD_DIR ?= $(NBT_ROOT)/../../usb8/nspire-usbpad-pad
+USBPAD_DIR ?= $(if $(wildcard $(NBT_ROOT)/../nspire-usbpad-pad/usbpad.h),$(NBT_ROOT)/../nspire-usbpad-pad,$(NBT_ROOT)/../nspire-usbpad)
 
 NBT_PROFILES := nbt_core.c nbt_hid.c nbt_a2dp.c nbt_pad.c nbt_hidgen.c nbt_audio.c nbt_util.c nbt_sbc.c nbt_attlog.c
 

@@ -37,7 +37,7 @@
 # Object files are named after the source's basename: keep basenames unique.
 
 SHIM     ?= ../nspire-usbshim
-QEMU     ?= $(HOME)/nspire/build/tools/qemu/root/usr/bin/qemu-arm
+QEMU     ?= qemu-arm
 HOSTCC   ?= gcc
 ARMCC    ?= arm-none-eabi-gcc
 NSPIRECC ?= nspire-gcc

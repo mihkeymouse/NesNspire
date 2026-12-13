@@ -2,12 +2,17 @@
 
 | Folder | Donor (read-only reference tree on the owner's machine) | Commit | Files taken |
 |---|---|---|---|
-| nspire-usbaudio | ~/nspire/build/speed18/nspire-usbaudio-gpsp (branch ua18; gpSP r19's `../nspire-usbaudio-gpsp`) | c6d48ed | src/pcm.c, pcm.h, uac.c, uac.h, ua_os.c, ua_os.h; NOTES.txt |
-| nspire-usbshim | ~/nspire/build/r17/nspire-usbshim (branch r19-nohalt; gpSP r19's `../nspire-usbshim`) | c0d84a4 | usbshim.c, usbshim.h, usbshim_awake.h, usbshim_explore.h, usbshim_halt.h, usbshim_hub.h, usbshim_usb.h, usbshim_xfer.h |
-| nspire-usbpad | ~/nspire/build/r19-usb/nspire-usbpad-pad (branch r19-nohalt; gpSP r19's `../nspire-usbpad-pad`) | c47bc8c | Makefile, usbpad.h, nspire_usbpad.h, src/ (all of it) |
-| nspire-bt | ~/nspire/build/r19-bt/nspire-bt (branch final/r19-bt; gpSP r19's `../nspire-bt`) | 2d8a1f3 | Makefile, profiles.mk, config/, include/, port/, profiles/, transport/ (not its demo, PC harness, tests, tools, docs) |
-| nspire-usbms | ~/nspire/build/r17/nspire-usbms (branch ms17; gpSP r19's `../nspire-usbms`) | e92d35b | all of it but .gitignore: msc.c/.h, usbms.c/.h, usbms_nspire.c, usbms_platform.h; fatfs/ (ChaN's FatFs R0.16 with the owner's marked changes in ff.c, its ffconf.h, LICENSE.txt); tests/ (its PC tests); Makefile.nspire and calc/usbms_demo.c (its hardware demo, which its tests build) |
-| btstack | ~/nspire/build/r17/btstack (BlueKitchen BTstack v1.8.3; nspire-bt's `../btstack`) | 51e11ce | the 218 files nspire-bt's library build reads (by its compiler's dependency lists): of src/, src/ble, src/classic, src/le-audio, platform/embedded, chipset/realtek, 3rd-party/bluedroid, micro-ecc, yxml; LICENSE and the two third parties' licence files |
+| nspire-usbaudio | gpSP 2.0's deps/nspire-usbaudio (~/nspire/build/r19-public/gpsp) | ca8fd3e | src/pcm.c, pcm.h, uac.c, uac.h, ua_os.c, ua_os.h; NOTES.txt |
+| nspire-usbshim | gpSP 2.0's deps/nspire-usbshim | 9c61290 | usbshim.c, usbshim.h, usbshim_awake.h, usbshim_explore.h, usbshim_halt.h, usbshim_hub.h, usbshim_usb.h, usbshim_xfer.h |
+| nspire-usbpad | gpSP 2.0's deps/nspire-usbpad | e520e58 | Makefile, usbpad.h, nspire_usbpad.h, src/ (all of it) |
+| nspire-bt | gpSP 2.0's deps/nspire-bt | 83cbcb6 | Makefile, profiles.mk, config/, include/, port/, profiles/, transport/ (not its demo, PC harness, tests, tools, docs) |
+| nspire-usbms | gpSP 2.0's deps/nspire-usbms | 8d64994 | all of it but .gitignore: msc.c/.h, usbms.c/.h, usbms_nspire.c, usbms_platform.h; fatfs/ (ChaN's FatFs R0.16 with the owner's marked changes in ff.c, its ffconf.h, LICENSE.txt); tests/ (its PC tests); Makefile.nspire and calc/usbms_demo.c (its hardware demo, which its tests build) |
+| btstack | gpSP 2.0's deps/btstack (BlueKitchen BTstack v1.8.3) | 51e11ce | the 218 files nspire-bt's library build reads (by its compiler's dependency lists): of src/, src/ble, src/classic, src/le-audio, platform/embedded, chipset/realtek, 3rd-party/bluedroid, micro-ecc, yxml; LICENSE and the two third parties' licence files |
+
+Updated to gpSP 2.0 (df5c5f9, branch beta3): the files listed above were brought to its submodules' commits. Against
+the first copies (from gpSP final/r19, which the notes below were written about: the byte-for-byte library checks
+were made then) they differ in comments, in nspire-bt's Makefile's default paths and in nspire-usbaudio's NOTES.txt;
+the code, comments taken out, is the same.
 
 These are the working trees gpSP final/r19 6ad8116 builds against (its Makefile's USB_AUDIO_DIR, USBSHIM,
 USBPAD_DIR and USBMS_DIR, through the symlinks in ~/nspire/build/r19), copied file by file (`cp -p`); the trees had no file newer

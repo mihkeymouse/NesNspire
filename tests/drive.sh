@@ -165,7 +165,8 @@ if [ "${1:-}" != quick ]; then
     cp tests/newlib_shim.c $L/nspire-usbshim/tests/   # (this tree's copy of the shim's tests/newlib_shim.c)
     printf '#!/bin/sh\nexit 1\n' > $L/bin/sudo; chmod +x $L/bin/sudo
     [ "${EXFAT_MOUNT:-0}" = 1 ] && rm $L/bin/sudo
-    if ( cd $L/nspire-usbms && PATH="$PWD/../bin:$PATH" tests/run.sh ) > $B/library.out 2>&1; then
+    # (since nspire-usbms 8d64994 its run.sh no longer knows the owner's paths: the qemu of part 2, the toolchain's script)
+    if ( cd $L/nspire-usbms && QEMU="$QEMU" NSPIRE_ENV="${NSPIRE_ENV:-$HOME/nspire/build/env.sh}" PATH="$PWD/../bin:$PATH" tests/run.sh ) > $B/library.out 2>&1; then
         library="$(grep -h 'usbms_test: all\|usbms OS:' $B/library.out | sort -u | tr '\n' ';' | sed 's/;$//; s/;/; /g'); $(tail -1 $B/library.out)"
         grep -h "^SKIP" $B/library.out
         echo "drive: the library's own tests: $library"

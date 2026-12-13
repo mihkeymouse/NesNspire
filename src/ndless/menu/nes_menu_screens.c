@@ -321,7 +321,10 @@ void ui_settings_draw(const struct ui_settings_view *v)
   ui_begin();
   ui_menu_scrolls = 0;
   ui_fill(UI_BG);
-  ui_nav(v->nav, v->nav_count, v->nav_on, v->nav_focus);
+  if (v->title)
+    ui_header_from(v->from, v->title, NULL);   /* (a page of its own: Settings > More) */
+  else
+    ui_nav(v->nav, v->nav_count, v->nav_on, v->nav_focus);
 
   rows = ui_tiles_place(flags, count, cols, row, col, span);
   if (rows == UI_TILE_ROWS - 1)
@@ -344,30 +347,141 @@ void ui_settings_draw(const struct ui_settings_view *v)
     ui_footer_status(v->status, UI_TEXT);
   else if (v->help && v->help[0])
     ui_footer_help(v->help);
-  if (v->nav_focus)
+  if (v->title)
+    snprintf(ui_shown, sizeof(ui_shown), "%s:%d", v->name ? v->name : v->title, v->picked);
+  else if (v->nav_focus)
     snprintf(ui_shown, sizeof(ui_shown), "main:%d", v->nav_on);
   else
     snprintf(ui_shown, sizeof(ui_shown), "Settings:%d", v->picked);
   ui_present();
 }
 
-/* ---- Settings > Bluetooth ---- */
+/* ---- A page that is a list, tiles over it maybe (gpSP 2.0's ui_list_page_draw: Bluetooth, Controller) ---- */
 
-void ui_bt_draw(const struct ui_bt_view *v)
+#define PAGE_COLS 2
+
+static int page_tiles(const struct ui_list_page_view *v)
 {
-  int i, n = 0;
+  int n = v->tiles < v->count ? v->tiles : v->count;
+  return n > UI_TILES_MAX ? UI_TILES_MAX : n;
+}
+
+static int page_tile_rows(const struct ui_list_page_view *v)
+{
+  int n = page_tiles(v);
+  return (n + PAGE_COLS - 1) / PAGE_COLS;
+}
+
+int ui_list_page_lines(const struct ui_list_page_view *v)
+{
+  int rows = page_tile_rows(v);
+  return rows ? (UI_FOOT_Y - 6 - (TOP + rows * UI_TILE_PITCH)) / RH : UI_LINES;
+}
+
+int ui_list_page_step(const struct ui_list_page_view *v, int picked, int dx, int dy)
+{
+  static const u8 flags[UI_TILES_MAX];
+  int n = page_tiles(v), rows = page_tile_rows(v), k, tries;
+
+  if (picked < n)
+  {
+    int row = picked / PAGE_COLS;
+    if (dy > 0 && row == rows - 1)
+    {
+      /* down from the tiles' last row: the list's first line */
+      for (k = n; k < v->count; k++)
+        if (!v->lines[k].heading)
+          return k;
+      return picked;
+    }
+    if (dy < 0 && row == 0)
+    {
+      /* up from the first row: the list's last line */
+      for (k = v->count - 1; k >= n; k--)
+        if (!v->lines[k].heading)
+          return k;
+      return picked;
+    }
+    return ui_tile_step(flags, n, PAGE_COLS, picked, dx, dy);
+  }
+  if (!dy)
+    return picked;
+  for (k = picked, tries = 0; tries < v->count; tries++)
+  {
+    k += dy;
+    if (k >= v->count || k < n)
+    {
+      /* past the list's end or its first line: the tiles (up: their last row's first; down: the first), or
+       * round the list on a page with none */
+      if (n)
+        return dy > 0 ? 0 : (rows - 1) * PAGE_COLS;
+      k = k < 0 ? v->count - 1 : 0;
+    }
+    if (!v->lines[k].heading)
+      return k;
+  }
+  return picked;
+}
+
+void ui_list_page_draw(const struct ui_list_page_view *v)
+{
+  int i, n = page_tiles(v), top = TOP, lines = ui_list_page_lines(v), x0 = X0, x1 = X1;
 
   ui_begin();
-  ui_menu_scrolls = 0;
   ui_fill(UI_BG);
-  ui_header_from("Settings", "Bluetooth", NULL);
-  for (i = 0; i < v->count && i < UI_LINES; i++)
-    ui_menu_scrolls |= ui_list_line(LINE_Y(i), v->lines[i].name, v->lines[i].value, i == v->picked,
-                                    v->lines[i].heading, v->picked_ms);
-  while (v->keys && v->keys[2 * n])
-    n++;
-  ui_band(v->band ? v->band : "", v->keys, v->band && v->band[0] ? 0 : n);
-  snprintf(ui_shown, sizeof(ui_shown), "Bluetooth:%d", v->picked);
+  ui_menu_scrolls = 0;
+  ui_header_from(v->from, v->title, v->note);
+  /* the tiles first, two across; the list under them, from the tiles' plates' edges */
+  for (i = 0; i < n; i++)
+    ui_menu_scrolls |= tile(tile_x(PAGE_COLS, i % PAGE_COLS), TOP + (i / PAGE_COLS) * UI_TILE_PITCH,
+                            tile_w(PAGE_COLS, 1), UI_TILE_BLOCK, v->lines[i].name, v->lines[i].kind, i == v->picked,
+                            0, v->picked_ms);
+  if (n)
+  {
+    top = TOP + page_tile_rows(v) * UI_TILE_PITCH;
+    x0 = G_X(0);
+    x1 = UI_W - G_X(0);
+  }
+  if (v->count <= n && v->empty)
+    ui_wrap(x0, top + BASE, RH, x1 - x0, lines, v->empty, &ui_font_small, UI_TEXT);
+  for (i = 0; i < lines && n + v->first + i < v->count; i++)
+  {
+    const struct ui_page_line *l = &v->lines[n + v->first + i];
+    int y = top + i * RH, picked = n + v->first + i == v->picked && !l->heading;
+    u16 ink = picked ? UI_FOCUS_INK : UI_TEXT;
+    int right = x1 - (v->count - n > lines ? 6 : 0), kw;
+
+    if (l->heading)
+    {
+      ui_label(x0, y + BASE, l->name, UI_MUTED);
+      continue;
+    }
+    if (picked)
+      ui_rect(G_PLATE, y, UI_W - 2 * G_PLATE, RH, UI_ACCENT);   /* (as wide as the tiles' plates) */
+    if (l->kind[0])
+    {
+      kw = ui_text_width(ui_caps(l->kind), &ui_font_small);
+      if (kw > (x1 - x0) / 2)
+        kw = (x1 - x0) / 2;   /* at most half the line: cut, or scrolling while picked */
+      ui_menu_scrolls |= ui_line_text(right - kw, y + BASE, kw, l->kind, &ui_font_small, ink, picked, v->picked_ms);
+      right -= kw + 12;
+    }
+    ui_menu_scrolls |= ui_line_text(x0, y + BASE, right - x0, l->name, &ui_font_small, ink, picked, v->picked_ms);
+  }
+  if (v->count - n > lines)
+    ui_scrollbar(UI_W - 2, top, top + lines * RH, v->first, lines, v->count - n);
+  if (v->status && v->status[0])
+    ui_footer_status(v->status, UI_TEXT);
+  else if (v->help && v->help[0])
+    ui_footer_help(v->help);
+  else
+  {
+    int k = 0;
+    while (v->keys && v->keys[2 * k])
+      k++;
+    ui_footer(v->keys, k);
+  }
+  snprintf(ui_shown, sizeof(ui_shown), "%s:%d", v->name ? v->name : "list", v->picked);
   ui_present();
 }
 
@@ -507,21 +621,19 @@ static int key_state(const struct ui_controls_view *v, int k, const struct ui_co
   return r == v->picked ? KS_LIT : KS_MARK;
 }
 
-/* The touchpad: its four edges are the arrows, always (they move in every game and menu): black, the picked
- * direction's the block. */
+/* The touchpad: its four edges are the arrow keys (113 up, 117 down, 119 left, 115 right), drawn as the other
+ * keys are: what is on each (an arrow as they come), its own arrow in grey when nothing is. */
 static void kp_touchpad(const struct ui_controls_view *v)
 {
   static const char *const arrows[4] = { UI_ARROW_U, UI_ARROW_D, UI_ARROW_L, UI_ARROW_R };
+  static const u8 keys[4] = { 113, 117, 119, 115 };
   static const s8 at[4][2] = { { 54, 0 }, { 54, 30 }, { 34, 15 }, { 74, 15 } };   /* each arrow's cell, 20 x 13 */
-  int i, lit = -1;
-  if (v->picked >= 0 && v->picked < v->count)
-    lit = v->rows[v->picked].arrow;
+  const struct ui_control_row *row;
+  int i;
   for (i = 0; i < 4; i++)
   {
-    int x = KP_X + 30 + at[i][0] - 10, y = KP_Y + at[i][1];
-    if (i == lit)
-      ui_rect(x, y, 20, 13, UI_ACCENT);
-    ui_text_center(x + 10, y + 10, arrows[i], &ui_font_small_strong, i == lit ? UI_ON_ACCENT : UI_TEXT);
+    int st = key_state(v, keys[i], &row);
+    kp_draw_key(30 + at[i][0] - 10, at[i][1], 20, 13, st, row, arrows[i]);
   }
 }
 
@@ -551,44 +663,78 @@ static void kp_draw(const struct ui_controls_view *v)
     }
 }
 
-/* A line of the list: the name, its key at the right; w: where the line ends. */
+/* A line of the list: the name, its keys at the right ("NO KEY" in grey); w: where the line ends. */
 static void keys_line(const struct ui_controls_view *v, int i, int y, int w)
 {
   const struct ui_control_row *row = &v->rows[i];
-  int focused = i == v->picked, rw;
+  int focused = i == v->picked, rw, none = !row->key_text || !row->key_text[0];
   u16 fg = UI_TEXT;
   char fit[64];
-  const char *text = row->key_text ? row->key_text : "";
+  const char *text = row->key_text;
 
   if (focused)
   {
     ui_rect(4, y, w, RH, UI_ACCENT);
     fg = UI_FOCUS_INK;
   }
+  if (focused && v->capturing)
+    text = v->pad ? "Press a button" : "Press a key";
+  else if (none)
+  {
+    /* (gpSP r19: "NO KEY", in grey; nothing when even that leaves the name no room) */
+    text = v->pad ? "No button" : "No key";
+    if (ui_text_width(ui_caps(row->name), &ui_font_small_strong) > w - 8 - ui_text_width(ui_caps(text), &ui_font_small) - 6)
+      text = "";
+  }
   rw = ui_text_width(ui_caps(text), &ui_font_small);
-  ui_text(4 + w - 4 - rw, y + BASE, text, &ui_font_small, fg);
+  ui_text(4 + w - 4 - rw, y + BASE, text, &ui_font_small, none && !focused ? UI_MUTED : fg);
   ui_text(X0, y + BASE, ui_fit(row->name, &ui_font_small_strong, w - 8 - rw - 6, fit, sizeof(fit)),
           &ui_font_small_strong, fg);
 }
 
 void ui_controls_draw(const struct ui_controls_view *v)
 {
-  /* the calculator's keys beside its keypad */
-  const int w = KL_W;
-  int i;
+  /* the calculator's keys beside its keypad; a controller's the whole width */
+  const int w = v->pad ? UI_W - 8 - 6 : KL_W;
+  const int lines = v->count + (v->reset_row ? 1 : 0);
+  int i, n = 0;
 
   ui_begin();
   ui_menu_scrolls = 0;
   ui_fill(UI_BG);
-  ui_header_from("Settings", "Keys", NULL);
+  ui_header_from("Settings", "Keys", v->note);
 
-  for (i = 0; i < v->count && i < UI_LINES; i++)
-    keys_line(v, i, TOP + i * RH, w);
-  kp_draw(v);
+  for (i = v->first; i < lines && i < v->first + UI_CONTROLS_LINES; i++)
+  {
+    int y = TOP + (i - v->first) * RH;
+    if (i == v->count)
+    {
+      /* RESET KEYS */
+      u16 fg = UI_TEXT;
+      if (i == v->picked)
+      {
+        ui_rect(4, y, w, RH, UI_ACCENT);
+        fg = UI_FOCUS_INK;
+      }
+      ui_text(X0, y + BASE, "Reset keys", &ui_font_small_strong, fg);
+      continue;
+    }
+    keys_line(v, i, y, w);
+  }
+  if (lines > UI_CONTROLS_LINES)
+    ui_scrollbar(4 + w + 2, TOP, TOP + UI_CONTROLS_LINES * RH, v->first, UI_CONTROLS_LINES, lines);
+  if (!v->pad)
+    kp_draw(v);
 
-  /* the band: the picked line's sentence, where it has one */
+  /* the band: what is waited for or what just happened; else the picked line's keys */
   if (v->band && v->band[0])
     ui_footer_status(v->band, UI_TEXT);
-  snprintf(ui_shown, sizeof(ui_shown), "keys:%d", v->picked);
+  else
+  {
+    while (v->keys && v->keys[2 * n])
+      n++;
+    ui_footer(v->keys, n);
+  }
+  snprintf(ui_shown, sizeof(ui_shown), v->capturing ? "keys_set:%d" : "keys:%d", v->picked);
   ui_present();
 }

@@ -66,7 +66,7 @@ int nbt_cod_kind(uint32_t cod, int type);
 int nbt_le_kind(uint16_t appearance, int has_hid, int type);
 
 /* Normalisation helpers, copied from nspire-usbpad src/usbpad_core.c
- * (same owner; 7548741) so a Bluetooth pad reads exactly like a USB one. */
+ * (commit 7548741) so a Bluetooth pad reads exactly like a USB one. */
 int8_t   nbt_axis_u8(uint8_t v);                 /* 0..255, centre 0x80 -> -127..127 */
 int8_t   nbt_axis_s16(int32_t v);                /* -32768..32767 -> -127..127 */
 int8_t   nbt_axis_range(int32_t v, int32_t min, int32_t max);

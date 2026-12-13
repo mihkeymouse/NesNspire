@@ -138,42 +138,107 @@ static int DecodePtr( const PtrRef *pRef, size_t nBytes, BYTE **ppby )
 }
 
 /*-------------------------------------------------------------------*/
+/*  A file whole, in one call to the OS each way. The calculator's   */
+/*  file system makes every call costly, whatever its size: a state  */
+/*  used to go out in a dozen writes and a seek, and came back in    */
+/*  two passes of hundreds of reads ( one to sum it, one to unpack   */
+/*  it ). Now it is made in memory and written once, and read once   */
+/*  into memory, summed and unpacked there.                          */
+/*-------------------------------------------------------------------*/
+
+static int WriteWhole( const char *pszPath, const BYTE *pbyData, size_t nBytes )
+{
+  FILE *fp = fopen( pszPath, "wb" );
+  if ( fp == NULL )
+    return -1;
+  setvbuf( fp, NULL, _IONBF, 0 );   // straight from pbyData to the OS: one write
+  int bOk = fwrite( pbyData, 1, nBytes, fp ) == nBytes;
+  if ( fclose( fp ) != 0 )
+    bOk = 0;
+  if ( !bOk )
+  {
+    remove( pszPath );
+    return -1;
+  }
+  return 0;
+}
+
+/* The whole file in memory ( malloc'd: the caller frees it ), if it is
+   at least nMin bytes and at most nMax. NULL: none, or no memory. */
+static BYTE *ReadWhole( const char *pszPath, size_t nMin, size_t nMax, size_t *pnBytes )
+{
+  FILE *fp = fopen( pszPath, "rb" );
+  BYTE *pby = NULL;
+  long nSize;
+
+  if ( fp == NULL )
+    return NULL;
+  setvbuf( fp, NULL, _IONBF, 0 );   // straight from the OS into pby: one read
+  if ( fseek( fp, 0, SEEK_END ) == 0 && ( nSize = ftell( fp ) ) >= (long)nMin && (size_t)nSize <= nMax &&
+       fseek( fp, 0, SEEK_SET ) == 0 && ( pby = (BYTE *)malloc( (size_t)nSize ? (size_t)nSize : 1 ) ) != NULL )
+  {
+    if ( fread( pby, 1, (size_t)nSize, fp ) == (size_t)nSize )
+      *pnBytes = (size_t)nSize;
+    else
+    {
+      free( pby );
+      pby = NULL;
+    }
+  }
+  fclose( fp );
+  return pby;
+}
+
+/*-------------------------------------------------------------------*/
 /*  Packing: a byte 0-127 and that many + 1 bytes as they are, or a  */
 /*  byte 128-255 and one byte to repeat ( the first - 125 ) times    */
 /*-------------------------------------------------------------------*/
 
 struct Packer
 {
-  FILE *fp;
-  BYTE out[ 4096 ];
-  size_t n_out;
+  BYTE *out;         // the whole file: what comes before the packed bytes, then them
+  size_t n_out, cap;
   BYTE lit[ 128 ];
   size_t n_lit;
   int run_byte;      // -1: none
   size_t n_run;
   uint32_t bytes, sum;
-  int failed;
+  int failed;        // no memory
 };
+
+/* A packer whose file starts with nHead bytes ( zeros, filled in by the
+   caller ); 0: no memory */
+static int PackBegin( Packer *p, size_t nHead, size_t nGuess )
+{
+  memset( p, 0, sizeof *p );
+  p->run_byte = -1;
+  p->sum = 2166136261u;
+  p->cap = nHead + nGuess;
+  p->out = (BYTE *)calloc( 1, p->cap );
+  p->n_out = nHead;
+  return p->out != NULL;
+}
 
 static void PackOut( Packer *p, const BYTE *pbyData, size_t nBytes )
 {
   p->sum = Sum( p->sum, pbyData, nBytes );
   p->bytes += (uint32_t)nBytes;
-  while ( nBytes )
+  if ( p->failed )
+    return;
+  if ( nBytes > p->cap - p->n_out )
   {
-    size_t n = sizeof p->out - p->n_out;
-    if ( n > nBytes ) n = nBytes;
-    memcpy( p->out + p->n_out, pbyData, n );
-    p->n_out += n;
-    pbyData += n;
-    nBytes -= n;
-    if ( p->n_out == sizeof p->out )
+    size_t nCap = p->cap * 2 > p->n_out + nBytes ? p->cap * 2 : p->n_out + nBytes + 4096;
+    BYTE *pbyNew = (BYTE *)realloc( p->out, nCap );
+    if ( pbyNew == NULL )
     {
-      if ( fwrite( p->out, 1, p->n_out, p->fp ) != p->n_out )
-        p->failed = 1;
-      p->n_out = 0;
+      p->failed = 1;
+      return;
     }
+    p->out = pbyNew;
+    p->cap = nCap;
   }
+  memcpy( p->out + p->n_out, pbyData, nBytes );
+  p->n_out += nBytes;
 }
 
 static void PackFlushLit( Packer *p )
@@ -229,15 +294,21 @@ static void PackEnd( Packer *p )
 {
   PackFlushRun( p );
   PackFlushLit( p );
-  if ( p->n_out && fwrite( p->out, 1, p->n_out, p->fp ) != p->n_out )
-    p->failed = 1;
-  p->n_out = 0;
+}
+
+/* The file, written whole; the packer's memory given back. 0: written */
+static int PackWrite( Packer *p, const char *pszPath )
+{
+  int nRet = p->failed ? -1 : WriteWhole( pszPath, p->out, p->n_out );
+  free( p->out );
+  p->out = NULL;
+  return nRet;
 }
 
 struct Unpacker
 {
-  FILE *fp;
-  uint32_t left;     // packed bytes not yet read
+  const BYTE *in;    // the packed bytes not yet read
+  uint32_t left;     // how many
   int run_byte;      // of the run being given out ( -1: bytes as they are )
   size_t n_pending;  // bytes of the run or of the plain stretch still to give
   int failed;
@@ -245,14 +316,13 @@ struct Unpacker
 
 static int UnpackByte( Unpacker *u )
 {
-  int c;
-  if ( u->left == 0 || ( c = fgetc( u->fp ) ) == EOF )
+  if ( u->left == 0 )
   {
     u->failed = 1;
     return 0;
   }
   --u->left;
-  return c;
+  return *u->in++;
 }
 
 static void Unpack( Unpacker *u, void *pData, size_t nBytes )
@@ -281,11 +351,13 @@ static void Unpack( Unpacker *u, void *pData, size_t nBytes )
       memset( pby, u->run_byte, n );
     else
     {
-      if ( u->left < n || fread( pby, 1, n, u->fp ) != n )
+      if ( u->left < n )
       {
         u->failed = 1;
         return;
       }
+      memcpy( pby, u->in, n );
+      u->in += n;
       u->left -= (uint32_t)n;
     }
     pby += n;
@@ -358,7 +430,6 @@ int NesDisk_SaveChanges( const char *pszPath )
 {
   static Packer packer;
   DiskHeader header;
-  FILE *fp;
   size_t nBytes = (size_t)NesDisk_Sides() * DISK_SIDE_BYTES;
 
   if ( nBytes == 0 )
@@ -370,34 +441,22 @@ int NesDisk_SaveChanges( const char *pszPath )
     NesDisk_SetChanged( 0 );
     return 0;
   }
-  fp = fopen( pszPath, "wb" );
-  if ( fp == NULL )
+  if ( !PackBegin( &packer, sizeof header, 4096 ) )
     return -1;
-
-  memset( &header, 0, sizeof header );
-  memset( &packer, 0, sizeof packer );
-  packer.fp = fp;
-  packer.run_byte = -1;
-  packer.sum = 2166136261u;
-  int bOk = fwrite( &header, sizeof header, 1, fp ) == 1;
   PackDisk( &packer );
   PackEnd( &packer );
-  bOk = bOk && !packer.failed;
 
+  memset( &header, 0, sizeof header );
   memcpy( header.magic, DISK_MAGIC, 8 );
   header.version = DISK_VERSION;
   header.sides = (uint32_t)NesDisk_Sides();
   header.disk_sum = DiskSum();
   header.packed_bytes = packer.bytes;
   header.packed_sum = packer.sum;
-  bOk = bOk && fseek( fp, 0, SEEK_SET ) == 0 && fwrite( &header, sizeof header, 1, fp ) == 1;
-  if ( fclose( fp ) != 0 )
-    bOk = 0;
-  if ( !bOk )
-  {
-    remove( pszPath );
+  if ( !packer.failed )
+    memcpy( packer.out, &header, sizeof header );
+  if ( PackWrite( &packer, pszPath ) != 0 )
     return -1;
-  }
   NesDisk_SetChanged( 0 );
   return 0;
 }
@@ -405,56 +464,50 @@ int NesDisk_SaveChanges( const char *pszPath )
 int NesDisk_LoadChanges( const char *pszPath )
 {
   static Unpacker unpacker;
-  static BYTE abyBuf[ 1024 ];
   DiskHeader header;
-  FILE *fp;
+  size_t nFile = 0;
+  BYTE *pbyFile;
   int nRet = -1;
 
-  if ( NesDisk_Sides() == 0 || ( fp = fopen( pszPath, "rb" ) ) == NULL )
+  if ( NesDisk_Sides() == 0 ||
+       ( pbyFile = ReadWhole( pszPath, sizeof header, sizeof header + 0x1000000, &nFile ) ) == NULL )
     return -1;
-  if ( fread( &header, sizeof header, 1, fp ) == 1 &&
-       memcmp( header.magic, DISK_MAGIC, 8 ) == 0 && header.version == DISK_VERSION &&
-       header.sides == (uint32_t)NesDisk_Sides() && header.disk_sum == DiskSum() )
+  memcpy( &header, pbyFile, sizeof header );
+  if ( memcmp( header.magic, DISK_MAGIC, 8 ) == 0 && header.version == DISK_VERSION &&
+       header.sides == (uint32_t)NesDisk_Sides() && header.disk_sum == DiskSum() &&
+       header.packed_bytes <= nFile - sizeof header &&
+       Sum( 2166136261u, pbyFile + sizeof header, header.packed_bytes ) == header.packed_sum )
   {
-    // Whole? Nothing of the disk is touched before that is known
-    uint32_t dwLeft = header.packed_bytes, dwSum = 2166136261u;
-    while ( dwLeft )
-    {
-      size_t n = dwLeft < sizeof abyBuf ? dwLeft : sizeof abyBuf;
-      if ( fread( abyBuf, 1, n, fp ) != n )
-        break;
-      dwSum = Sum( dwSum, abyBuf, n );
-      dwLeft -= (uint32_t)n;
-    }
-    if ( dwLeft == 0 && dwSum == header.packed_sum && fseek( fp, (long)sizeof header, SEEK_SET ) == 0 )
-    {
-      memset( &unpacker, 0, sizeof unpacker );
-      unpacker.fp = fp;
-      unpacker.left = header.packed_bytes;
-      unpacker.run_byte = -1;
-      UnpackDisk( &unpacker );
-      if ( unpacker.failed )
-        // ( the sum was right and the sizes were not: not a file this wrote )
-        memcpy( NesDisk_Data( 0 ), NesDisk_Original( 0 ), (size_t)NesDisk_Sides() * DISK_SIDE_BYTES );
-      else
-        nRet = 0;
-      NesDisk_SetChanged( 0 );
-    }
+    // Whole: nothing of the disk was touched before that was known
+    memset( &unpacker, 0, sizeof unpacker );
+    unpacker.in = pbyFile + sizeof header;
+    unpacker.left = header.packed_bytes;
+    unpacker.run_byte = -1;
+    UnpackDisk( &unpacker );
+    if ( unpacker.failed )
+      // ( the sum was right and the sizes were not: not a file this wrote )
+      memcpy( NesDisk_Data( 0 ), NesDisk_Original( 0 ), (size_t)NesDisk_Sides() * DISK_SIDE_BYTES );
+    else
+      nRet = 0;
+    NesDisk_SetChanged( 0 );
   }
-  fclose( fp );
+  free( pbyFile );
   return nRet;
 }
 
 /*-------------------------------------------------------------------*/
 
 #define THUMB_BYTES ( NES_STATE_THUMB_W * NES_STATE_THUMB_H * 2 )
+#define STATE_HEAD ( sizeof( StateHeader ) + THUMB_BYTES )   // the packed part starts here
+/* What a state packs to, about: a game's RAMs, mostly runs ( a Disk
+   System game's disk changes beside it: the packer grows as needed ) */
+#define STATE_GUESS 0x8000
 
 int NesState_Save( const char *pszPath, const uint16_t *pwThumb, uint32_t dwTime )
 {
   static Packer packer;
   static CoreState core;
   StateHeader header;
-  FILE *fp;
 
   memset( &core, 0, sizeof core );
   core.PC = PC; core.SP = SP; core.F = F; core.A = A; core.X = X; core.Y = Y;
@@ -486,26 +539,12 @@ int NesState_Save( const char *pszPath, const uint16_t *pwThumb, uint32_t dwTime
   if ( nBad )
     return -1;
 
-  fp = fopen( pszPath, "wb" );
-  if ( fp == NULL )
+  // The file in memory: the header ( written last, once the packed size
+  // is known ), the picture, the packed machine; then to the file at once
+  if ( !PackBegin( &packer, STATE_HEAD, STATE_GUESS ) )
     return -1;
-
-  memset( &header, 0, sizeof header );
-  memset( &packer, 0, sizeof packer );
-  packer.fp = fp;
-  packer.run_byte = -1;
-  packer.sum = 2166136261u;
-
-  // The header is written again once the packed size is known
-  int bOk = fwrite( &header, sizeof header, 1, fp ) == 1;
   if ( pwThumb != NULL )
-    bOk = bOk && fwrite( pwThumb, THUMB_BYTES, 1, fp ) == 1;
-  else
-  {
-    static const BYTE abyBlack[ 256 ] = { 0 };
-    for ( int n = 0; n < THUMB_BYTES; n += sizeof abyBlack )
-      bOk = bOk && fwrite( abyBlack, sizeof abyBlack, 1, fp ) == 1;
-  }
+    memcpy( packer.out + sizeof header, pwThumb, THUMB_BYTES );   // ( else black: PackBegin's zeros )
 
   Pack( &packer, &core, sizeof core );
   Pack( &packer, RAM, RAM_SIZE );
@@ -517,8 +556,8 @@ int NesState_Save( const char *pszPath, const uint16_t *pwThumb, uint32_t dwTime
   if ( NesDisk_Sides() )
     PackDisk( &packer );
   PackEnd( &packer );
-  bOk = bOk && !packer.failed;
 
+  memset( &header, 0, sizeof header );
   memcpy( header.magic, STATE_MAGIC, 8 );
   header.version = STATE_VERSION;
   header.time = dwTime;
@@ -529,60 +568,48 @@ int NesState_Save( const char *pszPath, const uint16_t *pwThumb, uint32_t dwTime
   header.mapper_bytes = (uint32_t)MapperBytes();
   header.packed_bytes = packer.bytes;
   header.packed_sum = packer.sum;
-  bOk = bOk && fseek( fp, 0, SEEK_SET ) == 0 && fwrite( &header, sizeof header, 1, fp ) == 1;
-  if ( fclose( fp ) != 0 )
-    bOk = 0;
-  if ( !bOk )
-  {
-    remove( pszPath );
-    return -1;
-  }
-  return 0;
+  if ( !packer.failed )
+    memcpy( packer.out, &header, sizeof header );
+  return PackWrite( &packer, pszPath );
 }
 
-/* The file's header if it is a whole state of this version: its packed
-   part is read through and summed. The file is left at the packed part. */
-static FILE *OpenState( const char *pszPath, StateHeader *pHeader )
+/* A header of this version whose file is as long as it says ( nFile:
+   the file's whole size ) */
+static int HeaderFits( const StateHeader *pHeader, size_t nFile )
 {
-  static BYTE abyBuf[ 4096 ];
-  FILE *fp = fopen( pszPath, "rb" );
-
-  if ( fp == NULL )
-    return NULL;
-  if ( fread( pHeader, sizeof *pHeader, 1, fp ) == 1 &&
-       memcmp( pHeader->magic, STATE_MAGIC, 8 ) == 0 && pHeader->version == STATE_VERSION &&
-       fseek( fp, (long)( sizeof *pHeader + THUMB_BYTES ), SEEK_SET ) == 0 )
-  {
-    uint32_t dwLeft = pHeader->packed_bytes, dwSum = 2166136261u;
-    while ( dwLeft )
-    {
-      size_t n = dwLeft < sizeof abyBuf ? dwLeft : sizeof abyBuf;
-      if ( fread( abyBuf, 1, n, fp ) != n )
-        break;
-      dwSum = Sum( dwSum, abyBuf, n );
-      dwLeft -= (uint32_t)n;
-    }
-    if ( dwLeft == 0 && dwSum == pHeader->packed_sum &&
-         fseek( fp, (long)( sizeof *pHeader + THUMB_BYTES ), SEEK_SET ) == 0 )
-      return fp;
-  }
-  fclose( fp );
-  return NULL;
+  return memcmp( pHeader->magic, STATE_MAGIC, 8 ) == 0 && pHeader->version == STATE_VERSION &&
+         nFile >= STATE_HEAD && pHeader->packed_bytes == nFile - STATE_HEAD;
 }
 
+/* The time and the picture: the header and the picture alone are read,
+   in one call, and the file's size looked at. The packed part is summed
+   by NesState_Load: the menu asks this of every slot each time it opens,
+   and reading nine files through was most of its wait. */
 int NesState_Info( const char *pszPath, uint32_t *pdwTime, uint16_t *pwThumb )
 {
+  static BYTE abyHead[ STATE_HEAD ];
   StateHeader header;
-  FILE *fp = OpenState( pszPath, &header );
-  int nRet = 0;
+  FILE *fp = fopen( pszPath, "rb" );
+  size_t nWant = pwThumb != NULL ? STATE_HEAD : sizeof header;
+  long nSize;
+  int nRet = -1;
 
   if ( fp == NULL )
     return -1;
-  if ( pdwTime != NULL )
-    *pdwTime = header.time;
-  if ( pwThumb != NULL &&
-       ( fseek( fp, (long)sizeof header, SEEK_SET ) != 0 || fread( pwThumb, THUMB_BYTES, 1, fp ) != 1 ) )
-    nRet = -1;
+  setvbuf( fp, NULL, _IONBF, 0 );
+  if ( fseek( fp, 0, SEEK_END ) == 0 && ( nSize = ftell( fp ) ) >= (long)STATE_HEAD &&
+       fseek( fp, 0, SEEK_SET ) == 0 && fread( abyHead, 1, nWant, fp ) == nWant )
+  {
+    memcpy( &header, abyHead, sizeof header );
+    if ( HeaderFits( &header, (size_t)nSize ) )
+    {
+      if ( pdwTime != NULL )
+        *pdwTime = header.time;
+      if ( pwThumb != NULL )
+        memcpy( pwThumb, abyHead + sizeof header, THUMB_BYTES );
+      nRet = 0;
+    }
+  }
   fclose( fp );
   return nRet;
 }
@@ -593,21 +620,26 @@ int NesState_Load( const char *pszPath )
   static Unpacker unpacker;
   StateHeader header;
   BYTE *apbyRom[ 4 ], *pbySram, *apbyPpu[ 16 ];
-  FILE *fp = OpenState( pszPath, &header );
+  size_t nFile = 0;
+  // The whole file in memory, in one read; summed there before anything is touched
+  BYTE *pbyFile = ReadWhole( pszPath, STATE_HEAD, STATE_HEAD + 0x1000000, &nFile );
 
-  if ( fp == NULL )
+  if ( pbyFile == NULL )
     return -1;
+  memcpy( &header, pbyFile, sizeof header );
 
-  // Of this cassette, and of a build with the same mapper variables?
-  if ( header.rom_size != NesHeader.byRomSize || header.vrom_size != NesHeader.byVRomSize ||
+  // Whole, of this cassette, and of a build with the same mapper variables?
+  if ( !HeaderFits( &header, nFile ) ||
+       Sum( 2166136261u, pbyFile + STATE_HEAD, header.packed_bytes ) != header.packed_sum ||
+       header.rom_size != NesHeader.byRomSize || header.vrom_size != NesHeader.byVRomSize ||
        header.mapper != MapperNo || header.rom_sum != RomSum() || header.mapper_bytes != MapperBytes() )
   {
-    fclose( fp );
+    free( pbyFile );
     return -1;
   }
 
   memset( &unpacker, 0, sizeof unpacker );
-  unpacker.fp = fp;
+  unpacker.in = pbyFile + STATE_HEAD;
   unpacker.left = header.packed_bytes;
   unpacker.run_byte = -1;
 
@@ -622,11 +654,11 @@ int NesState_Load( const char *pszPath )
     nBad |= DecodePtr( &core.ppu_bank[ n ], 0x400, &apbyPpu[ n ] ) || apbyPpu[ n ] == NULL;
   if ( nBad )
   {
-    fclose( fp );
+    free( pbyFile );
     return -1;
   }
 
-  // From here on the file is known to be whole ( OpenState summed it )
+  // From here on the file is known to be whole ( it was summed )
   Unpack( &unpacker, RAM, RAM_SIZE );
   Unpack( &unpacker, SRAM, SRAM_SIZE );
   Unpack( &unpacker, PPURAM, PPURAM_SIZE );
@@ -640,7 +672,7 @@ int NesState_Load( const char *pszPath )
     UnpackDisk( &unpacker );
     NesDisk_SetChanged( 1 );
   }
-  fclose( fp );
+  free( pbyFile );
 
   PC = core.PC; SP = core.SP; F = core.F; A = core.A; X = core.X; Y = core.Y;
   IRQ_State = core.IRQ_State; IRQ_Wiring = core.IRQ_Wiring; NMI_State = core.NMI_State; NMI_Wiring = core.NMI_Wiring;

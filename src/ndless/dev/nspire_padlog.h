@@ -38,7 +38,7 @@ enum padlog_kind
    * w2 PORTSC). PL_EVENT of a failed bring-up: w1 step | ep << 8 |
    * PL_EVENT_FACTS, w2 the error. */
   PL_TRACE, PL_HC,
-  /* 2026-11-15 (review F1): gpSP's USB audio left a game controller's audio
+  /* 2026-11-15 (F1): gpSP's USB audio left a game controller's audio
    * interface to the pad driver (nspire_audio_os.c): w0 vid << 16 | pid,
    * w1 the interface, w2 how many so far. */
   PL_AUDIO,

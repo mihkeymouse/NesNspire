@@ -177,10 +177,10 @@ check "SETTINGS: down goes into the tiles; esc back to the row, then to the game
 check "SETTINGS: enter goes in too; menu comes back as esc does" "at Settings:0;at main:0;result RESUME;$D" \
     "${GAME[@]}" menu "up left enter ? menu ? menu"
 check "the tiles' arrows: left and right in order, going round; down from the last row goes round; up from the first is the row" \
-    "at Settings:8;at Settings:0;at Settings:6;at Settings:0;at Settings:4;at Settings:1;at main:0;result RESUME;$D" \
+    "at Settings:6;at Settings:0;at Settings:6;at Settings:0;at Settings:4;at Settings:1;at main:0;result RESUME;$D" \
     "${GAME[@]}" menu "$S left ? right ? down down ? down ? right right right right ? up ? up ? esc"
-check "up within the tiles; back into them on the tile the arrows left" "at Settings:7;at Settings:4;at main:0;at Settings:2;result RESUME;$D" \
-    "${GAME[@]}" menu "$S down down right ? up ? left left up ? down ? esc esc"
+check "up within the tiles; back into them on the tile the arrows left" "at Settings:6;at Settings:4;at main:0;at Settings:2;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down down ? up right ? left left up ? down ? esc esc"
 
 check "VOLUME is a range: enter, left and right, enter keeps it; and put back" \
     "shot settings_volume_changing Settings:0;host changed 15,2,0,0,0,0;host changed 16,2,0,0,0,0;shot settings_volume_16 Settings:0;at Settings:0;host changed 15,2,0,0,0,0;host changed 14,2,0,0,0,0;shot settings_volume_back Settings:0;result RESUME;$D" \
@@ -198,34 +198,80 @@ check "VOLUME stops at 20" "host changed 20,2,0,0,0,0;shot settings_volume_20 Se
 check "SCREEN SIZE: enter is the next of its three, round to where it was" \
     "shot settings_screen_stretch Settings:1;host changed 14,0,0,0,0,0;shot settings_screen_original Settings:1;host changed 14,1,0,0,0,0;shot settings_screen_fit Settings:1;host changed 14,2,0,0,0,0;at Settings:1;result RESUME;$D" \
     "${GAME[@]}" menu "$S right shot:settings_screen_stretch enter shot:settings_screen_original enter shot:settings_screen_fit enter ? esc esc"
-check "FRAMESKIP is a range of five: there and back, stopping at its ends" \
-    "shot settings_frameskip_auto Settings:2;shot settings_frameskip_changing Settings:2;host changed 14,2,1,0,0,0;shot settings_frameskip_off Settings:2;host changed 14,2,2,0,0,0;shot settings_frameskip_1 Settings:2;host changed 14,2,3,0,0,0;host changed 14,2,4,0,0,0;shot settings_frameskip_3 Settings:2;host changed 14,2,3,0,0,0;host changed 14,2,2,0,0,0;host changed 14,2,1,0,0,0;host changed 14,2,0,0,0,0;at Settings:2;result RESUME;$D" \
-    "${GAME[@]}" menu "$S right right shot:settings_frameskip_auto enter shot:settings_frameskip_changing right shot:settings_frameskip_off right shot:settings_frameskip_1 right right right shot:settings_frameskip_3 left left left left left enter ? esc esc"
+check "FRAMESKIP (on MORE) is a range of five: there and back, stopping at its ends" \
+    "shot more Settings:6;shot settings_frameskip_auto More:0;shot settings_frameskip_changing More:0;host changed 14,2,1,0,0,0;shot settings_frameskip_off More:0;host changed 14,2,2,0,0,0;shot settings_frameskip_1 More:0;host changed 14,2,3,0,0,0;host changed 14,2,4,0,0,0;shot settings_frameskip_3 More:0;host changed 14,2,3,0,0,0;host changed 14,2,2,0,0,0;host changed 14,2,1,0,0,0;host changed 14,2,0,0,0,0;at More:0;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down down shot:more enter shot:settings_frameskip_auto enter shot:settings_frameskip_changing right shot:settings_frameskip_off right shot:settings_frameskip_1 right right right shot:settings_frameskip_3 left left left left left enter ? esc esc esc"
+M="$S down down enter"   # Settings' last tile, MORE
+check "MORE: esc and menu back to its tile; up and down go round its tiles, not to the row" \
+    "at More:0;at Settings:6;at More:3;at More:0;at Settings:6;result RESUME;$D" \
+    "${GAME[@]}" menu "$M ? esc ? enter up ? up ? menu ? esc esc"
 check "FPS COUNTER: enter turns it on, enter again off" \
-    "at Settings:3;host changed 14,2,0,1,0,0;shot settings_fps_on Settings:3;host changed 14,2,0,0,0,0;shot settings_fps_off Settings:3;result RESUME;$D" \
-    "${GAME[@]}" menu "$S down ? enter shot:settings_fps_on enter shot:settings_fps_off esc esc"
+    "at Settings:2;host changed 14,2,0,1,0,0;shot settings_fps_on Settings:2;host changed 14,2,0,0,0,0;shot settings_fps_off Settings:2;result RESUME;$D" \
+    "${GAME[@]}" menu "$S right right ? enter shot:settings_fps_on enter shot:settings_fps_off esc esc"
 check "PALETTE: NTSC and back" \
-    "host changed 14,2,0,0,1,0;shot settings_palette_ntsc Settings:4;host changed 14,2,0,0,0,0;shot settings_palette_default Settings:4;result RESUME;$D" \
-    "${GAME[@]}" menu "$S down right enter shot:settings_palette_ntsc enter shot:settings_palette_default esc esc"
-check "EDGES: hidden and back" \
-    "host changed 14,2,0,0,0,1;shot settings_edges_hidden Settings:5;host changed 14,2,0,0,0,0;shot settings_edges_shown Settings:5;result RESUME;$D" \
-    "${GAME[@]}" menu "$S down right right enter shot:settings_edges_hidden enter shot:settings_edges_shown esc esc"
+    "host changed 14,2,0,0,1,0;shot settings_palette_ntsc Settings:3;host changed 14,2,0,0,0,0;shot settings_palette_default Settings:3;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down enter shot:settings_palette_ntsc enter shot:settings_palette_default esc esc"
+check "EDGES (on MORE): hidden and back" \
+    "host changed 14,2,0,0,0,1;shot settings_edges_hidden More:1;host changed 14,2,0,0,0,0;shot settings_edges_shown More:1;result RESUME;$D" \
+    "${GAME[@]}" menu "$M right enter shot:settings_edges_hidden enter shot:settings_edges_shown esc esc esc"
 check "every setting at its other end: the longest values fit their tiles" \
-    "shot settings_all_changed Settings:0;result RESUME;settings 20,0,4,1,1,1;" \
-    "${GAME[@]}" --set 20,0,4,1,1,1 menu "$S shot:settings_all_changed esc esc"
-
-check "KEYS: the page; up and down along the list, going round; esc back to its tile" \
-    "shot settings_keys_tile Settings:6;shot keys_up keys:0;shot keys_down keys:1;shot keys_right keys:3;shot keys_a keys:4;shot keys_b keys:5;shot keys_start keys:6;shot keys_select keys:7;shot keys_menu keys:8;at keys:0;at keys:8;at keys:8;at Settings:6;result RESUME;$D" \
-    "${GAME[@]}" menu "$S down down shot:settings_keys_tile enter shot:keys_up down shot:keys_down down down shot:keys_right down shot:keys_a down shot:keys_b down shot:keys_start down shot:keys_select down shot:keys_menu down ? up ? enter ? esc ? esc esc"
-check "ABOUT: the page; esc or menu back to its tile" \
-    "shot settings_about_tile Settings:8;shot about About:0;at About:0;at Settings:8;result RESUME;$D" \
-    "${GAME[@]}" menu "$S left shot:settings_about_tile enter shot:about enter ? menu ? esc esc"
-check "RESET GAME asks; keep playing (picked first) goes back to the tile" \
-    "shot settings_reset_tile Settings:7;shot question_reset dialog:0;at Settings:7;result RESUME;$D" \
-    "${GAME[@]}" menu "$S down down right shot:settings_reset_tile enter shot:question_reset enter ? esc esc"
+    "shot settings_all_changed Settings:0;shot more_all_changed More:0;result RESUME;settings 20,0,4,1,1,1;" \
+    "${GAME[@]}" --set 20,0,4,1,1,1 menu "$S shot:settings_all_changed down down enter shot:more_all_changed esc esc esc"
+check "ABOUT (on MORE): the page; esc or menu back to its tile" \
+    "shot more_about_tile More:4;shot about About:0;at About:0;at More:4;result RESUME;$D" \
+    "${GAME[@]}" menu "$M left shot:more_about_tile enter shot:about enter ? menu ? esc esc esc"
+check "RESET GAME (on MORE) asks; keep playing (picked first) goes back to the tile" \
+    "shot more_reset_tile More:3;shot question_reset dialog:0;at More:3;result RESUME;$D" \
+    "${GAME[@]}" menu "$M right right right shot:more_reset_tile enter shot:question_reset enter ? esc esc esc"
 check "RESET GAME; reset" "shot question_reset_picked dialog:1;result RESET;$D" \
-    "${GAME[@]}" menu "$S down down right enter right shot:question_reset_picked enter"
+    "${GAME[@]}" menu "$M right right right enter right shot:question_reset_picked enter"
+check "FAST FORWARD (on MORE): Toggle; enter: Hold, kept" \
+    "shot more_ff_toggle More:2;host changed 14,2,0,0,0,0;shot more_ff_hold More:2;result RESUME;${D}fast forward hold;" \
+    "${GAME[@]}" menu "$M right right shot:more_ff_toggle enter shot:more_ff_hold esc esc esc"
 
+# ---- KEYS: a line each thing a key does (17), then RESET KEYS. Enter, then a key: that key is the line's only one;
+# tab, then a key: one more; del: none; esc while a key is waited for: nothing changes. A key another line has is
+# asked about ("Keep" picked first). The menu keeps a key. With a controller in, left / right: its buttons.
+# What a case prints after the settings: the lines whose keys aren't NesNspire's ("keys A=K1,K2 pad A=B1,B2").
+K="$S down right enter"   # KEYS, its first line (Up)
+check "KEYS: the page; up and down along the list, going round; esc back to its tile" \
+    "shot settings_keys_tile Settings:4;shot keys_up keys:0;shot keys_down keys:1;shot keys_right keys:3;shot keys_a keys:4;shot keys_b keys:5;shot keys_start keys:6;shot keys_select keys:7;shot keys_menu keys:10;shot keys_reset keys:17;at keys:0;at keys:17;at Settings:4;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down right shot:settings_keys_tile enter shot:keys_up down shot:keys_down down down shot:keys_right down shot:keys_a down shot:keys_b down shot:keys_start down shot:keys_select down down down shot:keys_menu down down down down down down down shot:keys_reset down ? up ? esc ? esc esc"
+check "KEYS: enter, then a key: A's only key; tab, then a key: a second; del on B: none" \
+    "shot keys_press_a keys_set:4;host changed 14,2,0,0,0,0;host changed 14,2,0,0,0,0;shot keys_a_two keys:4;host changed 14,2,0,0,0,0;shot keys_b_none keys:5;result RESUME;${D}keys 4=50,51 pad 4=6,8;keys 5=0,0 pad 5=5,7;" \
+    "${GAME[@]}" menu "$K down down down down enter shot:keys_press_a key:50 tab key:51 shot:keys_a_two down del shot:keys_b_none esc esc esc"
+check "KEYS: esc while a key is waited for: nothing changes" "at keys_set:4;at keys:4;result RESUME;$D" \
+    "${GAME[@]}" menu "$K down down down down enter ? esc ? esc esc esc"
+check "KEYS: another line's key is asked about; Keep changes nothing, Use moves it" \
+    "shot question_key dialog:0;at keys:4;host changed 14,2,0,0,0,0;result RESUME;${D}keys 4=23,0 pad 4=6,8;keys 12=0,0 pad 12=10,0;" \
+    "${GAME[@]}" menu "$K down down down down enter key:23 shot:question_key enter ? enter key:23 right enter esc esc esc"
+check "KEYS: the menu keeps a key: not cleared, not taken by another line" \
+    "shot keys_menu_kept keys:10;at keys:4;result RESUME;$D" \
+    "${GAME[@]}" menu "$K up up up up up up up up del shot:keys_menu_kept down down down down down down down down down down down down enter key:102 ? esc esc esc"
+check "KEYS: RESET KEYS asks; Reset puts every key back" \
+    "host changed 14,2,0,0,0,0;shot question_reset_keys dialog:1;host changed 14,2,0,0,0,0;shot keys_reset_done keys:17;result RESUME;$D" \
+    "${GAME[@]}" menu "$K down down down down del up up up up up enter right shot:question_reset_keys enter shot:keys_reset_done esc esc esc"
+check "KEYS with a controller in: right shows its buttons; enter, then a button; a key is no button" \
+    "shot keys_controller keys:0;shot keys_wait_button keys_set:4;host changed 14,2,0,0,0,0;shot keys_controller_a keys:4;at keys:4;result RESUME;${D}keys 4=122,0 pad 4=16,0;" \
+    "${GAME[@]}" --pad "Xbox 360 Controller" menu "$K right shot:keys_controller down down down down enter key:50 shot:keys_wait_button pad:16 shot:keys_controller_a left ? esc esc esc"
+
+# ---- CONTROLLER: the controllers that are in, a line each; with none, what to do
+check "CONTROLLER: none" "shot controller_none Controller:0;at Settings:5;result RESUME;$D" \
+    "${GAME[@]}" menu "$S down right right enter shot:controller_none esc ? esc esc"
+check "CONTROLLER: two in, USB and Bluetooth" "shot controller_two Controller:0;at Controller:1;result RESUME;$D" \
+    "${GAME[@]}" --pad "Xbox 360 Controller" --btpad "DualSense Wireless Controller" menu "$S down right right enter shot:controller_two down ? esc esc esc"
+
+# ---- BLUETOOTH (a host with it): the tile after CONTROLLER; the page: its switch and SEARCH, the devices under
+# them (PAIRED, FOUND). Enter on a found one pairs it, on a connected one disconnects; the switch is kept.
+check "BLUETOOTH: the tile, the page; down into the list; disconnect, pair; the switch off and kept" \
+    "shot settings_bt_tile Settings:6;shot bluetooth Bluetooth:0;at Bluetooth:3;host disconnect A0:5A:5D:11:22:33;at Bluetooth:5;host pair 98:B6:E9:44:55:66;shot bluetooth_paired Bluetooth:4;at Bluetooth:0;host bluetooth off;host changed 14,2,0,0,0,0;shot bluetooth_off Bluetooth:0;at Settings:6;result RESUME;${D}bluetooth off;" \
+    "${GAME[@]}" --bt menu "$S down down shot:settings_bt_tile enter shot:bluetooth down ? enter down ? enter shot:bluetooth_paired up up ? enter shot:bluetooth_off esc ? esc esc"
+check "BLUETOOTH: del on a paired one asks first; Forget" \
+    "shot question_forget dialog:0;host forget A0:5A:5D:11:22:33;result RESUME;$D" \
+    "${GAME[@]}" --bt menu "$S down down enter down del shot:question_forget right enter esc esc esc"
+check "BLUETOOTH: on SEARCH, right and left between the tiles; up from them goes round to the list's last" \
+    "at Bluetooth:1;at Bluetooth:0;at Bluetooth:8;result RESUME;$D" \
+    "${GAME[@]}" --bt menu "$S down down enter right ? left ? up ? esc esc esc"
 # ---- a Disk System game: DISK is the first tile (the side in the drive); enter puts the next side in, after the
 # last none, then the first again. The other tiles are one place on.
 check "DISK: side A, enter: side B, enter: no disk, enter: side A again" \
@@ -234,8 +280,8 @@ check "DISK: side A, enter: side B, enter: no disk, enter: side A again" \
 check "DISK on four sides (two disks): disk 2 side A after disk 1 side B" \
     "host disk 2;shot settings_disk_2a Settings:0;host disk 3;host disk -1;result RESUME;$D" \
     "${GAME[@]}" --disk 4:1 menu "$S enter shot:settings_disk_2a enter enter esc esc"
-check "DISK on one side; VOLUME is the second tile, ABOUT the tenth" \
-    "host disk -1;at Settings:1;host changed 15,2,0,0,0,0;at Settings:9;at About:0;result RESUME;settings 15,2,0,0,0,0;" \
+check "DISK on one side; VOLUME is the second tile, MORE the eighth" \
+    "host disk -1;at Settings:1;host changed 15,2,0,0,0,0;at Settings:7;at More:0;result RESUME;settings 15,2,0,0,0,0;" \
     "${GAME[@]}" --disk 1:0 menu "$S enter right ? enter right enter left left ? enter ? esc esc esc"
 
 # ---- names that don't fit

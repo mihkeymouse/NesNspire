@@ -23,7 +23,7 @@
 #                       armcheck, check_no_svc), and the PC harness builds
 #   make sizes          code/RAM of bt_demo.tns, libbtport.a, libnspirebt.a
 #   make clean
-# Needs the Ndless toolchain (. ~/nspire/build/env.sh) for the calculator
+# Needs the Ndless toolchain (on PATH) for the calculator
 # parts; gcc, qemu-arm, zstd for the tests.
 #
 # One BTstack configuration: config/btstack_config.h (the calculator, the
@@ -32,11 +32,11 @@
 
 NBT_ROOT   := .
 BTSTACK    ?= ../btstack
-USBSHIM    ?= ../../usb8/nspire-usbshim
-USBPAD_DIR ?= ../../usb8/nspire-usbpad-pad
+USBSHIM    ?= ../nspire-usbshim
+USBPAD_DIR ?= $(if $(wildcard ../nspire-usbpad-pad/usbpad.h),../nspire-usbpad-pad,../nspire-usbpad)
 include profiles.mk
 
-QEMU       ?= $(HOME)/nspire/build/tools/qemu/root/usr/bin/qemu-arm
+QEMU       ?= qemu-arm
 HOSTCC     ?= gcc
 ARMCC      ?= arm-none-eabi-gcc
 NSPIRECC   ?= nspire-gcc
@@ -212,7 +212,7 @@ $(H)/usb_test_arm: transport/nspire_usb_hci.c $(TEST_SRC) tests/transport/usb_te
 	  -Wno-error=unused-parameter $(INC) -Itests/transport -specs=rdimon.specs \
 	  transport/nspire_usb_hci.c $(TEST_SRC) tests/transport/usb_test.c $(USBSHIM)/tests/newlib_shim.c -o $@
 
-# bt10 review: nbt_sbc_encode against Bluedroid's SBC_Encoder (test_sbc's
+# bt10: nbt_sbc_encode against Bluedroid's SBC_Encoder (test_sbc's
 # 2288 runs, bit for bit) as the calculator runs them: ARMv5TE code at the
 # library's flags (nbt_sbc.c and the encoder -O2), under qemu-arm's ARM926
 SBC_ARM_SRC := $(NBT_SBC_ENC_SRC) $(wildcard $(BTSTACK)/3rd-party/bluedroid/decoder/srce/*.c) \

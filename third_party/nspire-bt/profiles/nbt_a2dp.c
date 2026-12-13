@@ -230,7 +230,7 @@ static void fill(uint32_t now)
     for (;;) {
         unsigned n = nbt_audio_due_blocks(&audio, now, BLOCK);
         if (audio.skipped != a.last_skipped) {  /* late frames dropped: the RTP clock skips */
-            /* (bt10 review) a packet begun before the skip goes as it is,
+            /* (bt10) a packet begun before the skip goes as it is,
              * its frames' time being before it; none is added to it after */
             if (a.media_frames && !a.send_pending) {
                 a.send_pending = 1;
@@ -757,7 +757,7 @@ unsigned nspire_bt_audio_write_mix(uint32_t *w1, unsigned n1, uint32_t *w2, unsi
         n2 = 0;
     if (a.phase != A_STREAMING) {
         /* (the mixer's words taken all the same; nothing of the audio
-         * pipeline touched: bt10 review, a second sink's signaling mid-stream
+         * pipeline touched: bt10, a second sink's signaling mid-stream
          * leaves its mode as it was) */
         if (flags & NSPIRE_BT_MIX_CLEAR) {
             if (n1)

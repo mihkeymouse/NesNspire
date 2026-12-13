@@ -1,7 +1,7 @@
 /* TI's hub driver seen from outside: what it knows of each port of the hub
  * on the calculator's port, and its own "look at the hubs now" (2026-11-17).
  * Read from the CX II's OS 6.4.0.74 code (the 512 KB capture of
- * 109c0000-10a40000, calc-logs/usbaudio-20261114b); the addresses below are
+ * 109c0000-10a40000); the addresses below are
  * that OS's.
  *
  * The structures, as the hub's explore (10a040cc) and the explore task
@@ -30,7 +30,7 @@
  *  - usbshim_hub_explore(bus): TI's own "explore now" (10a053d0) for this
  *    bus: the flag set and the explore task woken, exactly as a hub's status
  *    pipe does it. For a hub whose status pipe says nothing any more (the
- *    owner's hub after a controller's unplug, 2026-11-17: two more
+ *    hub after a controller's unplug: two more
  *    controllers plugged in, no news, no offer): the task then asks every
  *    port itself. CPU interrupts are masked around the call (it is called
  *    from the interrupt's own context by the OS). 0 asked, -1 not known.
@@ -55,7 +55,7 @@
  *    usbd_transfer(xfer); its callback says how it went (a request with no
  *    data stage only: nothing else is checked). NULL / -1: not the OS whose
  *    code is known.
- *  - usbshim_xfer_rehome(xfer, holder) (2026-11-18, the review): before
+ *  - usbshim_xfer_rehome(xfer, holder) (2026-11-18): before
  *    usbd_free_xfer of a block whose device may be gone. usbd_alloc_xfer
  *    keeps the device at block + 60 (10a083e8) and usbd_free_xfer reaches
  *    the controller's methods through it (dev -> bus -> bus + 8 -> + 20,

@@ -2,7 +2,7 @@
  * Menus and fast forward keep the device clock running with silence;
  * neither a full ring nor a missing adapter can wait on emulation.
  *
- * OS time (2026-11-15, final/snd; DEVNOTES "USB audio: ..."). The OS
+ * OS time (2026-11-15, final/snd). The OS
  * re-queues a transfer in its completion callback, which runs only while the
  * CPU takes interrupts: gpSP's frames run with them masked. After the OS
  * ran, (UA_NX - 1) x UA_NF ms are queued ahead of the bus at the least (4
@@ -94,7 +94,7 @@ static uint32_t win_tried_at;               /* the last window's end */
 static int stalled;
 static uint32_t windows, windows_served, window_ticks, window_completions, stalls, distrusts;
 static uint32_t probe_at;                   /* the once-a-second window while windows are not trusted */
-/* speed18 (DEVNOTES "speed18"): the queue as the driver's frame clock sees
+/* speed18: the queue as the driver's frame clock sees
  * it (ua_queue_ms). With 4 transfers of 14 ms (56 descriptors: 42 ms ahead
  * after the OS ran, 71 completions a second vs 125 with 7 of 8) the fixed
  * limit, AWAY_MS, is 36 ms, which forces more windows than the queue needs.
@@ -146,7 +146,7 @@ static uint32_t rc_base;          /* (r19-snd) the target without a save's bank:
 static int rc_fill_valid, rc_slow, ff_mode, ff_seeded, last_mode;
 static uint32_t rc_below;            /* (r19-fix) frames in a row the game's speed below RC_SLOW_IN (a save's too) */
 static unsigned rc_hold, rc_low, rc_high;
-static unsigned low_sync, sync_settle;      /* bt10 review: the card's fill under where it settled (rate_update) */
+static unsigned low_sync, sync_settle;      /* bt10: the card's fill under where it settled (rate_update) */
 static uint32_t sync_slow;                  /* ...that fill (Q4) averaged over ~500 services (~8 s) */
 static uint32_t trims, reprimes, trimmed;
 
@@ -209,8 +209,8 @@ int nspire_usbaudio_audible(void) { return initialized && ua_attached() && rende
  * the adapter's end, so a controller, a drive, a device no driver takes
  * (headphones this driver can't use, a keyboard) or an empty adapter cost
  * the game an OS sleep every AWAY_MS (42 ms: ~24 a second, up to a tick
- * each) until it came out: "the performance goes down a lot when something
- * is plugged in". The OS offers a device within a second or two of its
+ * each) until it came out: the game ran much slower with anything at all
+ * plugged in. The OS offers a device within a second or two of its
  * time after the port's bits last moved; DISCOVER_MS after that the OS is
  * done with what is on the port and only an adapter this driver owns
  * needs its time. What is plugged into a hub later is the pad glue's (its
@@ -295,7 +295,7 @@ int nspire_usbaudio_stalled(void)
  * hub's port changes reach the OS's USB task only in its time, and the pad
  * glue's hub tick did that with sleeps of its own at the key read, near
  * ticks from 33 ms and forced at 100 ms for 30 s after the hub's last
- * device came (the owner's CX II with the adapter on a hub: 22 sleeps a
+ * device came (a CX II with the adapter on a hub: 22 sleeps a
  * second, 80-100 ms of the game's time, 60/50-53 pictures; 4-9 and 5-40 ms
  * after). These sleeps are placed where they cost least (the look ahead in
  * nspire_audio_os_time: in a wait to come when its tick fits there).
@@ -519,7 +519,7 @@ static void check_stall(uint32_t now)
 static uint32_t bank, bank_ff_ms;
 static uint32_t owe;                /* frames of an OS call's time to make up (the bank couldn't pay it all) */
 static uint32_t owed, repaid, owe_dropped;   /* (r19-fix: the stats' counts) */
-/* (r19-fix, the core review's 2) this save's own time (its OS calls and the take as timed, its CPU parts
+/* (r19-fix, core fix 2) this save's own time (its OS calls and the take as timed, its CPU parts
  * at CPU_PART_MS each) and what it owed: never more than that; and the frames since the last made up */
 static uint32_t save_cost_ticks, save_owed, repay_n;
 static int save_last_next = -1;             /* (r19-fix) the last part's kind (a take after others: a new save) */
@@ -535,7 +535,7 @@ static void bank_reset(void)
   bank = bank_ff_ms = owe = 0;
   save_cost_ticks = save_owed = repay_n = 0;
   save_active = 0;
-  take_late = take_waited = 0;   /* (review 2) */
+  take_late = take_waited = 0;   /* (core fix 2) */
 }
 
 /* (a save's call or hold moved the clock: the game's speed taken afresh, not slow for it) */
@@ -608,7 +608,7 @@ void nspire_audio_pause(void)
 }
 
 /* ---- An OS file call with the sound going on (2026-11-17, final/pace6) ----
- * The owner: "the sound cuts out on saves". A state's save paused the sound
+ * The sound used to cut out on saves: a state's save paused the sound
  * (a cut, then silence until the ring was primed again) and the game's own
  * save (the .sav) left the queue unserved for the whole write: the OS's file
  * calls take 28-205 ms on the CX II (gpsp_states_time.txt.tns) with the
@@ -839,8 +839,8 @@ int nspire_audio_ring_level_ms(void)
 }
 
 /* ---- A save's OS calls: the ring deep enough first (2026-11-21, r19-snd) ----
- * The owner (CX II, 7baa00e, Emerald, autosave every minute): "i dont want a
- * save state to interrupt the sound stream". The log: a minute apart (the
+ * A CX II (7baa00e, Emerald, autosave every minute): a state's save is not
+ * to interrupt the sound. Its log: a minute apart (the
  * autosaves) the ring ran to 0-30 ms, 56 ms of silent packets and a re-prime
  * at one, a frame's sound left out after it; the state's OS write took 229.7
  * ms (gpsp_states_time.txt.tns). pace6's gate (SAVE_RING_MS 70, 4 frames run
@@ -936,7 +936,7 @@ static uint32_t bank_cap_ms(void)
 /* what the ring must hold before a save's OS call (ms), the queue served:
  * the call's time and SAVE_MARGIN_MS (the queue, full then, is full after:
  * it refills from the ring all along) */
-/* (one spike a save: the owner's log's one long call of 229.7 among short ones; a call of three quarters
+/* (one spike a save: a hardware log's one long call of 229.7 among short ones; a call of three quarters
  * of what was learned or more is this save's spike, the calls after it expect what its other calls took,
  * so the bank it spent isn't built again for them) */
 static uint32_t save_spike_ticks, save_other_ticks;
@@ -1003,7 +1003,7 @@ int nspire_audio_save_frame(int busy, int next)
     return 1;                          /* (no sound to keep: the call at once, as before) */
   }
   if (busy && save_was_busy && next == NSPIRE_SAVE_TAKE && save_last_next != NSPIRE_SAVE_TAKE) {
-    /* (r19-fix, the core review's 5: a save asked for behind the last one begins at the frame's end after
+    /* (r19-fix, core fix 5: a save asked for behind the last one begins at the frame's end after
      * its last part, with no frame between: the last one's calls learned, its spike not this one's) */
     save_learn();
     save_cost_ticks = save_owed = 0;
@@ -1015,7 +1015,7 @@ int nspire_audio_save_frame(int busy, int next)
   if (save_was_busy && !busy) {
     save_learn();
     save_settle = SAVE_SETTLE;
-    /* (review 2, r19: the wait of a take behind another save ends with the saves: one ended by the menu, a
+    /* (core fix 2, r19: the wait of a take behind another save ends with the saves: one ended by the menu, a
      * restart, the link or a bad jump left it set, and the next save's state came half a second late) */
     take_late = 0;
     take_waited = 0;
@@ -1025,7 +1025,7 @@ int nspire_audio_save_frame(int busy, int next)
     save_settle = SAVE_SETTLE;
   else if (save_settle && !--save_settle)
     speed_window_restart();            /* (the game's speed taken afresh after the save) */
-  /* (r19-fix, the core review's 2) nothing owed once the save and its settling are over, nor while the
+  /* (r19-fix, core fix 2) nothing owed once the save and its settling are over, nor while the
    * game is in the slow-game mode: its lateness then is its own (it never got back to 2 frames behind to
    * make it up: owe grew a frame in 5 for as long as the game was slow, the save's state stuck on, and
    * a light scene later paid it back as seconds of a game at twice its speed) */
@@ -1544,7 +1544,7 @@ static void poll(int anticipate)
     struct ua_counters c;
     uint32_t w2 = (ua_owns_usb() ? 1u : 0) | (ua_attached() ? 2u : 0);
     /* 2026-11-16: a sound device that can't be used says so on the screen
-     * (it said nothing: "it won't detect my headphones"); the Sound page has
+     * (it said nothing: such headphones looked as if never seen); the Sound page has
      * the same words (nspire_audio_summary). */
     if (ua_state() == UA_FAILED && nspire_osd_message)
       nspire_osd_message("%s", failed_text());
@@ -1739,7 +1739,7 @@ void nspire_osd_message(const char *format, ...) __attribute__((weak));
  * frames' room at the most: 307 ms at 44.1 kHz, 214 at 48; a card the
  * driver runs at 96 kHz (one with none of 48/44.1/32/24/22.05/16 kHz) is
  * held back 94 ms at most, the frames capped counted in the log.
- * bt10 review: the card not playing (it starts at the next frame), the
+ * bt10: the card not playing (it starts at the next frame), the
  * delay is taken as it is. Playing, the headphones coming or going re-sync
  * it at once; their delay moving by more than SYNC_SLACK_MS re-syncs it
  * once that has held SYNC_HOLD frames (2 s: not at every wobble), to the
@@ -1972,7 +1972,7 @@ static int rate_update(uint32_t now, uint32_t level, int serviced)
       /* (r19-bank: not while a save's calls drain it on purpose, what the bank paid made up after: a
        * call that did play silence re-primes itself, nspire_audio_os_call_end) */
       rc_low = level + q_spare_frames() < rc_base / 4 && !save_active ? rc_low + 1 : 0;
-      /* bt10 review: held back for the headphones, the ring's fill dropping
+      /* bt10: held back for the headphones, the ring's fill dropping
        * SYNC_SLACK_MS under where it had settled (its slow average: the
        * rate holds the fill a frame and part of a transfer under the target,
        * and moves it by little) 3 services running: a gap in the game's

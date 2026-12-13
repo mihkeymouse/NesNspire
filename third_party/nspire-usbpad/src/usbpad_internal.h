@@ -1,5 +1,5 @@
 /* nspire-usbpad internal interfaces: class drivers, backends, and the
- * hand-off between the backend's USB context and the main task.
+ * handover between the backend's USB context and the main task.
  *
  * Execution contexts (who may call what):
  *   MAIN     the task that calls usbpad_init/poll/shutdown (gpSP's main loop).
@@ -287,7 +287,7 @@ extern struct usbpad_hooks usbpad_prog_hooks;
 /* Start a specific backend (tests, tools). Same contract as usbpad_init(). */
 int usbpad_init_backend(const struct usbpad_backend *be, unsigned flags);
 
-/* ---- backend -> core hand-off (called by backends) ---------------------- */
+/* ---- backend -> core handover (called by backends) ---------------------- */
 /*
  * Port life cycle; each transition is made by exactly one context:
  *

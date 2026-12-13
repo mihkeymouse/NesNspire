@@ -218,7 +218,7 @@ int nbt_le_kind(uint16_t appearance, int has_hid, int type)
     return kind_or_type(k, type);
 }
 
-/* ---- normalisation: nspire-usbpad src/usbpad_core.c (same owner, commit
+/* ---- normalisation: nspire-usbpad src/usbpad_core.c (commit
  * 7548741), copied so a Bluetooth pad reads exactly like a USB one. ------- */
 
 int8_t nbt_axis_u8(uint8_t v)

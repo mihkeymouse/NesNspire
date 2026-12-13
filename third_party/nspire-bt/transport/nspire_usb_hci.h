@@ -164,8 +164,8 @@ int nusb_hci_trouble(void);
  * stretch with no poll (a file write, the menus' own work) counts its time
  * but one poll, so a rule that needs both never fires on MAIN's absence
  * alone. All 0 with no dongle. A power blip that browns out a hub leaves a
- * dongle attached that answers nothing and calls nothing back (the owner's
- * r16 run): only these numbers say so. */
+ * dongle attached that answers nothing and calls nothing back (seen on
+ * hardware): only these numbers say so. */
 struct nusb_hci_health {
     uint32_t in_quiet_ms, in_quiet_polls;   /* since the last good IN completion (events or ACL) */
     uint8_t  out_waiting;                   /* an ACL OUT transfer is out ... */

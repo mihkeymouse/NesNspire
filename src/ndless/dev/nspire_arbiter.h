@@ -124,11 +124,11 @@ const char *nspire_arb_fast_refusal(void);
  * new connect did): one bus power cycle as the stages' (S4), counted in the
  * session's ARB_CYCLES_MAX. From the frame start only (SEAM-12). 1 a cycle
  * was made and VBUS came back; 0 it came back without VBUS; -1 nothing to
- * cycle (nothing connected at the host's end any more: no latch, review
+ * cycle (nothing connected at the host's end any more: no latch,
  * F4); -2 can't here (the port's registers, the fast link, no timer); -3
  * none left this session. Its quiet window (nspire_arb_cycling) stops
  * refusing the fast transport once the port is enabled with the controller
- * running (review F1). */
+ * running (F1). */
 int nspire_arb_link_cycle(void);
 
 /* A stage's hook (1 or 3), called once when the stage is entered; 0 ok. */

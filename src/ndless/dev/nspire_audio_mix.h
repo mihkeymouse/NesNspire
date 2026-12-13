@@ -1,5 +1,5 @@
 /* The mixer's samples into the USB sound's ring in one pass (2026-11-17,
- * final/speed9a; DEVNOTES "Speed 9a").
+ * final/speed9a).
  *
  * nspire_audio_frame_end took a frame's sound in three passes over three
  * buffers: sound_read_samples (sound.c: each sample read, cleared, clamped

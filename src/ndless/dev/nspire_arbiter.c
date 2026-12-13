@@ -181,7 +181,7 @@ static const char *veto(void)
   return why;
 }
 
-/* PAD4 (R10a's CX II, calc-logs/r7-r10a-20261114): where a power restart
+/* PAD4 (R10a's CX II, its hardware log): where a power restart
  * helps. A device on the wires the port never latched as connected (PORTSC
  * 00000800, 0000088a): both such restarts latched it within 0.26 s. A port
  * enabled with the host controller running and nothing offered (S4's
@@ -253,7 +253,7 @@ static int none_left(void)
  * cycle" (-1: the cable left between its look and the cycle) is not the
  * stages' evidence for a cable the wrong way round: no refused latch, which
  * would also stop the stages' cycles for whatever comes next this session
- * (review F4). */
+ * (F4). */
 static int cycle(int from_link)
 {
   int r;
@@ -313,12 +313,12 @@ static void set_stage(unsigned s)
   }
   /* S7: the last resort, once a session. Nothing to cycle, or a port that
    * was connected but never enabled (a CX host end with a calculator on the
-   * cable: its OS never enumerates, DEVNOTES R2): the cable's ends are likely
+   * cable: its OS never enumerates, R2): the cable's ends are likely
    * the wrong way round (SEAM-10). Not after something owned the port since
    * it last went through EMPTY (S9, SEAM-5): the pad or drive was pulled out
    * of an adapter that stayed in, nothing is wrong. */
-  /* R11w part 2 (2026-11-15): "swap the cable" came with controllers (the
-   * owner's report; the R11w pad log 245420-252289: a controller pulled out
+  /* R11w part 2 (2026-11-15): "swap the cable" came with controllers (seen
+   * on a calculator; the R11w pad log 245420-252289: a controller pulled out
    * of an adapter that stayed in, the restart found nothing on the wires,
    * `refused`, and this said to swap the cable). Now: nothing on the wires
    * (refused, never connected): nothing is said (there is no device to act
@@ -329,7 +329,7 @@ static void set_stage(unsigned s)
    * (classify: ARB_LINK while LINK_LOOKING or a calculator's node is seen),
    * so these stages never run to here: the link's own hint speaks ("Unplug
    * the link cable and plug it in again", the flap hint). Deliberately, this
-   * never says to swap and nspire_arb_swap_hint() stays 0 (review of part 2:
+   * never says to swap and nspire_arb_swap_hint() stays 0 (part 2:
    * a linking-only swap here was unreachable; now it says so;
    * frontend_tests test_arbiter_cycles' "linking" row checks it). */
   if (s == ARB_STAGE_GAVE_UP && !(told & TOLD_GAVE_UP))
@@ -406,7 +406,7 @@ void nspire_arb_tick(void)
    * one: the claim of what was there before (the link's calculator) and
    * the OS's old offer don't hold for it (they held off every cycle and
    * every toast for the controller after a link, R9F's CX II). */
-  /* R1 (review, 2026-11-11): a device that left the wires outside a cycle's
+  /* R1 (2026-11-11): a device that left the wires outside a cycle's
    * quiet window was pulled out (a cycle's own drop is inside it), so the
    * next one onto them is a new try: its own two cycles and its own last
    * resort, not the ones the device before used up (four pads in turn in
@@ -514,7 +514,7 @@ int nspire_arb_link_cycle(void)
   return cycle(1);
 }
 
-/* Review F1: the link's own cycle is over for the fast transport once the
+/* F1: the link's own cycle is over for the fast transport once the
  * port is enabled again with the host controller running (the OS reset the
  * new connect and enumerates; NavNet's node comes after that): without this
  * the hello, ~2 s after the cycle (r6: 1.7 s from port enabled to the fast
@@ -621,7 +621,7 @@ int nspire_arb_manual_cycle(void)
   nspire_arb_tick();
   if (owner == ARB_LINK || owner == ARB_PAD || owner == ARB_OTHER || nspire_link_state() != LINK_OFF)
     return -3;
-  /* R9 (review): not under the other calculator (R9F's session 1: it was
+  /* R9: not under the other calculator (R9F's session 1: it was
    * on a stopped host controller, the link off, unidentified). */
   if (nspire_link_calc_on_cable())
   {
@@ -661,7 +661,7 @@ int nspire_arb_hub_cycle(void)
   int r;
 
   nspire_arb_tick();
-  /* (review, 2026-11-18) what the other restarts' veto says of the port
+  /* (2026-11-18) what the other restarts' veto says of the port
    * itself, not of what is on the hub (all of it is dead: the glue checked
    * that right before, the hub's own answer last): the link, its cable, a
    * restart just made, the pad driver's Direct mode, or a CX's power

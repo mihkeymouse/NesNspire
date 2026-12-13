@@ -1,5 +1,5 @@
 /* Bluetooth through a USB dongle, for controllers and headphones (r16, the
- * menus' side; DEVNOTES.md "UI7", the widget spec).
+ * menus' side; docs/ui/spec.txt, the widget spec).
  *
  * The page (nspire_bluetooth_page, Settings > Bluetooth, under Controller in
  * the paused menu's list) is a list page (ui_list_page_draw):
@@ -12,7 +12,7 @@
  *   <name>          Controller      
  *   <name>          Pairing         every named device with the word for
  *   <name>   Headphones . Weak      what it says it is (Controller,
- *   [LG] webOS TV ...      TV       Headphones, Speaker, Phone, Computer,
+ *   Example TV Set ...     TV       Headphones, Speaker, Phone, Computer,
  *   44:16:22:5A:7B:01 Controller    TV, Keyboard, Mouse; none when nothing
  * says); a nameless LE device only when it shows the HID service or a
  * gamepad appearance (a pad in pairing mode, by its address); controllers
@@ -21,13 +21,13 @@
  * Enter tries any of them (pairs it, or says "Not a controller or
  * headphones." when it turns out not to be one).
  * A signal is said only when it is weak (the lowest two of the four steps:
- * under -75 dBm): r19's "3/4" was read by nobody (the owner: "what does 3/4
- * and 1/4 and so on mean"). What the driver is doing (ops->status) is the
+ * under -75 dBm): r19's "3/4" and "1/4" did not say what they meant to
+ * anyone reading them. What the driver is doing (ops->status) is the
  * band's what-happened line while it says something.
  *
- * The Bluetooth session fills nspire_bt with its functions; while it is
+ * The Bluetooth glue fills nspire_bt with its functions; while it is
  * NULL the page isn't listed. On the PC, GPSP_HOST_BT=1 gives a stand-in
- * with the owner's controllers (a DualSense, paired; a Switch Pro Controller),
+ * with two controllers (a DualSense, paired; a Switch Pro Controller),
  * earbuds and two other devices (tests/host/ui_wired.py, scene "bluetooth").
  *
  * Toasts over the game (nspire_osd_message, drawn in capitals): one form for
@@ -48,7 +48,7 @@ enum bt_state { BT_FOUND, BT_PAIRING, BT_PAIRED, BT_CONNECTING, BT_CONNECTED };
 struct bt_device
 {
   char name[48];          /* "" until its name is heard (the address shows) */
-  char address[18];       /* "5C:F3:70:9A:21:0B" */
+  char address[18];       /* "AA:BB:CC:00:00:06" */
   u8 kind;                /* enum bt_kind */
   u8 state;               /* enum bt_state: FOUND is not paired */
   s8 signal;              /* 0-4 bars, -1 not known */

@@ -11,8 +11,7 @@ static const volatile uint32_t zero_word;
 const volatile uint32_t *nspire_bt_wake = &zero_word;
 unsigned nspire_bt_live;
 
-/* (2026-12-12) the owner: the "Home / PS" words are for every controller ("more inclusive to all controllers"):
- * each one's own wake button, by its name */
+/* (2026-12-12) "Home / PS" was for two makers' pads: each controller's own wake button, by its name */
 const char *nspire_bt_center_button(const char *name)
 {
   if (!name)
@@ -279,8 +278,8 @@ int nspire_bt_glue_toast_text(int type, int player, int kind, int err, const cha
     {
     case 0x04:   /* page timeout, an LE connect unanswered */
       /* (2026-12-04) a paired Classic pad neither called (the library listened first) nor answered our page: it
-       * sleeps, and its center button (PS, Xbox, Home) brings it back; "in pairing mode?" sent the owner to forget it and pair
-       * it again ("i gotta forget and pair again") */
+       * sleeps, and its center button (PS, Xbox, Home) brings it back; "in pairing mode?" sent players to forget it and pair
+       * it again */
       if (paired_classic(name))
         n = snprintf(out, size, "%.24s asleep? Press its %s", name, nspire_bt_center_button(name));
       else
@@ -291,7 +290,7 @@ int nspire_bt_glue_toast_text(int type, int player, int kind, int err, const cha
       break;
     case 0x0C:   /* command disallowed: the dongle refused it even after its restart (2026-12-05: the library
                   * cancels the dongle's own connect and retries, then restarts the dongle and resumes by itself;
-                  * "radio busy, try again" told the owner no) */
+                  * "radio busy, try again" told the player nothing useful) */
       n = snprintf(out, size, "%.22s: replug the Bluetooth dongle", name);
       break;
     case 0x10: case 0x22:   /* connected, its set-up never finished */
@@ -677,8 +676,8 @@ static void write_attempts(FILE *f, char *buf, unsigned size, int latest)
 #define LIVE_FILE_MAX   (256u * 1024u)
 static uint32_t live_bytes;           /* the live log's size after the last write (0: not written in this run) */
 /* (2026-12-04, later) The pad log's entries go into the live log too (nspire_padlog_pushed / _line_back): what
- * the dock's hub and the wired controllers did is then in the one file a run that stops leaves behind. The owner's
- * stop of Dec 4: the pad log's last write was 226 s old, the wired Switch Pro and DualSense plugged in after it
+ * the dock's hub and the wired controllers did is then in the one file a run that stops leaves behind. A
+ * stop on Dec 4: the pad log's last write was 226 s old, the wired Switch Pro and DualSense plugged in after it
  * (the brightness going up and down with them) are in no file. LIVE_PAD_LINES a write at the most (the newest). */
 #define LIVE_PAD_LINES 64
 static uint32_t live_pad_written, live_pad_seen;
@@ -795,7 +794,7 @@ static void live_write(uint32_t now)
   if (beat_line[0])
     fprintf(f, "%s (the glue's last heartbeat)\n", beat_line);
   live_beat_written = beat_seq;
-  /* (2026-12-02) the last LIVE_ATTEMPTS: the owner tried every controller in one run, and a freeze kept only the
+  /* (2026-12-02) the last LIVE_ATTEMPTS: a run tried every controller, and a freeze kept only the
    * last two (both the DualSense): the failed Xbox, Switch Pro and 8BitDo ones were lost with the exit's log */
   write_attempts(f, text, sizeof(text), LIVE_ATTEMPTS);
   live_att_sig = attempts_sig(text, sizeof(text));
@@ -810,7 +809,7 @@ static void live_write(uint32_t now)
 
 /* (2026-12-03) The player is doing Bluetooth now: a search runs, or a connect they asked for is under way. Out of
  * a game (live_tick's in_game 0: the Bluetooth page, the menus; no game sound or play to break up) the live log is
- * written then as if nothing played: a run that reset during "bluetooth stuff" with the sound adapter in had left
+ * written then as if nothing played: a run that reset during Bluetooth work with the sound adapter in had left
  * no live log at all. In a game (a connect still under way after the page was left) R11t's rule stands. */
 static int player_on_bt(void)
 {
@@ -1062,7 +1061,7 @@ void nspire_bt_glue_atexit(void)
  * Bluetooth page's line), and the dongle is held (Bluetooth's radio off, the setting kept) until the hub has
  * stayed 10 s or the player asks (the Bluetooth page's switch, off and on). */
 #define HUB_DROPS_MS  60000u   /* (2026-12-03: 60 s again. 15 s on Dec 2 only (a2132a8): the dock's two drops 50 s
-                                * apart on Dec 2 were taken for the owner moving its cable, and with the hold that
+                                * apart on Dec 2 were taken for its cable being moved, and with the hold that
                                 * short the dock reset the calculator on Dec 3, nothing moved; bfb64b4, the build
                                 * that ran the dock with the dongle, the sound adapter and a wired pad, had 60 s) */
 #define HUB_STAY_MS   10000u
@@ -1131,9 +1130,9 @@ void nspire_bt_glue_hub_release(void)
 /* (r19-usb) More asked of the hub than it can pass on (the pad glue's nspire_usbhub_over_budget: a hub with no
  * power of its own, by its own word, whose devices declare more current than the USB rules let it pass on).
  * (2026-12-02) A warning only (the Controller page, a toast, the pad log): Bluetooth as ever. Until then the radio
- * only listened (no automatic reconnect, no search the page started by itself), and on Dec 2 that held the
- * owner's dock, which says it has power of its own, after he had moved its cable (counted then as a hub with no
- * power): the owner's word, "make it work with the dock". The Bluetooth log says it once each time it begins. */
+ * only listened (no automatic reconnect, no search the page started by itself), and on Dec 2 that held a
+ * dock which says it has power of its own, after its cable had been moved (counted then as a hub with no
+ * power). The Bluetooth log says it once each time it begins. */
 static int quiet_on;
 
 int nspire_bt_glue_power_quiet(void)
@@ -1494,7 +1493,7 @@ void nspire_bt_glue_frame(uint32_t hotkeys)
 static unsigned bt_volume = ~0u;
 
 /* bt10: one record a second while headphones stream, for gpsp_bt.txt.tns
- * (the owner's r16 run: the game 55-58 frames, 27-30 pictures while they
+ * (an r16 hardware run: the game 55-58 frames, 27-30 pictures while they
  * streamed, the cost not known part by part): the frame's window (the USB
  * interrupt's completions: the dongle's and a sound adapter's), the poll
  * (BTstack, the media clock's blocks: SBC, packets, the transport), the
@@ -1508,7 +1507,7 @@ struct bt_sec
   uint16_t packets, sbc, cached;
   uint8_t ring_ms, late, under, trims;
   int16_t speed;                  /* the rate's factor - 1, 1/10000 (saturated: +3.2767 at most) */
-  uint16_t delay_ms;              /* bt10 review: how late they play (nspire_bt_glue_audio_delay_ms) */
+  uint16_t delay_ms;              /* bt10: how late they play (nspire_bt_glue_audio_delay_ms) */
 };
 static struct bt_sec bt_secs[BT_SEC_KEEP];
 static unsigned bt_sec_n;
@@ -1564,7 +1563,7 @@ static void audio_second(u32 t0, u32 t1, u32 t2)
   r->under = (uint8_t)(st.underruns - sec_st.underruns > 255 ? 255 : st.underruns - sec_st.underruns);
   r->trims = (uint8_t)(st.trims - sec_st.trims > 255 ? 255 : st.trims - sec_st.trims);
   {
-    /* (bt10 review: in 64 bits, saturated: fast forward's 16x is 15 x 10000) */
+    /* (bt10: in 64 bits, saturated: fast forward's 16x is 15 x 10000) */
     int64_t sp = ((int64_t)st.speed - 65536) * 10000 / 65536;
     r->speed = (int16_t)(sp > 32767 ? 32767 : sp < -32768 ? -32768 : sp);
   }
@@ -1616,10 +1615,10 @@ int nspire_bt_glue_audio_frame(int mode, int usb_streaming)
     return 0;
   hp_delay_update();
   /* Automatic: the headphones and the USB adapter both, whichever are in
-   * (bt10: the owner's "it wont play to 2 audio sources at once"; bt9 gave
+   * (bt10: both outputs play at once, not one of the two; bt9 gave
    * the headphones the sound alone); Bluetooth: the headphones only; USB
    * adapter: the adapter only (nspire_audio.c reads the setting for the
-   * adapter: it plays unless Output is Bluetooth). Glue review 8's fix
+   * adapter: it plays unless Output is Bluetooth). The glue's fix 8
    * stands: each output follows the setting every frame, the adapter never
    * plays under Output Bluetooth, the headphones are paused under Output
    * USB adapter. */
@@ -1670,12 +1669,12 @@ void nspire_bt_glue_audio_write_mix(uint32_t *w1, unsigned n1, uint32_t *w2, uns
 
 /* The headphones' delay from the game's frame to the ear, ms: the library's
  * ring and what it sends ahead (its targets, steady), and the headphones'
- * own: their A2DP delay report, or, as most earbuds send none (the owner's
- * "Classic Headphones": 0), BT_SINK_DELAY_MS, what SBC earbuds buffer
+ * own: their A2DP delay report, or, as most earbuds send none (a test
+ * pair's "Example Headphones": 0), BT_SINK_DELAY_MS, what SBC earbuds buffer
  * (100-200 ms by the published measurements; a guess either way). 0 while
  * none stream. */
 #define BT_SINK_DELAY_MS 150
-/* bt10 review: how late the headphones play the sound written now: what
+/* bt10: how late the headphones play the sound written now: what
  * the library's ring and lead measure (ring_ms, ahead_ms), averaged over
  * ~32 frames (the ring wanders a frame either way, the lead a packet), not
  * their targets (after a link stall or a burst the ring sits off its target
@@ -1740,7 +1739,7 @@ const char *nspire_bt_glue_audio_summary(void)
   if (!name)
     return NULL;
   /* the Sound page's band holds 44 characters: the rate goes first when the
-   * name needs the room (bt10: "Bluetooth: Classic Headphones, 44.1 kHz
+   * name needs the room (bt10: "Bluetooth: Example Headphones, 44.1 kHz
    * stereo" was cut), then the name is cut */
   nspire_bt_audio_stats(&st);
   {

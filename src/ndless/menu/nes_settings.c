@@ -120,10 +120,94 @@ int selfstore_write(const char *program_path, const void *data, size_t length)
   return ok;
 }
 
+/* ---- The keys (nes_menu.h): their names, and what each does as NesNspire comes ---- */
+
+/* gpSP's names (its nspire_keys.c), by key number: 1 + the key's bit in the keypad's four words. The touchpad's
+ * arrows and the On key are NesNspire's words for them. */
+static const char *const key_names[129] = {
+  NULL,
+  "return", "enter", NULL, "(-)", "space", "Z", "Y", "0", "?!", "on", NULL, NULL, NULL, NULL, NULL, NULL,
+  "X", "W", "V", "3", "U", "T", "S", "1", "pi", "trig", "10^x", NULL, NULL, NULL, NULL, NULL,
+  "R", "Q", "P", "6", "O", "N", "M", "4", "EE", "x^2", NULL, NULL, NULL, NULL, NULL, NULL,
+  "L", "K", "J", "9", "I", "H", "G", "7", "/", "e^x", NULL, NULL, NULL, NULL, NULL, NULL,
+  "F", "E", "D", NULL, "C", "B", "A", "=", "*", "^", NULL, NULL, NULL, NULL, NULL, NULL,
+  NULL, "var", "-", ")", ".", "(", "5", "cat", "frac", "del", "scratch", NULL, NULL, NULL, NULL, NULL,
+  "flag", "click", "+", "doc", "2", "menu", "8", "esc", NULL, "tab", NULL, NULL, NULL, NULL, NULL, NULL,
+  "up", NULL, "right", NULL, "down", NULL, "left", NULL, "shift", "ctrl", ",", NULL, NULL, NULL, NULL, NULL,
+};
+
+const char *nes_key_name(int key)
+{
+  return key > 0 && key <= 128 ? key_names[key] : NULL;
+}
+
+/* by the bit: the D-pad, the face buttons by their places, the shoulders, ... (usbpad.h's order) */
+static const char *const pad_names[18] = {
+  "Up", "Down", "Left", "Right", "Bottom", "Right btn", "Left btn", "Top", "L1", "R1", "L2", "R2", "Select",
+  "Start", "Home", "L3", "R3", "Aux",
+};
+
+const char *nes_pad_name(int button)
+{
+  return button > 0 && button <= (int)(sizeof(pad_names) / sizeof(pad_names[0])) ? pad_names[button - 1] : NULL;
+}
+
+/* the keys (nes_platform.h's PK_*) and the buttons (1 + nes_devices.h's bit) NesNspire comes with: the keys
+ * the README's table says, a controller's by the places of its buttons (a NES pad's B left of its A) */
+enum { K_ENTER = 2, K_ON = 10, K_S = 23, K_Q = 34, K_P = 35, K_L = 49, K_H = 54, K_F = 65, K_MENU = 102,
+       K_ESC = 104, K_TAB = 106, K_UP = 113, K_RIGHT = 115, K_DOWN = 117, K_LEFT = 119, K_SHIFT = 121,
+       K_CTRL = 122, K_2 = 101, K_4 = 40, K_6 = 36, K_8 = 103 };
+enum { P_UP = 1, P_DOWN, P_LEFT, P_RIGHT, P_SOUTH, P_EAST, P_WEST, P_NORTH, P_L1, P_R1, P_L2, P_R2, P_SELECT,
+       P_START, P_HOME };
+static const uint8_t default_keys[NES_ACTIONS][2 * NES_KEY_SLOTS] = {
+  /* keys            buttons */
+  { K_UP, K_8,       P_UP, 0 },             /* Up */
+  { K_DOWN, K_2,     P_DOWN, 0 },           /* Down */
+  { K_LEFT, K_4,     P_LEFT, 0 },           /* Left */
+  { K_RIGHT, K_6,    P_RIGHT, 0 },          /* Right */
+  { K_CTRL, 0,       P_EAST, P_NORTH },     /* A */
+  { K_SHIFT, 0,      P_SOUTH, P_WEST },     /* B */
+  { K_ENTER, 0,      P_START, 0 },          /* Start */
+  { K_ESC, 0,        P_SELECT, 0 },         /* Select */
+  { 0, 0,            0, 0 },                /* Turbo A */
+  { 0, 0,            0, 0 },                /* Turbo B */
+  { K_MENU, 0,       P_HOME, 0 },           /* Menu */
+  { K_F, K_TAB,      0, 0 },                /* Fast forward */
+  { K_S, 0,          P_R1, 0 },             /* Save state */
+  { K_L, 0,          P_L1, 0 },             /* Load state (the newest) */
+  { K_P, 0,          0, 0 },                /* Palette */
+  { K_H, 0,          0, 0 },                /* FPS counter (H: the HUD) */
+  { K_Q, K_ON,       0, 0 },                /* Quit */
+};
+
+void nes_keys_defaults(nes_settings *s)
+{
+  int a, k;
+  for (a = 0; a < NES_ACTIONS; a++)
+    for (k = 0; k < NES_KEY_SLOTS; k++)
+    {
+      s->keys[a][k] = default_keys[a][k];
+      s->pad[a][k] = default_keys[a][NES_KEY_SLOTS + k];
+    }
+}
+
+/* Every key a key, every button a button (a file damaged, or of a build with other numbers): else none of the
+ * player's are kept, and they are all as NesNspire comes. */
+static int keys_valid(const nes_settings *s)
+{
+  int a, k;
+  for (a = 0; a < NES_ACTIONS; a++)
+    for (k = 0; k < NES_KEY_SLOTS; k++)
+      if ((s->keys[a][k] && !nes_key_name(s->keys[a][k])) || (s->pad[a][k] && !nes_pad_name(s->pad[a][k])))
+        return 0;
+  return 1;
+}
+
 /* ---- The settings (nes_menu.h) ----
  * What is stored: "NS", a version (1), how many settings follow, then a byte a setting in nes_settings' order
  * (its reserved bytes too, so a later build's settings come back from an older one's file as they were). A byte
- * out of its range (another build's, a damaged file's) is that setting's default. */
+ * out of its range (another build's, a damaged file's) is that setting's default. A file of a build from before
+ * the keys could be changed is shorter: the keys are then NesNspire's own. */
 
 #define SETTINGS_HEAD 4
 #define SETTINGS_VERSION 1
@@ -137,8 +221,9 @@ void nes_settings_defaults(nes_settings *s)
   s->fps_counter = 0;    /* off */
   s->palette = 0;        /* default */
   s->hide_edges = 0;     /* shown */
-  s->bluetooth = 0;      /* off: nothing of it runs until its page's switch is turned on */
+  s->bluetooth = 1;      /* on, as gpSP 2.0 has it: with no dongle in, a look at two words a frame */
   s->full_colour = 0;    /* the fast screen where there is one */
+  nes_keys_defaults(s);
 }
 
 int nes_settings_load(const char *program_path, nes_settings *s)
@@ -165,14 +250,24 @@ int nes_settings_load(const char *program_path, nes_settings *s)
     s->frameskip = d.frameskip;
   if (s->fps_counter > 1)
     s->fps_counter = d.fps_counter;
-  if (s->bluetooth > 1)
+  if (s->bluetooth > 1 || s->bluetooth_set > 1)
     s->bluetooth = d.bluetooth;
+  /* a file from before Bluetooth was on by default: its "off" was the old default, not the player's */
+  if (s->bluetooth_set != 1)
+  {
+    s->bluetooth = d.bluetooth;
+    s->bluetooth_set = 0;
+  }
+  if (!keys_valid(s))
+    nes_keys_defaults(s);
   if (s->palette > 1)
     s->palette = d.palette;
   if (s->hide_edges > 1)
     s->hide_edges = d.hide_edges;
   if (s->full_colour > 1)
     s->full_colour = d.full_colour;
+  if (s->ff_hold > 1)
+    s->ff_hold = d.ff_hold;
   return 0;
 }
 

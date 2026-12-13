@@ -1,7 +1,7 @@
 /* TI's open of an interrupt pipe sends the device CLEAR_FEATURE(ENDPOINT_HALT)
  * and gives up on the pipe when that one request gets no answer in 5 s
  * (2026-12-02). Read from the CX II's OS 6.4.0.74 code (the 512 KB capture of
- * 109c0000-10a40000, calc-logs/usbaudio-20261114b); the addresses below are
+ * 109c0000-10a40000); the addresses below are
  * that OS's.
  *
  * What the code does. usbd_setup_pipe (10a05fd8), after the controller's own
@@ -16,7 +16,7 @@
  *    IN USE) and the controller's queue head left linked;
  *  - any other endpoint (bulk) only has the host's toggle reset (10a060a0:
  *    10a07c14, the same method + 16), no request.
- * Behind the owner's hub 214b:7260 that request to the 8BitDo 2dc8:310b (a
+ * Behind a hub 214b:7260 that request to the 8BitDo 2dc8:310b (a
  * full-speed device, through the hub's transaction translator) went
  * unanswered for 5 s in 4 attaches of 7 (r13, the CX's r19 evening, Nov 26,
  * Dec 2), each time right after the device had answered other requests; on

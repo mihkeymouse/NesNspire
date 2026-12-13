@@ -50,7 +50,7 @@
 #include <string.h>
 #include "nbt_internal.h"
 
-/* ---- resampler: nspire-usbaudio-gpsp src/pcm.c's (same owner, 726d504) ---- */
+/* ---- resampler: nspire-usbaudio-gpsp src/pcm.c's (commit 726d504) ---- */
 
 void nbt_rs_init(struct nbt_resampler *r, uint32_t in_rate, uint32_t out_rate)
 {
@@ -89,7 +89,7 @@ void nbt_rs_init(struct nbt_resampler *r, uint32_t in_rate, uint32_t out_rate)
 #define RC_HOLD 120                 /* writes (2 s at 60 a second) */
 #define SPEED_MIN_MS 100            /* the window must span this much to measure */
 #define SPEED_MIN_MS_FF 40          /* (fast forward: seed the factor sooner) */
-/* bt10 (the owner's r16 run: "the audio cuts out often", trims=2121): a
+/* bt10 (a run with frequent audio dropouts, trims=2121): a
  * fill far off the target is brought back by the pitch, not by leaving a
  * frame's sound out. Beyond half the target off, a catch-up term of up to
  * 1.5% (at a whole target off and more) on top of the drift term, the
@@ -180,7 +180,7 @@ void nbt_audio_set_mode(struct nbt_audio *a, int mode)
     } else {
         /* from a pause (a menu): the speed estimate starts over; back to
          * normal speed, the factor too: a fast forward's (up to 16x) does
-         * not come back with it (bt10 review: 10 s of sped-up sound, 30
+         * not come back with it (bt10: 10 s of sped-up sound, 30
          * underruns, as it glided back 0.5% a write) */
         a->win_n = 0;
         a->ff_seeded = 0;
@@ -213,7 +213,7 @@ static uint32_t input_speed(struct nbt_audio *a, uint32_t now)
 
 static uint64_t clock_frames(const struct nbt_audio *a, uint32_t now);
 
-/* bt10 review: frames dropped from the ring's head (the oldest, not played
+/* bt10: frames dropped from the ring's head (the oldest, not played
  * yet): the media clock's late skip (a link that took nothing past the
  * backlog limit while the game wrote on: its backlog in the ring is the
  * skipped time) and a fill twice the target (the bounded trim below). The
@@ -869,7 +869,7 @@ unsigned nbt_audio_due_blocks(struct nbt_audio *a, uint32_t now, unsigned block_
         a->sent += skip;
         a->skipped += (uint32_t) skip;
         a->late++;
-        /* bt10 review: what the ring holds beyond its target is the skipped
+        /* bt10: what the ring holds beyond its target is the skipped
          * time's sound (the game wrote on while the link took nothing):
          * dropped with it, not left for the catch-up's 1.5% (a 300 ms stall
          * kept the ring at 314 ms, 155 after 10 s) */

@@ -374,7 +374,7 @@ static void go_live(struct conn *c, const uint8_t *desc, unsigned len)
                 nbt_hid_layout_has(&c->pad.hid, 0x0C, 0x224) ? ", Xbox map: View as AC Back" :
                 ", Xbox map: View as button 11");
         c->log_reports = c->bonded_now ? 6 : 0;
-        /* (2026-12-04, later) the owner: "8bitdo got way too much latency, reduce all latency". A pad now: its
+        /* (2026-12-04, later) the 8BitDo's latency was too high. A pad now: its
          * link every 7.5 ms, nothing skipped, 3 s to time out (the 8BitDo Ultimate 2 Wireless asks for 15 ms and
          * 59 events skipped). Asked once; a pad that refuses keeps its own (nbt_core logs either). Not beside
          * headphones streaming (their packets want the air time). */
@@ -1217,7 +1217,7 @@ void nbt_hid_tick(uint32_t now)
                 n_watchdog++;
                 NBT_LOG("HID %s: never got ready (%u)", who(c), c->phase);
                 if (!c->le) {
-                    /* (2026-12-04, later) the owner's DualSense, in pairing mode: "paging" for 20 s, no answer
+                    /* (2026-12-04, later) a DualSense in pairing mode: "paging" for 20 s, no answer
                      * and no page timeout (0x04) either; what BTstack had of its link then (the lines before it
                      * were lost) */
                     hci_connection_t *hc = hci_connection_for_bd_addr_and_type(c->addr, BD_ADDR_TYPE_ACL);

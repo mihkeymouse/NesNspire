@@ -960,7 +960,7 @@ static void os_cb_probe(os_xfer xfer, void *priv, unsigned status)
     probe_in_cb = 0;
 }
 
-/* (the review, 2026-11-18) The block is freed only after its callback,
+/* (2026-11-18) The block is freed only after its callback,
  * and never through its device: the hub may have left (pulled, swapped,
  * restarted) and the OS freed its device while the request was queued;
  * usbd_free_xfer reaches the controller through block + 60 alone, which is
@@ -1803,12 +1803,12 @@ static struct os_mem *take_mem(void)
  * any abort/close error, because the old pipe may still reference them. */
 /* usb: called in the USB task (detach, attach) rather than MAIN (shutdown),
  * for the trace ring. */
-/* Review F2 (2026-11-15): R10a cannot tell whether the host halt 68 ms after
+/* R10a cannot tell whether the host halt 68 ms after
  * the Switch Pro's attach followed the refused attach or the abort of its
  * just-queued OUT. So an abort of an OUT pipe with a transfer still in
  * flight is always recorded (CLOSE, arg bit 1, err the abort's status: 0
  * for success), as is a failed abort (bit 0) or close (neither bit). */
-/* (Review F2's CLOSE record for an aborted live OUT stays: its arg bit 1;
+/* (The CLOSE record for an aborted live OUT stays: its arg bit 1;
  * API 7 adds the ABORT record before it, and a CLOSE for every close.) */
 /* The port's block: its pipes retired (retire_mem) and the block given back
  * or kept; an OUT still waiting for the IN completion is dropped (never
@@ -2135,7 +2135,7 @@ static void calibrate(struct os_port *p)
 /* (2026-12-02, usbshim_halt.h) TI's open of an interrupt pipe sends the device
  * CLEAR_FEATURE(HALT) with a 5 s limit and gives the pipe up, the endpoint
  * left IN USE for good, when that one request gets no answer: the 8BitDo
- * 2dc8:310b behind the owner's hub 214b:7260 in 4 attaches of 7 (r13, the
+ * 2dc8:310b behind a hub 214b:7260 in 4 attaches of 7 (r13, the
  * CX's r19 evening, Nov 26: "in_open ep84: OS 12 timed out", then "OS 8
  * busy"; Dec 2 the same), never on the adapter's own port. The OS configured
  * the device for this attach moments before (its toggles at DATA0): the
@@ -2224,7 +2224,7 @@ static void open_out(struct os_port *p, uint8_t ep)
     if (!m->out_xfer) {
         /* Nothing was queued on it: no abort needed. A close that says no is
          * counted (note_close: shutdown then keeps the buffers, attach takes
-         * no more pads) and traced, as every other close (review F6; API 7:
+         * no more pads) and traced, as every other close (API 7:
          * every close is recorded). */
         unsigned c = ST(api.close_pipe(m->out_pipe));
         note_close(c);
@@ -2535,7 +2535,7 @@ fail:
          * (or shutdown), as a live pad's are. The core claim is kept, so
          * its id can't be reused while this device_t stays bound. */
         p->st = P_QUIET;
-        usbpad_port_quiet(port);    /* its class line in the diag (review F5) */
+        usbpad_port_quiet(port);    /* its class line in the diag */
         info.quiet_attaches++;
         info.quiet_step = fail_step;
         info.quiet_err = info.attach_err;
@@ -2569,7 +2569,7 @@ static int os_cb_detach(device_t self)
         if ((p->st == P_OPEN || p->st == P_QUIET) && p->self == self) {
             if (p->dev == probe_dev)
                 probe_dev = NULL;
-            /* arg (review F2): bit 0 quiet, bit 1 an OUT still in flight
+            /* arg: bit 0 quiet, bit 1 an OUT still in flight
              * (R11w: the OS's: queued, not called back; one still waiting
              * for the IN completion is the DETACH_END's bit 2), bits 2-15
              * the polls since it was queued (capped). */
@@ -2645,7 +2645,7 @@ static int pending(void);
 
 /* usbshim_usb_status_abi() through errstr_seen(): the shim's check stops at
  * the first name that differs, so the last index asked for is the one that
- * failed (review F3, 2026-11-15). The only capture is CX II OS 6.4.0.74's
+ * failed. The only capture is CX II OS 6.4.0.74's
  * table (bounded, 0..20): on another OS a name that differs, or a pointer
  * that is NULL or outside RAM, is recorded (abi_bad, abi_got) and never
  * read past; the diag's status_abi line says which, so a CX or OS 6.2 run
@@ -2934,7 +2934,7 @@ static void os_shutdown(void)
  * or stops sending), or the port is failed (usbpad_port_fail). Either way
  * the event is USBPAD_EV_FAILED (usbpad_port_stalled), not UNSUPPORTED.
  * Replugging the pad starts over. */
-/* The OUT half, for OPEN and QUIET ports alike (review F4, 2026-11-15): a
+/* The OUT half, for OPEN and QUIET ports alike: a
  * quiet pad's OUT that never completes would otherwise ask for OS time every
  * poll until unplug. out_failed only stops the asking (a quiet port sends
  * nothing more anyway); the transfer itself stays the OS's until detach or
@@ -3041,7 +3041,7 @@ static int os_poll(void)
         /* ...or a device offered at device level waits to be judged (it is
          * not a calculator: device_probe() skips TI). Without this, a pad
          * refused while Link looks (SEAM1: 36 s) had no notice until the
-         * flag dropped (match-fix review F4). */
+         * flag dropped. */
         if (i == USBPAD_MAX_PORTS && !(probe_dev && probe_judge && !probe_saw_iface && !probe_told)) {
             activity = 0;
             busy_left = 0;
@@ -3119,7 +3119,7 @@ static int os_poll(void)
              * program gave no probe at all. A probe that can't tell (-1:
              * a CX whose controller is clock-gated, the host end of a
              * link cable) would raise a bogus hint at every launch
-             * (gpSP's review, 2026-11-08). */
+             * (2026-11-08). */
             if (!offered && (probe == 1 || !usbpad_prog_hooks.port_probe))
                 usbpad_notice(USBPAD_EV_REPLUG_NEEDED, USBPAD_KIND_NONE, 0, 0);
         }

@@ -10,7 +10,7 @@ void nbt_gap_reset_discovery(void)
 
 #ifdef ENABLE_CLASSIC
 /* (2026-12-05) a page of a Classic device out (a Create Connection sent, its Connection Complete still to come):
- * a Realtek controller may hold its answer to Inquiry Cancel until the page ends (DEVNOTES Nov 22 freeze3) */
+ * a Realtek controller may hold its answer to Inquiry Cancel until the page ends (the Nov 22 freeze) */
 int nbt_classic_page_out(void)
 {
     btstack_linked_item_t *it;
@@ -43,7 +43,7 @@ int nbt_classic_page_out(void)
  * the refusal for the end of the connect (LE_CONNECTING_IDLE), and the first
  * one is left running in the controller with nothing to cancel it: every later
  * LE Create Connection is refused too, the whitelist's as well, until the
- * dongle restarts. The owner's CX II on Dec 5 (3a201f3, gpsp_bt_live.txt.tns):
+ * dongle restarts. A CX II on Dec 5 (3a201f3, gpsp_bt_live.txt.tns):
  * a paired 8BitDo picked at 39.886 s, "LE: connect refused by the dongle 0x0C"
  * from then on, "radio busy, try again" on the screen.
  *

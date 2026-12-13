@@ -54,8 +54,11 @@ run() {
         echo "frontend: $name: the device calls"; grep "devices:" $B/$name.out; bad=1
     fi
 }
+have() {   # have NAME FILE-PATTERN: a file of the case's files folder (My Documents/zNesNspire_files)
+    compgen -G "$B/calc-$1/zNesNspire_files/$2" > /dev/null || { echo "frontend: $1: no file $2 on the calculator's side"; ls $B/calc-$1/zNesNspire_files; bad=1; }
+}
 expect() {   # expect NAME WORDS: a line of the case's output or its log
-    if ! grep -q -- "$2" $B/$1.out $B/calc-$1/InfoNES.log 2>/dev/null; then echo "frontend: $1: no '$2'"; bad=1; fi
+    if ! grep -q -- "$2" $B/$1.out $B/calc-$1/zNesNspire_files/InfoNES.log 2>/dev/null; then echo "frontend: $1: no '$2'"; bad=1; fi
 }
 
 # The list, a game, its menu, a save, play on, the state back from the menu, quit from the menu.
@@ -66,23 +69,52 @@ run play-l landscape 300 "200:=l-list,$GAME,8000:=l-game,9000:MENU,9100:-,9600:=
 expect play-l "ROM loaded"
 run play-p portrait 300 "200:=p-list,$GAME,8000:=p-game,9000:MENU,9100:-,9600:=p-menu,9700:RIGHT,9800:-,10100:ENTER,10200:-,11000:=p-saved,13000:MENU,13100:-,13500:RIGHT,13600:-,13800:RIGHT,13900:-,14300:ENTER,14400:-,15000:=p-loaded,16000:HOME"
 
-# The keys outside the menu: S saves, L loads, P changes the palette, tab fast forwards; then the menu's
+# The keys outside the menu: S saves, L loads, P changes the palette, tab turns fast forward on and off; then the menu's
 # settings (left of SAVES in the top row: up, left, down, ...) are left alone; GAMES goes back to the list and
 # the other game starts; On leaves.
-run keys landscape 300 "500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,7000:RIGHT+S,7100:RIGHT,7500:=k-saved,9000:L,9100:-,9500:=k-loaded,10000:P,10100:-,10500:=k-ntsc,11000:TAB,13000:-,13500:=k-after-ff,14000:HOME"
+run keys landscape 300 "500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,7000:RIGHT+S,7100:RIGHT,7500:=k-saved,9000:L,9100:-,9500:=k-loaded,10000:P,10100:-,10500:=k-ntsc,11000:TAB,11100:-,13000:TAB,13100:-,13500:=k-after-ff,14000:HOME"
+expect keys "Fast forward on"
+expect keys "Fast forward off"
 expect keys "Shutdown rc=0"
+
+# The files folder (My Documents/zNesNspire_files; My Documents is the program's folder here). An earlier build's
+# files: a state and a save beside the game, the log beside the program, the device layer's folder nesnspire_files
+# with a log and Bluetooth's pairings. All move in at the start (the old log goes on), the OS's list is read again
+# at the exit; the dongle's firmware, which NesNspire's bt/ hasn't, is copied from gpSP's. The next start moves
+# nothing and leaves the OS's list alone.
+mv_d=$B/calc-move-in
+rm -rf $mv_d; mkdir -p $mv_d/nesnspire_files/bt $mv_d/zgpSP_files/bt
+cp "$ROMS/smb.nes" $mv_d/Mario.nes.tns; head -c 300000 /dev/urandom > $mv_d/NesNspire.tns
+cp $B/calc-play-l/zNesNspire_files/Mario.nes.st1.tns $mv_d/Mario.nes.st1.tns
+echo save > $mv_d/Mario.nes.srm; echo "an old log line" > $mv_d/InfoNES.log
+echo pads > $mv_d/nesnspire_files/nesnspire_pads.txt.tns; echo keys > $mv_d/nesnspire_files/bt/bt_keys.dat.tns
+echo firmware > $mv_d/zgpSP_files/bt/rtl8761bu_fw.bin.tns; echo gpsp-keys > $mv_d/zgpSP_files/bt/bt_keys.dat.tns
+KEEP=1 run move-in landscape 300 "500:ENTER,600:-,3000:HOME"
+expect move-in "Files folder: 5 file(s) of earlier builds moved in"
+expect move-in "firmware copied from gpSP's folder (1 file(s))"
+expect move-in "an old log line"
+expect move-in "OS file list refreshed"
+for f in Mario.nes.st1.tns Mario.nes.srm InfoNES.log nesnspire_pads.txt.tns bt/bt_keys.dat.tns bt/rtl8761bu_fw.bin.tns; do have move-in $f; done
+[ "$(cat $mv_d/zNesNspire_files/bt/bt_keys.dat.tns)" = keys ] || { echo "frontend: move-in: gpSP's pairings came over"; bad=1; }
+for f in Mario.nes.st1.tns Mario.nes.srm InfoNES.log nesnspire_files; do
+    [ -e $mv_d/$f ] && { echo "frontend: move-in: $f is still beside the program"; bad=1; }
+done
+KEEP=1 run move-in landscape 300 "500:ENTER,600:-,3000:HOME"
+grep -q "OS file list refreshed" $B/move-in.out && { echo "frontend: move-in: the second start refreshed the OS's list"; bad=1; }
+[ "$(grep -c "moved in" $mv_d/zNesNspire_files/InfoNES.log)" = 1 ] || { echo "frontend: move-in: the second start moved files in"; bad=1; }
 
 # A calculator too slow for 60 pictures (a drawn frame costs 1.4 frames' time): the pacer leaves pictures out and
 # the game keeps its speed; with the fps counter on (SETTINGS) the readout is on the picture.
 run slow portrait 760 "500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,9000:=s-game,12000:HOME"
 
-# The menu's settings. SETTINGS' tiles: VOLUME, SCREEN SIZE, FRAMESKIP / FPS COUNTER, PALETTE, EDGES / KEYS,
-# RESET GAME, ABOUT. From the open menu: up (the top row), left (SETTINGS), down (VOLUME).
-# SCREEN SIZE to ORIGINAL, FPS COUNTER on, EDGES hidden; back in the game the picture is 256 wide between black
-# borders with the readout over the left one; S's message goes over the border too and both leave it black
-# again; then FIT.
+# The menu's settings. SETTINGS' tiles (gpSP 2.0's): VOLUME, SCREEN SIZE, FPS COUNTER / PALETTE, KEYS,
+# CONTROLLER / MORE; MORE's: FRAMESKIP, EDGES, RESET GAME / ABOUT. From the open menu: up (the top row), left
+# (SETTINGS), down (VOLUME).
+# SCREEN SIZE to ORIGINAL, FPS COUNTER on, then on MORE (left, left, down, down) EDGES hidden; back in the game the
+# picture is 256 wide between black borders with the readout over the left one; S's message goes over the border
+# too and both leave it black again; then FIT.
 TO_SETTINGS="9000:MENU,9100:-,9500:UP,9600:-,9800:LEFT,9900:-,10100:DOWN,10200:-"
-SET="$TO_SETTINGS,10400:RIGHT,10500:-,10700:ENTER,10800:-,11000:DOWN,11100:-,11300:LEFT,11400:-,11600:ENTER,11700:-,11900:RIGHT,12000:-,12200:RIGHT,12300:-,12500:ENTER,12600:-,12800:=X-settings,13000:ESC,13100:-,13300:ESC,13400:-"
+SET="$TO_SETTINGS,10400:RIGHT,10500:-,10700:ENTER,10800:-,11000:RIGHT,11100:-,11300:ENTER,11400:-,11600:LEFT,11700:-,11900:LEFT,12000:-,12200:DOWN,12300:-,12500:DOWN,12600:-,12800:ENTER,12900:-,13100:RIGHT,13200:-,13400:ENTER,13500:-,13700:=X-settings,13800:ESC,13900:-,14100:ESC,14200:-,14400:ESC,14500:-"
 REST="15000:=X-original,15500:S,15600:-,16000:=X-original-saved,21000:=X-original-after,22000:MENU,22100:-,22500:UP,22600:-,22800:LEFT,22900:-,23100:DOWN,23200:-,23400:RIGHT,23500:-,23700:ENTER,23800:-,24000:ESC,24100:-,24300:ESC,24400:-,25500:=X-fit,26000:HOME"
 START="500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT"
 run sizes-l landscape 300 "$START,${SET//X/zl},${REST//X/zl}"
@@ -90,21 +122,53 @@ run sizes-p portrait 300 "$START,${SET//X/zp},${REST//X/zp}"
 # the settings were kept in the program's file: a second start of the same folder has them (FIT, counter on)
 KEEP=1 run sizes-p portrait 300 "$START,9000:=zp-again,9500:HOME"
 
-# KEYS and ABOUT (down twice from VOLUME: KEYS; right twice: ABOUT), RESET GAME (asks; any arrow picks RESET)
-run pages landscape 300 "$START,$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:ENTER,11100:-,11400:=m-keys,11500:ESC,11600:-,11800:RIGHT,11900:-,12100:RIGHT,12200:-,12400:ENTER,12500:-,12800:=m-about,12900:ESC,13000:-,13200:LEFT,13300:-,13500:ENTER,13600:-,13900:=m-reset-ask,14000:RIGHT,14100:-,14300:ENTER,14400:-,16500:=m-after-reset,17000:HOME"
+# KEYS (down, right from VOLUME), CONTROLLER (right), then MORE (left twice, down): ABOUT (left: its last tile),
+# RESET GAME (left; asks; any arrow picks RESET)
+run pages landscape 300 "$START,$TO_SETTINGS,10400:DOWN,10500:-,10700:RIGHT,10800:-,11000:ENTER,11100:-,11400:=m-keys,11500:ESC,11600:-,11800:RIGHT,11900:-,12100:ENTER,12200:-,12500:=m-controller,12600:ESC,12700:-,12900:LEFT,13000:-,13200:LEFT,13300:-,13500:DOWN,13600:-,13800:ENTER,13900:-,14100:LEFT,14200:-,14400:ENTER,14500:-,14800:=m-about,14900:ESC,15000:-,15200:LEFT,15300:-,15500:ENTER,15600:-,15900:=m-reset-ask,16000:RIGHT,16100:-,16300:ENTER,16400:-,18500:=m-after-reset,19000:HOME"
+
+# KEYS changes a key: A (down four times from UP) is K alone; the setting is kept, and in the next start K jumps
+# and ctrl doesn't. The pictures: K's jump is ctrl's in a folder as NesNspire comes; ctrl there is no jump.
+REBIND="$TO_SETTINGS,10400:DOWN,10500:-,10700:RIGHT,10800:-,11000:ENTER,11100:-,11300:DOWN,11400:-,11600:DOWN,11700:-,11900:DOWN,12000:-,12200:DOWN,12300:-,12500:ENTER,12600:-,12800:K,12900:-,13200:=r-keys,13400:ESC,13500:-,13700:ESC,13800:-,14000:ESC,14100:-,15000:HOME"
+JUMP="500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,6000:RIGHT+X,6400:RIGHT,8000:=Y,8500:HOME"
+run rebind landscape 300 "$START,$REBIND"
+KEEP=1 run rebind landscape 300 "$(J=${JUMP//X/K}; echo ${J//Y/r-k-jump})"
+KEEP=1 run rebind landscape 300 "$(J=${JUMP//X/CTRL}; echo ${J//Y/r-ctrl})"
+run rebind-ref landscape 300 "$(J=${JUMP//X/CTRL}; echo ${J//Y/r-ref-jump})"
+run rebind-ref landscape 300 "$(J=${JUMP//X/D}; echo ${J//Y/r-ref-none})"
+cmp -s $OUT/r-k-jump.ppm $OUT/r-ref-jump.ppm || { echo "frontend: rebind: K set as A doesn't jump as ctrl did"; bad=1; }
+cmp -s $OUT/r-ctrl.ppm $OUT/r-ref-none.ppm || { echo "frontend: rebind: ctrl still does something after A became K"; bad=1; }
+cmp -s $OUT/r-ref-jump.ppm $OUT/r-ref-none.ppm && { echo "frontend: rebind: the jump makes no difference to the picture: the case tells nothing"; bad=1; }
 
 # GAMES: back to the list (enter still down as it opens must not start a game), the other game, QUIT leaves.
 run games landscape 300 "$START,9000:MENU,9100:-,9500:UP,9600:-,9800:RIGHT,9900:-,10100:ENTER,10600:-,11000:=g-list,11200:DOWN,11300:-,11500:ENTER,11600:-,16000:ENTER,16100:-,19000:=g-mario3,20000:MENU,20100:-,20500:UP,20600:-,20800:RIGHT,20900:-,21100:RIGHT,21200:-,21400:=g-quit,21500:ENTER,21600:-"
 expect games "ROM selected: .*Mario3.nes.tns"
 
 # A slow calculator with the counter on (the settings of sizes-p's folder are not this one's: set here)
-run slow-fps portrait 760 "$START,$TO_SETTINGS,10400:DOWN,10500:-,10700:ENTER,10800:-,11000:ESC,11100:-,11300:ESC,11400:-,16000:=s-fps,17000:HOME"
+run slow-fps portrait 760 "$START,$TO_SETTINGS,10400:RIGHT,10500:-,10700:RIGHT,10800:-,11000:ENTER,11100:-,11300:ESC,11400:-,11600:ESC,11700:-,16000:=s-fps,17000:HOME"
+
+# Fast forward (F, or tab): a press turns it on, the next off; Settings > More > FAST FORWARD (third: down twice
+# from VOLUME, enter, right twice) makes it Hold: on while held. Hold mode with F held from 15 s to 16.5 s plays
+# as Toggle mode with F pressed at 15 s and at 16.5 s; Hold mode with the two presses alone is another picture.
+# (Each run goes through the same menu at the same times: enter on the tile, then enter again (back to Toggle)
+# or left (Hold kept).)
+FF_MENU="9000:MENU,9100:-,9500:UP,9600:-,9800:LEFT,9900:-,10100:DOWN,10200:-,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:ENTER,11100:-,11300:RIGHT,11400:-,11600:RIGHT,11700:-,11900:ENTER,12000:-"
+FF_OUT="12500:ESC,12600:-,12800:ESC,12900:-,13100:ESC,13200:-"
+FF_TAPS="15000:F,15100:-,16500:F,16600:-"
+run ff-hold landscape 300 "$START,$FF_MENU,12100:=ff-tile,12200:LEFT,12300:-,$FF_OUT,15000:F,16500:-,19000:=ff-hold,19500:HOME"
+expect ff-hold "devices: fast forward frames [1-9]"
+run ff-toggle landscape 300 "$START,$FF_MENU,12200:ENTER,12300:-,$FF_OUT,$FF_TAPS,19000:=ff-toggle,19500:HOME"
+expect ff-toggle "Fast forward on"
+expect ff-toggle "Fast forward off"
+run ff-hold-taps landscape 300 "$START,$FF_MENU,12200:LEFT,12300:-,$FF_OUT,$FF_TAPS,19000:=ff-hold-taps,19500:HOME"
+grep -q "Fast forward on" $B/ff-hold-taps.out $B/calc-ff-hold-taps/zNesNspire_files/InfoNES.log && { echo "frontend: ff-hold-taps: a press toggled fast forward in Hold mode"; bad=1; }
+cmp -s $OUT/ff-hold.ppm $OUT/ff-toggle.ppm || { echo "frontend: fast forward: F held in Hold mode is not F pressed twice in Toggle mode"; bad=1; }
+cmp -s $OUT/ff-hold.ppm $OUT/ff-hold-taps.ppm && { echo "frontend: fast forward: in Hold mode two presses did what holding did"; bad=1; }
 
 # USB sound (fake_devices.c's pretend adapter). Mario with the adapter plugged in at 4 s: the chip's samples are
 # made from then on (735 a frame), not in the menu (9 to 10 s), on through fast forward (tab, 11 to 12.5 s), not
 # while the adapter is out (13 to 14 s), again after. The same keys with no adapter give the same pictures (the
 # sound chip switched on and off between frames changes nothing the game sees): compared 3 s after each message.
-SOUND="$START,8000:=X-play,9000:MENU,9100:-,9500:=X-menu,10000:ESC,10100:-,11000:RIGHT+TAB,12500:RIGHT,13500:-,17500:=X-end,18000:HOME"
+SOUND="$START,8000:=X-play,9000:MENU,9100:-,9500:=X-menu,10000:ESC,10100:-,11000:RIGHT+TAB,11100:RIGHT,12500:RIGHT+TAB,12600:RIGHT,13500:-,17500:=X-end,18000:HOME"
 FAKE_DEVICES="4000:audio,13000:noaudio,14000:audio" FAKE_SOUND_OUT=$B/sound.s16 run sound landscape 300 "${SOUND//X/u}"
 run sound-none landscape 300 "${SOUND//X/v}"
 expect sound "devices: audio at 40[0-9][0-9] ms"
@@ -128,16 +192,16 @@ PY
 
 # The fast screen (fake_platform.cpp's "fast": an older CX's 8-bit frames through the LCD's palette). The same
 # keys as sound-none give the same pictures, in the game and in the menu over it; no frame changes its colours
-# while it may still be seen (the fake platform's own check). Then SETTINGS has an eleventh... a tenth tile,
-# SCREEN MODE (down three times from VOLUME): enter makes it 16-bit, the game goes on as on any landscape
-# screen, enter again and the frames are 8-bit again.
+# while it may still be seen (the fake platform's own check). Then MORE has SCREEN MODE (its third tile: down
+# twice from VOLUME, enter, right twice): enter makes it 16-bit, the game goes on as on any landscape screen,
+# enter again and the frames are 8-bit again.
 run fast fast 300 "${SOUND//X/f}"
 for shot in play menu end; do
     cmp -s $OUT/f-$shot.ppm $OUT/v-$shot.ppm || { echo "frontend: fast: the picture at '$shot' differs from the 16-bit screen's"; bad=1; }
 done
 expect fast "fast screen: 8-bit frames"
-TO_MODE="$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:DOWN,11100:-"
-run fast-mode fast 300 "$START,$TO_MODE,11300:=fm-tile,11400:ENTER,11500:-,11800:=fm-16,12000:ESC,12100:-,12300:ESC,12400:-,14000:=fm-game-16,15000:MENU,15100:-,15500:UP,15600:-,15800:LEFT,15900:-,16100:DOWN,16200:-,16400:DOWN,16500:-,16700:DOWN,16800:-,17000:DOWN,17100:-,17400:ENTER,17500:-,17800:=fm-fast,18000:ESC,18100:-,18300:ESC,18400:-,20000:=fm-game-fast,20500:HOME"
+TO_MODE="$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:ENTER,11100:-,11300:RIGHT,11400:-,11600:RIGHT,11700:-"
+run fast-mode fast 300 "$START,$TO_MODE,11900:=fm-tile,12000:ENTER,12100:-,12400:=fm-16,12600:ESC,12700:-,12900:ESC,13000:-,13200:ESC,13300:-,14000:=fm-game-16,15000:MENU,15100:-,15500:UP,15600:-,15800:LEFT,15900:-,16100:DOWN,16200:-,16400:DOWN,16500:-,16700:DOWN,16800:-,17000:ENTER,17100:-,17300:RIGHT,17400:-,17600:RIGHT,17700:-,17900:ENTER,18000:-,18300:=fm-fast,18500:ESC,18600:-,18800:ESC,18900:-,19100:ESC,19200:-,20000:=fm-game-fast,20500:HOME"
 
 # USB controllers (fake_devices.c's pretend pads). Player 1's controller does what the keypad does: the game
 # started from the title with its Start, run right, jump with the right face button; the picture at 8 s is the
@@ -155,23 +219,26 @@ expect pad "player 2's pad as the game got it: 10 20 40 80 08 04 02 00 02 01 00 
 expect pad "pauses 2; write brackets 2;"
 cmp -s $OUT/w-play.ppm $OUT/v-play.ppm || { echo "frontend: pad: the picture at 8 s differs from the keypad's"; bad=1; }
 
-# Bluetooth (fake_devices.c's made-up devices; the page and its tile are the menu's own code). Off at first: the
-# tile says so, the page is its switch alone. Enter turns it on: the list. Down to the Pro Controller (Search, the
-# connected DualSense, the controller without a name, then it), enter pairs it: it is under PAIRED and still the
-# picked line; enter again disconnects it; del asks, and the second answer forgets it. Esc: the tile says what is
-# connected. The switch is a setting: the next run starts with Bluetooth on.
-TO_BT="$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:DOWN,11100:-,11300:=b-tile,11400:ENTER,11500:-,11800:=b-off"
-BT_ON="12000:ENTER,12100:-,12600:=b-on,12700:DOWN,12800:-,13000:DOWN,13100:-,13300:DOWN,13400:-,13600:DOWN,13700:-,13900:=b-picked"
+# Bluetooth (fake_devices.c's made-up devices; the page and its tile are the menu's own code). On at first, as
+# gpSP 2.0 has it: the tile (down twice from VOLUME) says what is connected; the page, its switch and SEARCH over
+# the list. Enter on the switch turns it off (the page is its switch alone), again on. Down into the list: the
+# connected DualSense, the controller without a name, then the Pro Controller; enter pairs it: it is under PAIRED
+# and still the picked line; enter again disconnects it; del asks, and the second answer forgets it. Up three
+# times: the switch; off. Esc: the tile says Off. The switch is a setting: the next run starts with it off.
+TO_BT="$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11300:=b-tile,11400:ENTER,11500:-,11800:=b-on"
+BT_OFF_ON="12000:ENTER,12100:-,12400:=b-off,12600:ENTER,12700:-,13000:DOWN,13100:-,13300:DOWN,13400:-,13600:DOWN,13700:-,13900:=b-picked"
 BT_PAIR="14000:ENTER,14100:-,14500:=b-paired,14700:ENTER,14800:-,15100:DEL,15200:-,15500:=b-ask,15600:RIGHT,15700:-,15900:ENTER,16000:-,16400:=b-forgot"
-FAKE_BT=1 run bluetooth landscape 300 "$START,$TO_BT,$BT_ON,$BT_PAIR,16600:ESC,16700:-,17000:=b-tile-on,17200:ESC,17300:-,17500:ESC,17600:-,18500:HOME"
-expect bluetooth "devices: bt off at the start"
+BT_END="16600:UP,16700:-,16900:UP,17000:-,17200:UP,17300:-,17500:ENTER,17600:-,17900:=b-off-end,18100:ESC,18200:-,18500:=b-tile-off,18700:ESC,18800:-,19000:ESC,19100:-,20000:HOME"
+FAKE_BT=1 run bluetooth landscape 300 "$START,$TO_BT,$BT_OFF_ON,$BT_PAIR,$BT_END"
+expect bluetooth "devices: bt on at the start"
+expect bluetooth "devices: bt switch off"
 expect bluetooth "devices: bt switch on"
 expect bluetooth "devices: bt pair Pro Controller"
 expect bluetooth "devices: bt disconnect Pro Controller"
 expect bluetooth "devices: bt forget Pro Controller"
-expect bluetooth "devices: bt on at the end"
+expect bluetooth "devices: bt off at the end"
 KEEP=1 FAKE_BT=1 run bluetooth landscape 300 "$START,9000:HOME"
-expect bluetooth "devices: bt on at the start"
+expect bluetooth "devices: bt off at the start"
 
 # The USB flash drive (fake_devices.c's pretend drive: a folder on the PC, plugged in and pulled out by the
 # script; the calculator's side is gpSP's nspire_drive.c, which tests/drive.sh runs on FAT images).
@@ -189,9 +256,6 @@ drive_same() {   # nothing on the drive was written, added or removed
     ( cd "$B/drive-$1" && find . | sort && find . -type f | sort | xargs -d '\n' sha256sum ) | cmp -s - $B/drive-$1.sums ||
         { echo "frontend: $1: the drive's files are not as they were"; bad=1; }
 }
-have() {   # have NAME FILE-PATTERN: a file of the case's calculator folder
-    compgen -G "$B/calc-$1/$2" > /dev/null || { echo "frontend: $1: no file $2 on the calculator's side"; ls $B/calc-$1; bad=1; }
-}
 # The reference: Mario from the calculator, started at 4.5 s (no drive driver: the list as it always was).
 PLAY="4500:ENTER,4600:-,7500:ENTER,7600:-,9000:RIGHT"
 run drive-ref landscape 300 "$PLAY,12000:=c-play,15000:=c-later,15500:HOME"
@@ -204,7 +268,7 @@ TO_NES="300:UP,400:-,600:=X-row,700:ENTER,800:-,1000:=X-top,1100:ENTER,1200:-,15
 drive_make drive
 FAKE_DRIVE=$B/drive-drive run drive landscape 300 "200:=d-list,${TO_NES//X/d},1600:DOWN,1700:-,2200:=d-mario,$PLAY,12000:=d-play,12500:RIGHT+S,12600:RIGHT,13500:=d-saved,14000:HOME"
 expect drive "ROM selected: usb:/NES/Mario.nes$"
-expect drive "SRAM path: $B/calc-drive/Mario.nes.srm"
+expect drive "SRAM path: $B/calc-drive/zNesNspire_files/Mario.nes.srm"
 expect drive "ROM loaded"
 expect drive "drive asked [0-9]* times (0 inside a game): 2 folders listed, 3 files opened"
 have drive Mario.nes.st1.tns
@@ -320,7 +384,7 @@ for z in zip-d zip-s; do
     expect $z "ROM selected: .*Mario.zip.tns"
     expect $z "Loading details: title=Mario region=NTSC mapper=0 prg=32KB chr=8KB"
     expect $z "ROM loaded"
-    cmp -s $B/calc-$z/Mario.zip.st1.tns $B/calc-play-l/Mario.nes.st1.tns || { echo "frontend: $z: Mario.zip.st1.tns is not the plain game's state"; bad=1; }
+    cmp -s $B/calc-$z/zNesNspire_files/Mario.zip.st1.tns $B/calc-play-l/zNesNspire_files/Mario.nes.st1.tns || { echo "frontend: $z: Mario.zip.st1.tns is not the plain game's state"; bad=1; }
 done
 # The program started again on the zip's folder and on a copy of play-l's: the list says both games have a state,
 # and L, at the game's title, loads the one made from the zip in the run before as it loads the plain game's.
@@ -342,7 +406,7 @@ expect zip-save "Loading details: title=Zelda region=Unknown mapper=1 prg=128KB 
 expect zip-save "SRAM path: .*Zelda.zip.srm"
 expect zip-save "No SRAM file present"
 expect zip-save "SRAM saved"
-[ "$(stat -c %s $B/calc-zip-save/Zelda.zip.srm 2>/dev/null)" = 8192 ] || { echo "frontend: zip-save: no Zelda.zip.srm of 8192 bytes"; bad=1; }
+[ "$(stat -c %s $B/calc-zip-save/zNesNspire_files/Zelda.zip.srm 2>/dev/null)" = 8192 ] || { echo "frontend: zip-save: no Zelda.zip.srm of 8192 bytes"; bad=1; }
 KEEP=1 run zip-save landscape 300 "200:=zv-list-again,500:ENTER,600:-,4500:HOME"
 expect zip-save "SRAM loaded"
 cmp -s $OUT/zv-list.ppm $OUT/zv-list-again.ppm && { echo "frontend: zip-save: the list does not say the zip has a save"; bad=1; }
@@ -374,7 +438,7 @@ expect fds "ROM selected: .*Demo.fds.tns"
 expect fds "Loading details: title=Demo region=Unknown mapper=20"
 expect fds "No disk save taken"
 expect fds "Disk save written"
-[ -s $B/calc-fds/Demo.fds.srm ] || { echo "frontend: fds: no Demo.fds.srm after the run"; bad=1; }
+[ -s $B/calc-fds/zNesNspire_files/Demo.fds.srm ] || { echo "frontend: fds: no Demo.fds.srm after the run"; bad=1; }
 cmp -s $B/calc-fds/Demo.fds.tns $B/fds/demo.fds || { echo "frontend: fds: the .fds file was written"; bad=1; }
 cp $B/fds.out $B/fds-first.out
 KEEP=1 run fds landscape 300 "${FDSPLAY//X/fb}"
@@ -396,7 +460,7 @@ rm -rf $B/drive-fds; mkdir -p $B/drive-fds; cp $B/fds/demo.fds $B/drive-fds/Demo
 ( cd $B/drive-fds && find . | sort && find . -type f | sort | xargs -d '\n' sha256sum ) > $B/drive-fds.sums
 FAKE_DRIVE=$B/drive-fds run fds-drive landscape 300 "300:UP,400:-,700:ENTER,800:-,1200:=fd-top,1300:ENTER,1400:-,7800:=fd-game,8300:HOME"
 expect fds-drive "ROM selected: usb:/Demo.fds$"
-expect fds-drive "SRAM path: $B/calc-fds-drive/Demo.fds.srm"
+expect fds-drive "SRAM path: $B/calc-fds-drive/zNesNspire_files/Demo.fds.srm"
 expect fds-drive "Disk save written"
 have fds-drive Demo.fds.srm
 drive_same fds

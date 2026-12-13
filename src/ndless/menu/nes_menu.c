@@ -431,49 +431,59 @@ static int saves_key(int a)
   return -1;
 }
 
-/* ---- SETTINGS: tiles three across, a name over its value (r19.txt, section 3) ----
+/* ---- SETTINGS: tiles three across, a name over its value (gpSP 2.0's docs/ui/r19.txt, section 3) ----
  * A setting with up to four values: enter is the next value (one press: no edit state). A range (more than
  * four): enter puts the value between < >, left / right change it (stopping at the ends), enter keeps it, esc
- * puts it back. A tile that only opens something is its name alone. */
+ * puts it back. A tile that only opens something is its name alone. As gpSP 2.0 has them: the settings changed
+ * most and the pages (KEYS, CONTROLLER, BLUETOOTH) on Settings itself, the rest on a page behind its last tile,
+ * MORE. Neither scrolls. */
 
-enum { SET_DISK, SET_VOLUME, SET_SCREEN, SET_FRAMESKIP, SET_FPS, SET_PALETTE, SET_EDGES, SET_KEYS, SET_RESET,
-       SET_ABOUT, SET_BLUETOOTH, SET_MODE, SETS };
-/* (the Disk tile only for a Disk System game, the Bluetooth tile only with a host that has Bluetooth, the Screen
- * mode tile only on a calculator with the fast screen: nine tiles without any, three rows. A tile's place among
- * those shown is not its number: set_at gives the number.) */
-static int set_shown(int i)
-{
-  return i == SET_DISK ? host && host->disk_sides > 0 && host->disk_side && host->disk_insert :
-         i == SET_BLUETOOTH ? host && host->bluetooth != NULL : i == SET_MODE ? host && host->fast_screen : 1;
-}
-static int set_count(void)
-{
-  int i, n = 0;
-  for (i = 0; i < SETS; i++)
-    n += set_shown(i);
-  return n;
-}
-static int set_at(int place)
-{
-  int i;
-  for (i = 0; i < SETS; i++)
-    if (set_shown(i) && place-- == 0)
-      return i;
-  return SET_VOLUME;
-}
-#define SET_COUNT set_count()
-#define CYCLE_MAX 4
+enum { SET_DISK, SET_VOLUME, SET_SCREEN, SET_FPS, SET_PALETTE, SET_KEYS, SET_CONTROLLER, SET_BLUETOOTH, SET_MORE,
+       SET_FRAMESKIP, SET_EDGES, SET_MODE, SET_FF, SET_RESET, SET_ABOUT, SETS };
+enum { PAGE_SETTINGS, PAGE_MORE };
+#define TILES_LEAVE (-2)   /* (tiles_key: esc on MORE's tiles, back to Settings) */
 
 static const struct
 {
   const char *name;
   uint8_t values;         /* how many values it has; 0: it opens something */
+  uint8_t page;           /* Settings itself, or MORE */
 } sets[SETS] = {
-  { "Disk", 0 }, { "Volume", 21 }, { "Screen size", 3 }, { "Frameskip", 5 }, { "FPS counter", 2 }, { "Palette", 2 },
-  { "Edges", 2 }, { "Keys", 0 }, { "Reset game", 0 }, { "About", 0 }, { "Bluetooth", 0 }, { "Screen mode", 2 },
+  { "Disk", 0, PAGE_SETTINGS }, { "Volume", 21, PAGE_SETTINGS }, { "Screen size", 3, PAGE_SETTINGS },
+  { "FPS counter", 2, PAGE_SETTINGS }, { "Palette", 2, PAGE_SETTINGS }, { "Keys", 0, PAGE_SETTINGS },
+  { "Controller", 0, PAGE_SETTINGS }, { "Bluetooth", 0, PAGE_SETTINGS }, { "More", 0, PAGE_SETTINGS },
+  { "Frameskip", 5, PAGE_MORE }, { "Edges", 2, PAGE_MORE }, { "Screen mode", 2, PAGE_MORE },
+  { "Fast forward", 2, PAGE_MORE }, { "Reset game", 0, PAGE_MORE }, { "About", 0, PAGE_MORE },
 };
 
-static int set_picked, editing;
+/* (the Disk tile only for a Disk System game, the Bluetooth tile only with a host that has Bluetooth, the Screen
+ * mode tile only on a calculator with the fast screen. A tile's place among those shown is not its number: set_at
+ * gives the number.) */
+static int set_shown(int page, int i)
+{
+  if (sets[i].page != page)
+    return 0;
+  return i == SET_DISK ? host && host->disk_sides > 0 && host->disk_side && host->disk_insert :
+         i == SET_BLUETOOTH ? host && host->bluetooth != NULL : i == SET_MODE ? host && host->fast_screen : 1;
+}
+static int set_count(int page)
+{
+  int i, n = 0;
+  for (i = 0; i < SETS; i++)
+    n += set_shown(page, i);
+  return n;
+}
+static int set_at(int page, int place)
+{
+  int i;
+  for (i = 0; i < SETS; i++)
+    if (set_shown(page, i) && place-- == 0)
+      return i;
+  return page == PAGE_MORE ? SET_FRAMESKIP : SET_VOLUME;
+}
+#define CYCLE_MAX 4
+
+static int set_picked, more_picked, editing;
 static uint8_t edit_from;
 
 static uint8_t *set_value(int i)
@@ -488,6 +498,7 @@ static uint8_t *set_value(int i)
     case SET_PALETTE: return &s->palette;
     case SET_EDGES: return &s->hide_edges;
     case SET_MODE: return &s->full_colour;
+    case SET_FF: return &s->ff_hold;
     default: return NULL;
   }
 }
@@ -535,6 +546,7 @@ static void set_text(int i, char *out, size_t size)
     case SET_PALETTE: snprintf(out, size, "%s", v ? "NTSC" : "Default"); break;
     case SET_EDGES: snprintf(out, size, "%s", v ? "Hidden" : "Shown"); break;
     case SET_MODE: snprintf(out, size, "%s", v ? "16-bit" : "Fast"); break;
+    case SET_FF: snprintf(out, size, "%s", v ? "Hold" : "Toggle"); break;
   }
 }
 
@@ -556,11 +568,14 @@ static const char *set_help(int i)
     case SET_FRAMESKIP: return skip[v < 5 ? v : 0];
     case SET_PALETTE: return v ? "The colours of an NTSC television." : "InfoNES's own colours.";
     case SET_EDGES: return v ? "Hides the top and bottom 8 lines, as a TV did." : "All 240 lines, the top and bottom 8 too.";
-    case SET_KEYS: return host && host->keys_status ? host->keys_status() : NULL;
+    case SET_KEYS: return "What each key and button does.";
+    case SET_CONTROLLER: return host && host->keys_status ? host->keys_status() : NULL;
     case SET_RESET: return "Starts the game again from its first screen.";
     case SET_DISK: return "Enter: next side. Auto when the game asks.";
     case SET_BLUETOOTH: return "Controllers and headphones by a USB dongle.";
     case SET_MODE: return v ? "The picture as the menu is drawn. Slower." : "The screen's 8-bit mode. Faster.";
+    case SET_MORE: return "Frameskip, edges, fast forward, reset, about.";
+    case SET_FF: return v ? "Fast forward while its key is held." : "Its key turns fast forward on, then off.";
     default: return NULL;
   }
 }
@@ -571,7 +586,8 @@ static void set_changed(void)
     host->settings_changed(host->settings);
 }
 
-static void settings_draw(void)
+/* Settings itself (its tiles under the top row) or MORE (a page of its own). */
+static void tiles_draw(int page, int picked)
 {
   static struct ui_settings_view v;
   int i;
@@ -580,65 +596,275 @@ static void settings_draw(void)
   v.nav = nav_names;
   v.nav_count = WORDS;
   v.nav_on = WORD_SETTINGS;
-  v.nav_focus = on_row;
-  v.count = SET_COUNT;
-  v.picked = on_row ? -1 : set_picked;
+  v.nav_focus = page == PAGE_SETTINGS && on_row;
+  v.count = set_count(page);
+  v.picked = v.nav_focus ? -1 : picked;
   v.editing = editing;
   v.status = status;
-  v.help = on_row ? NULL : set_help(set_at(set_picked));
+  v.help = v.nav_focus ? NULL : set_help(set_at(page, picked));
   v.picked_ms = ms_since(moved_at);
+  if (page == PAGE_MORE)
+  {
+    v.from = "Settings";
+    v.title = "More";
+    v.name = "More";
+  }
   for (i = 0; i < v.count; i++)
   {
-    v.tiles[i].name = sets[set_at(i)].name;
-    set_text(set_at(i), v.tiles[i].value, sizeof(v.tiles[i].value));
+    v.tiles[i].name = sets[set_at(page, i)].name;
+    set_text(set_at(page, i), v.tiles[i].value, sizeof(v.tiles[i].value));
   }
   ui_settings_draw(&v);
 }
 
-/* Settings > Keys: the buttons and their keys; up and down move along the list (the picked line's key is the
- * block on the keypad), esc goes back. The keys are fixed: nothing is set here. */
-static const struct ui_control_row key_rows[] = {
-  { "Up", UI_ARROW_U, NULL, 103, 0, UI_ARROW_U " / 8", 0 },
-  { "Down", UI_ARROW_D, NULL, 101, 0, UI_ARROW_D " / 2", 1 },
-  { "Left", UI_ARROW_L, NULL, 40, 0, UI_ARROW_L " / 4", 2 },
-  { "Right", UI_ARROW_R, NULL, 36, 0, UI_ARROW_R " / 6", 3 },
-  { "A", "A", NULL, 122, 0, "ctrl", -1 },
-  { "B", "B", NULL, 121, 0, "shift", -1 },
-  { "Start", "START", "ST", 2, 0, "enter", -1 },
-  { "Select", "SEL", NULL, 104, 0, "esc", -1 },
-  { "Menu", "MENU", NULL, 102, 0, "menu", -1 },
+static void settings_draw(void)
+{
+  tiles_draw(PAGE_SETTINGS, set_picked);
+}
+
+/* ---- Settings > Keys: what each key and button does, and changing it (gpSP's Keys page, nspire_controls.c) ----
+ * A line each thing a key can do: the NES's buttons, then the hotkeys, then RESET KEYS. Enter, then a key: that
+ * key is the line's (its only one); tab, then a key: a key more (two at the most); del: none. A key another line
+ * has: asked first, and that line loses it. With a controller in, left and right switch to its buttons (the same
+ * lines, set the same way) and back. Esc while a key is waited for: nothing changes (esc itself can't be set).
+ * The menu always keeps a key on the calculator. The menus' own keys (the arrows, enter, esc) don't change. */
+
+#define KEY_ESC 104            /* (the keypad's numbers: nes_platform.h's PK_ESC) */
+#define KEY_MENU 102
+
+static const struct
+{
+  const char *name, *mark, *mark_short;
+} act_rows[NES_ACTIONS] = {
+  { "Up", UI_ARROW_U, NULL }, { "Down", UI_ARROW_D, NULL }, { "Left", UI_ARROW_L, NULL },
+  { "Right", UI_ARROW_R, NULL }, { "A", "A", NULL }, { "B", "B", NULL }, { "Start", "START", "ST" },
+  { "Select", "SEL", "SE" }, { "Turbo A", "TA", NULL }, { "Turbo B", "TB", NULL }, { "Menu", "MENU", "MN" },
+  { "Fast forward", "FF", NULL }, { "Save state", "SAVE", "SV" }, { "Load state", "LOAD", "LD" },
+  { "Palette", "PAL", "P" }, { "FPS counter", "FPS", "F" }, { "Quit", "QUIT", "Q" },
 };
-#define KEY_ROWS ((int)(sizeof(key_rows) / sizeof(key_rows[0])))
+
+static struct ui_control_row key_rows[NES_ACTIONS];
+static char key_texts[NES_ACTIONS][32];
+
+static uint8_t *slots_of(int pad, int action)
+{
+  return pad ? host->settings->pad[action] : host->settings->keys[action];
+}
+
+static const char *slot_name(int pad, int k)
+{
+  const char *n = pad ? nes_pad_name(k) : nes_key_name(k);
+  return n ? n : "?";
+}
+
+static void keys_fill(int pad)
+{
+  int a;
+  for (a = 0; a < NES_ACTIONS; a++)
+  {
+    struct ui_control_row *r = &key_rows[a];
+    const uint8_t *s = slots_of(pad, a);
+    r->name = act_rows[a].name;
+    r->mark = act_rows[a].mark;
+    r->mark_short = act_rows[a].mark_short;
+    r->key = pad ? 0 : s[0];
+    r->key2 = pad ? 0 : s[1];
+    if (s[0] && s[1])
+      snprintf(key_texts[a], sizeof(key_texts[a]), "%s / %s", slot_name(pad, s[0]), slot_name(pad, s[1]));
+    else if (s[0] || s[1])
+      snprintf(key_texts[a], sizeof(key_texts[a]), "%s", slot_name(pad, s[0] ? s[0] : s[1]));
+    else
+      key_texts[a][0] = 0;
+    r->key_text = key_texts[a];
+  }
+}
+
+/* The line that has key k (in the calculator's view or the controller's), but except; -1 none. */
+static int key_owner(int pad, int k, int except)
+{
+  int a, s;
+  for (a = 0; a < NES_ACTIONS; a++)
+    for (s = 0; s < NES_KEY_SLOTS; s++)
+      if (a != except && slots_of(pad, a)[s] == k)
+        return a;
+  return -1;
+}
+
+static int key_count(int pad, int action)
+{
+  const uint8_t *s = slots_of(pad, action);
+  return (s[0] != 0) + (s[1] != 0);
+}
+
+static void key_drop(int pad, int action, int k)
+{
+  uint8_t *s = slots_of(pad, action);
+  if (s[1] == k)
+    s[1] = 0;
+  if (s[0] == k)
+  {
+    s[0] = s[1];
+    s[1] = 0;
+  }
+}
+
+/* Waits for the key (or the controller's button) for the picked line: it, or 0 for esc (nothing changes). */
+static int key_capture(struct ui_controls_view *v, int pad, int action)
+{
+  char band[64];
+
+  snprintf(band, sizeof(band), pad ? "Press a button for %s" : "Press a key for %s", act_rows[action].name);
+  v->capturing = 1;
+  v->band = band;
+  for (;;)
+  {
+    int k, b;
+    ui_controls_draw(v);
+    wait_frame();
+    keys_poll();
+    k = menu_port_key_new();
+    b = menu_port_pad_new();
+    if (k == KEY_ESC)
+      k = 0;
+    else if (!pad && k)
+      ;
+    else if (pad && b)
+      k = b;
+    else
+    {
+      /* the other kind: said, and the wait goes on */
+      if (k || b)
+        snprintf(band, sizeof(band), pad ? "Use a button on the controller" : "Use a key on the calculator");
+      continue;
+    }
+    v->capturing = 0;
+    v->band = NULL;
+    /* (the key taken may be one of the menu's too, an arrow: it does nothing here until it is let go) */
+    for (b = 0; b < MK_COUNT; b++)
+      stale[b] = (uint8_t)(menu_port_down(b) != 0);
+    return k;
+  }
+}
+
+/* Key k for the line: its only one (add 0), or one more (add 1). A key another line has: asked first. */
+static void key_set(int pad, int action, int k, int add)
+{
+  uint8_t *s = slots_of(pad, action);
+  int other = key_owner(pad, k, action);
+
+  if (other >= 0)
+  {
+    char title[48], text[96], use[32];
+    if (!pad && other == NES_ACT_MENU && key_count(0, NES_ACT_MENU) == 1)
+    {
+      snprintf(status, sizeof(status), "%s is the menu's only key.", slot_name(0, k));
+      return;
+    }
+    snprintf(title, sizeof(title), "%s is %s", slot_name(pad, k), act_rows[other].name);
+    snprintf(text, sizeof(text), "Use it for %s instead? %s loses it.", act_rows[action].name, act_rows[other].name);
+    snprintf(use, sizeof(use), "Use for %s", act_rows[action].name);
+    if (!ask(title, text, "Keep", use))
+      return;
+    key_drop(pad, other, k);
+  }
+  if (!add)
+  {
+    s[0] = (uint8_t)k;
+    s[1] = 0;
+  }
+  else if (s[0] != k && s[1] != k)
+  {
+    if (!s[0])
+      s[0] = (uint8_t)k;
+    else
+      s[1] = (uint8_t)k;
+  }
+  set_changed();
+}
 
 static void keys_page(void)
 {
-  struct ui_controls_view v;
-  int redraw = 1;
+  static const char *const keys_calc[] = { "!enter", "Set", "tab", "Add", "del", "Clear", NULL };
+  static const char *const keys_calc_pad[] = { "!enter", "Set", "del", "Clear", UI_ARROW_L UI_ARROW_R, "Controller", NULL };
+  static const char *const keys_pad[] = { "!enter", "Set", "del", "Clear", UI_ARROW_L UI_ARROW_R, "Calculator", NULL };
+  static const char *const keys_reset[] = { "!enter", "Reset all", NULL };
+  static struct ui_controls_view v;
+  const int lines = NES_ACTIONS + 1;
+  int pad = 0, redraw = 1, had_pad = 0;
 
+  memset(&v, 0, sizeof(v));
   v.rows = key_rows;
-  v.count = KEY_ROWS;
-  v.picked = 0;
+  v.count = NES_ACTIONS;
+  v.reset_row = 1;
+  status[0] = 0;
   for (;;)
   {
-    int a;
+    const char *pad_name = menu_port_pad_name();
+    int a, tab, k;
+
+    if (!pad_name)
+      pad = 0;
+    if ((pad_name != NULL) != had_pad)
+      redraw = 1;   /* (a controller came or went: the note and the band change) */
+    had_pad = pad_name != NULL;
     if (redraw)
     {
-      v.band = v.picked < 4 ? "The touchpad's arrows, or 8 4 6 2." :
-               v.picked == KEY_ROWS - 1 ? "This menu: save, load, settings, quit." : NULL;
+      keys_fill(pad);
+      v.pad = pad;
+      v.note = pad_name ? (pad ? pad_name : "Calculator") : NULL;
+      if (v.picked < v.first)
+        v.first = v.picked;
+      if (v.picked >= v.first + UI_CONTROLS_LINES)
+        v.first = v.picked - UI_CONTROLS_LINES + 1;
+      v.band = status[0] ? status : NULL;
+      v.keys = v.picked == NES_ACTIONS ? keys_reset : !pad_name ? keys_calc : pad ? keys_pad : keys_calc_pad;
       ui_controls_draw(&v);
     }
     redraw = 0;
     wait_frame();
     a = get_input();
-    if (a == A_NONE)
+    tab = key_pressed(MK_TAB);
+    if (a == A_NONE && !tab)
       continue;
     redraw = 1;
+    status[0] = 0;
     if (a == A_UP)
-      v.picked = (v.picked + KEY_ROWS - 1) % KEY_ROWS;
+      v.picked = (v.picked + lines - 1) % lines;
     else if (a == A_DOWN)
-      v.picked = (v.picked + 1) % KEY_ROWS;
+      v.picked = (v.picked + 1) % lines;
+    else if ((a == A_LEFT || a == A_RIGHT) && pad_name)
+      pad ^= 1;
     else if (a == A_BACK || a == A_EXIT)
+    {
+      status[0] = 0;   /* (what the page said is the page's) */
       return;
+    }
+    else if (v.picked == NES_ACTIONS)
+    {
+      if (a == A_SELECT &&
+          ask("Reset all keys?", "Every key and button does what it did when NesNspire came.", "No, keep mine", "Reset"))
+      {
+        nes_keys_defaults(host->settings);
+        set_changed();
+        snprintf(status, sizeof(status), "Every key is as NesNspire came.");
+      }
+    }
+    else if (a == A_SELECT || tab)
+    {
+      if ((k = key_capture(&v, pad, v.picked)) != 0)
+        key_set(pad, v.picked, k, tab);
+    }
+    else if (a == A_CLEAR)
+    {
+      if (!pad && v.picked == NES_ACT_MENU)
+        snprintf(status, sizeof(status), "The menu keeps a key: set another instead.");
+      else if (key_count(pad, v.picked))
+      {
+        uint8_t *s = slots_of(pad, v.picked);
+        s[0] = s[1] = 0;
+        set_changed();
+      }
+    }
   }
 }
 
@@ -690,12 +916,87 @@ static void about_page(void)
   }
 }
 
-/* ---- Settings > Bluetooth (gpSP's nspire_bluetooth_page, nspire_devices.c, as a list): the switch; with it on,
- * Search, what is paired and what a search heard. Enter on a found device pairs it, on a paired one connects or
+/* A list page's picked line kept on the screen: the list under the tiles scrolls. */
+static void page_scroll(struct ui_list_page_view *v)
+{
+  int shown = ui_list_page_lines(v), at = v->picked - v->tiles;
+  if (at < 0)
+    at = 0;
+  if (at < v->first)
+    v->first = at;
+  if (at >= v->first + shown)
+    v->first = at - shown + 1;
+  if (v->first > v->count - v->tiles - shown)
+    v->first = v->count - v->tiles - shown;
+  if (v->first < 0)
+    v->first = 0;
+}
+
+/* ---- Settings > Controller (gpSP 2.0's page, as a list): a line each controller that is in, its name at the left
+ * and its player and how it is connected at the right; with none, one sentence. It changes by itself: drawn
+ * again a few times a second. Esc goes back. ---- */
+#define PADS_MAX 6
+
+static void controller_page(void)
+{
+  static struct ui_list_page_view v;
+  nes_pad_line pads[PADS_MAX];
+  int passes = 0, redraw = 1, i, n;
+
+  memset(&v, 0, sizeof(v));
+  for (;;)
+  {
+    int a;
+    n = host->controllers ? host->controllers(pads, PADS_MAX) : 0;
+    if (n > PADS_MAX)
+      n = PADS_MAX;
+    v.from = "Settings";
+    v.title = "Controller";
+    v.name = "Controller";
+    v.empty = host->bluetooth ? "No controller. Plug one into the USB port (an OTG adapter), or pair one in "
+                                "Settings > Bluetooth." :
+                                "No controller. Plug one into the USB port (an OTG adapter).";
+    v.count = n;
+    for (i = 0; i < n; i++)
+    {
+      snprintf(v.lines[i].name, sizeof(v.lines[i].name), "%.47s", pads[i].name[0] ? pads[i].name : "Controller");
+      if (pads[i].player)
+        snprintf(v.lines[i].kind, sizeof(v.lines[i].kind), "Player %d " UI_DOT " %s", pads[i].player,
+                 pads[i].bluetooth ? "Bluetooth" : "USB");
+      else
+        snprintf(v.lines[i].kind, sizeof(v.lines[i].kind), "%s", pads[i].bluetooth ? "Bluetooth" : "USB");
+      v.lines[i].heading = 0;
+    }
+    if (v.picked >= n)
+      v.picked = n ? n - 1 : 0;
+    v.help = n ? "Its buttons: Settings > Keys, then " UI_ARROW_R : NULL;
+    v.picked_ms = ms_since(moved_at);
+    page_scroll(&v);
+    if (redraw || ui_menu_scrolls || passes % 15 == 0)
+      ui_list_page_draw(&v);
+    redraw = 0;
+    passes++;
+    wait_frame();
+    a = get_input();
+    if (a == A_NONE)
+      continue;
+    redraw = 1;
+    if (a == A_BACK || a == A_EXIT)
+      return;
+    if ((a == A_UP || a == A_DOWN) && n)
+    {
+      v.picked = ui_list_page_step(&v, v.picked, 0, a == A_DOWN ? 1 : -1);
+      moved_at = menu_port_ticks();
+    }
+  }
+}
+
+/* ---- Settings > Bluetooth (gpSP 2.0's nspire_bluetooth_page, nspire_devices.c): its switch and SEARCH two tiles,
+ * the devices a list under them (PAIRED, FOUND). Enter on a found device pairs it, on a paired one connects or
  * disconnects, on one being paired or connected stops that; del forgets a paired one (asked first); esc goes
- * back. The page searches as it opens and again every few seconds while nothing else has the radio. The list is
- * drawn again a few times a second: it changes by itself. ---- */
-#define BT_MAX 40           /* everything named that a search hears; the page shows UI_LINES lines */
+ * back. The page searches as it opens and again every few seconds while nothing else has the radio. It is drawn
+ * again a few times a second: it changes by itself. ---- */
+#define BT_MAX 40           /* everything named that a search hears; the page shows what fits */
 #define BT_SEARCH_REST 5u   /* seconds between the page's own searches */
 
 static nes_bt_device bt_list[BT_MAX];   /* (the tile's summary's, then the page's: one at a time) */
@@ -737,13 +1038,13 @@ static const char *bt_summary(void)
     connected += d[i].state == NES_BT_CONNECTED;
   if (!connected)
     return "On";
-  snprintf(text, sizeof(text), "On, %d connected", connected);
+  snprintf(text, sizeof(text), "%d connected", connected);   /* (what fits a tile three across) */
   return text;
 }
 
 /* The page's lines; which[] says what each is: -1 the switch, -2 Search, -3 a heading, else the device's index.
- * UI_LINES in all: the weakest of what was found left out first when there are more, a paired one last. */
-static int bt_lines(const nes_bt_ops *bt, struct ui_bt_view *v, int *which, const nes_bt_device *d, int n)
+ * UI_PAGE_LINES in all: the weakest of what was found left out first when there are more, a paired one last. */
+static int bt_lines(const nes_bt_ops *bt, struct ui_list_page_view *v, int *which, const nes_bt_device *d, int n)
 {
   int count = 0, i, j, pass, room, n_paired = 0, n_found, on = bt->on();
   int sw = bt->switching ? bt->switching() : 0;
@@ -751,14 +1052,16 @@ static int bt_lines(const nes_bt_ops *bt, struct ui_bt_view *v, int *which, cons
 
   memset(v->lines, 0, sizeof(v->lines));
   snprintf(v->lines[count].name, sizeof(v->lines[0].name), "Bluetooth");
-  snprintf(v->lines[count].value, sizeof(v->lines[0].value), "%s",
+  snprintf(v->lines[count].kind, sizeof(v->lines[0].kind), "%s",
            on ? (sw == 1 ? "Starting" : "On") : (sw == 2 ? "Stopping" : "Off"));
   which[count++] = -1;
+  v->tiles = count;
   if (!on)
     return count;
   snprintf(v->lines[count].name, sizeof(v->lines[0].name), "Search");
-  snprintf(v->lines[count].value, sizeof(v->lines[0].value), "%s", bt->searching() ? "Searching" : "Search again");
+  snprintf(v->lines[count].kind, sizeof(v->lines[0].kind), "%s", bt->searching() ? "Searching" : "Search again");
   which[count++] = -2;
+  v->tiles = count;
   if (n > BT_MAX)
     n = BT_MAX;
   for (i = 0; i < n; i++)
@@ -769,7 +1072,7 @@ static int bt_lines(const nes_bt_ops *bt, struct ui_bt_view *v, int *which, cons
     n_paired += bt_is_paired(&d[i]);
   }
   n_found = n - n_paired;
-  room = UI_LINES - count - (n_paired > 0) - (n_found > 0);
+  room = UI_PAGE_LINES - count - (n_paired > 0) - (n_found > 0);
   if (n_paired > room)
     n_paired = room;
   if (n_found > room - n_paired)
@@ -794,7 +1097,7 @@ static int bt_lines(const nes_bt_ops *bt, struct ui_bt_view *v, int *which, cons
       snprintf(v->lines[count].name, sizeof(v->lines[0].name), "%s", e->name[0] ? e->name : e->address);
       word = e->state == NES_BT_CONNECTED ? "Connected" : e->state == NES_BT_CONNECTING ? "Connecting" :
              e->state == NES_BT_PAIRING ? "Pairing" : e->state == NES_BT_PAIRED ? "Paired" : e->what;
-      snprintf(v->lines[count].value, sizeof(v->lines[0].value), "%s%s", word,
+      snprintf(v->lines[count].kind, sizeof(v->lines[0].kind), "%s%s", word,
                !e->weak ? "" : word[0] ? " " UI_DOT " Weak" : "Weak");
       which[count++] = order[i];
     }
@@ -805,21 +1108,22 @@ static int bt_lines(const nes_bt_ops *bt, struct ui_bt_view *v, int *which, cons
 static void bluetooth_page(void)
 {
   static const char *const keys_none[] = { NULL };
-  static const char *const keys_found[] = { "enter", "Pair", NULL };
-  static const char *const keys_paired[] = { "enter", "Connect", "del", "Forget", NULL };
-  static const char *const keys_connected[] = { "enter", "Disconnect", "del", "Forget", NULL };
-  static const char *const keys_pairing[] = { "enter", "Stop", NULL };
-  static const char *const keys_connecting[] = { "enter", "Stop", "del", "Forget", NULL };
-  static struct ui_bt_view v;
+  static const char *const keys_found[] = { "!enter", "Pair", NULL };
+  static const char *const keys_paired[] = { "!enter", "Connect", "del", "Forget", NULL };
+  static const char *const keys_connected[] = { "!enter", "Disconnect", "del", "Forget", NULL };
+  static const char *const keys_pairing[] = { "!enter", "Stop", NULL };
+  static const char *const keys_connecting[] = { "!enter", "Stop", "del", "Forget", NULL };
+  static struct ui_list_page_view v;
   nes_bt_device *d = bt_list;
   const nes_bt_ops *bt = host->bluetooth;
   char picked_address[sizeof(bt_list[0].address)] = "";
-  int which[UI_LINES];
+  int which[UI_PAGE_LINES];
   int picked = 0, n, opening = 1, passes = 0, redraw = 1;
   uint32_t picked_at = menu_port_ticks(), search_ended = menu_port_ticks();
 
   if (!bt)
     return;
+  memset(&v, 0, sizeof(v));
   for (;;)
   {
     int a, w, k, link_active = 0;
@@ -846,12 +1150,15 @@ static void bluetooth_page(void)
     }
     opening = 0;
 
+    v.from = "Settings";
+    v.title = "Bluetooth";
+    v.name = "Bluetooth";
     v.count = bt_lines(bt, &v, which, d, n);
     if (picked_address[0])
     {
-      /* a signal that changes, a new pairing: the picked device may be on another line now */
-      picked = 1;
-      for (k = 2; k < v.count; k++)
+      /* a signal that changes, a new pairing: the picked device may be on another line now (gone: Search) */
+      picked = v.tiles - 1;
+      for (k = v.tiles; k < v.count; k++)
         if (which[k] >= 0 && !strcmp(d[which[k]].address, picked_address))
         {
           picked = k;
@@ -870,14 +1177,15 @@ static void bluetooth_page(void)
              d[w].state == NES_BT_CONNECTING ? (bt->stop ? keys_connecting : keys_paired) :
              d[w].state == NES_BT_CONNECTED ? keys_connected : keys_paired;
     /* the band: what is going on; else why the picked one can't be used here; else its keys */
-    v.band = bt->status ? bt->status() : NULL;
-    if ((!v.band || !v.band[0]) && w >= 0 && bt->why_not)
-      v.band = bt->why_not(d[w].address);
-    if ((!v.band || !v.band[0]) && bt->present && !bt->present())
-      v.band = "Plug a USB Bluetooth dongle in.";
+    v.status = bt->status ? bt->status() : NULL;
+    v.help = w >= 0 && bt->why_not ? bt->why_not(d[w].address) : NULL;
+    if ((!v.help || !v.help[0]) && bt->present && !bt->present())
+      v.help = "Plug a USB Bluetooth dongle in.";
+    v.empty = bt->on() && !bt->searching() ? "Nothing heard. Put a controller in pairing mode, then Search." : NULL;
     v.picked_ms = ms_since(picked_at);
+    page_scroll(&v);
     if (redraw || ui_menu_scrolls || passes % 6 == 0)
-      ui_bt_draw(&v);
+      ui_list_page_draw(&v);
     redraw = 0;
     passes++;
 
@@ -888,12 +1196,11 @@ static void bluetooth_page(void)
     redraw = 1;
     if (a == A_BACK || a == A_EXIT)
       break;
-    if (a == A_UP || a == A_DOWN)
+    if (a == A_UP || a == A_DOWN || a == A_LEFT || a == A_RIGHT)
     {
-      k = picked;
-      do
-        k = (k + (a == A_DOWN ? 1 : v.count - 1)) % v.count;
-      while (v.lines[k].heading);
+      /* the tiles side by side, down from them into the list, up and down along it */
+      k = ui_list_page_step(&v, picked, a == A_LEFT ? -1 : a == A_RIGHT ? 1 : 0,
+                            a == A_UP ? -1 : a == A_DOWN ? 1 : 0);
       if (k != picked)
         picked_at = menu_port_ticks();
       picked = k;
@@ -901,7 +1208,16 @@ static void bluetooth_page(void)
     else if (a == A_SELECT)
     {
       if (w == -1)
+      {
         bt->set_on(!bt->on());
+        if (!host->settings->bluetooth_set || host->settings->bluetooth != (uint8_t)(bt->on() != 0))
+        {
+          /* the switch is a setting: kept with the others, as the player's */
+          host->settings->bluetooth = (uint8_t)(bt->on() != 0);
+          host->settings->bluetooth_set = 1;
+          set_changed();
+        }
+      }
       else if (w == -2)
         bt->search(1);   /* (always searches; one running starts over) */
       else if (d[w].state == NES_BT_FOUND)
@@ -918,26 +1234,24 @@ static void bluetooth_page(void)
       if (ask(title, "It has to be paired again to connect.", "No, keep it", "Forget"))
         bt->forget(d[w].address);
     }
-    if (which[picked] >= 0)
+    if (picked < v.count && which[picked] >= 0)
       memcpy(picked_address, d[which[picked]].address, sizeof(picked_address));
     else
       picked_address[0] = 0;
   }
   if (bt->searching())
     bt->search(0);
-  /* the switch is a setting: kept with the others */
-  if (host->settings->bluetooth != (uint8_t)(bt->on() != 0))
-  {
-    host->settings->bluetooth = (uint8_t)(bt->on() != 0);
-    set_changed();
-  }
 }
 
-/* A key in the settings' tiles. Returns a result of the menu's, or -1. */
-static int settings_key(int a)
+/* A key in the tiles of Settings (page PAGE_SETTINGS, *picked set_picked) or of MORE. Returns a result of the
+ * menu's, TILES_LEAVE (esc on MORE), or -1. */
+static int more_page(void);
+
+static int tiles_key(int page, int *picked, int a)
 {
-  uint8_t *p = set_value(set_at(set_picked));
-  int values = sets[set_at(set_picked)].values, was = set_picked;
+  int i = set_at(page, *picked), count = set_count(page), was = *picked;
+  uint8_t *p = set_value(i);
+  int values = sets[i].values;
 
   if (!editing && a == A_SELECT && p)
   {
@@ -995,25 +1309,27 @@ static int settings_key(int a)
     case A_RIGHT:
     {
       /* left and right: the tile before or after, in order, going round; up and down: the row above or below,
-       * down from the last going round; up from the first row: the top row */
+       * going round; up from Settings' first row: the top row */
       static const u8 flags[SETS];
-      if (a == A_UP && set_picked < UI_TILE_COLS)
+      if (a == A_UP && *picked < UI_TILE_COLS && page == PAGE_SETTINGS)
       {
         on_row = 1;
         break;
       }
-      set_picked = ui_tile_step(flags, SET_COUNT, UI_TILE_COLS, set_picked, a == A_LEFT ? -1 : a == A_RIGHT ? 1 : 0,
-                                a == A_UP ? -1 : a == A_DOWN ? 1 : 0);
+      *picked = ui_tile_step(flags, count, UI_TILE_COLS, *picked, a == A_LEFT ? -1 : a == A_RIGHT ? 1 : 0,
+                             a == A_UP ? -1 : a == A_DOWN ? 1 : 0);
       break;
     }
 
     case A_BACK:
     case A_EXIT:
+      if (page == PAGE_MORE)
+        return TILES_LEAVE;
       on_row = 1;   /* from the tiles: to the top row */
       break;
 
     case A_SELECT:
-      if (set_at(set_picked) == SET_DISK)
+      if (i == SET_DISK)
       {
         /* the next side, after the last none (for a game that waits for the disk to be taken out), then the
          * first again */
@@ -1026,13 +1342,21 @@ static int settings_key(int a)
         else
           snprintf(status, sizeof(status), "%s is in.", text);
       }
-      else if (set_at(set_picked) == SET_KEYS)
+      else if (i == SET_KEYS)
         keys_page();
-      else if (set_at(set_picked) == SET_ABOUT)
-        about_page();
-      else if (set_at(set_picked) == SET_BLUETOOTH)
+      else if (i == SET_CONTROLLER)
+        controller_page();
+      else if (i == SET_BLUETOOTH)
         bluetooth_page();
-      else if (set_at(set_picked) == SET_RESET &&
+      else if (i == SET_MORE)
+      {
+        int r = more_page();
+        if (r >= 0)
+          return r;
+      }
+      else if (i == SET_ABOUT)
+        about_page();
+      else if (i == SET_RESET &&
                ask("Reset the game?", "It goes back to its first screen. Anything you haven't saved is lost.",
                    "Keep playing", "Reset"))
         return NES_MENU_RESET;
@@ -1041,9 +1365,49 @@ static int settings_key(int a)
     default:
       break;
   }
-  if (set_picked != was)
+  if (*picked != was)
     moved_at = menu_port_ticks();
   return -1;
+}
+
+/* Settings > More: the rest of the settings, tiles as Settings' own; esc or menu back to its tile. Returns a result
+ * of the menu's (RESET), or -1. */
+static int more_page(void)
+{
+  int redraw = 1, r;
+
+  editing = 0;
+  status[0] = 0;
+  moved_at = menu_port_ticks();
+  if (more_picked >= set_count(PAGE_MORE))
+    more_picked = 0;
+  for (;;)
+  {
+    int a;
+    if (redraw || ui_menu_scrolls)
+      tiles_draw(PAGE_MORE, more_picked);
+    redraw = 0;
+    wait_frame();
+    a = get_input();
+    if (a == A_NONE)
+      continue;
+    redraw = 1;
+    status[0] = 0;
+    r = tiles_key(PAGE_MORE, &more_picked, a);
+    if (r == TILES_LEAVE)
+    {
+      editing = 0;
+      return -1;
+    }
+    if (r >= 0)
+      return r;
+  }
+}
+
+/* A key in Settings' tiles. Returns a result of the menu's, or -1. */
+static int settings_key(int a)
+{
+  return tiles_key(PAGE_SETTINGS, &set_picked, a);
 }
 
 /* ---- The top row ---- */
@@ -1135,7 +1499,7 @@ int nes_menu_run(const nes_menu_host *h)
   word = WORD_SAVES;
   on_row = 0;
   saves_picked = saves_top = 0;
-  set_picked = 0;
+  set_picked = more_picked = 0;
   editing = 0;
   status[0] = 0;
   moved_at = menu_port_ticks();

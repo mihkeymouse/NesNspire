@@ -6,8 +6,9 @@ The frontend sees none of it: it calls `src/ndless/nes_devices.h`, implemented h
 
 ## Whose file is whose
 
-**gpSP's, byte for byte** (final/r19, commit 6ad8116a835b64576dabc019741c49ba17f79c55, the working tree at
-~/nspire/build/r19/gpsp; check with `cmp`):
+**gpSP's, byte for byte** (gpSP 2.0, commit df5c5f9ffc1c082adbdb1a3ce445ab692e2e8f66 on branch beta3, the same as
+the public fork's main; the working tree at ~/nspire/build/r19-public/gpsp; check with `cmp`. Updated from final/r19
+6ad8116, from which these files differ only in comments):
 nspire_os.c/.h, nspire_exit.c/.h, nspire_usbport.c/.h, nspire_usbcycle.c, nspire_arbiter.c/.h,
 nspire_padstatus.c/.h, nspire_padlog.c/.h, nspire_usbquiet.c/.h, nspire_usbpad_glue.c/.h, nspire_bt_glue.c/.h,
 nspire_bluetooth.h, nspire_bt_page.c, nspire_audio.h, nspire_audio_mix.h, nspire_audio_os.c,
@@ -25,8 +26,8 @@ the cable); dev_log.c with NesNspire's file names, build text and two sentences 
 **NesNspire's own**:
 - `../dev_compat.h` and `compat/*.h`: what the vendored files expect from the rest of gpSP. They include gpSP's
   header names (common.h, nspire.h, nspire_link.h ...); each compat header is one line including dev_compat.h.
-- `dev_host.c/.h`: the clock, the keys, the files' names (a folder `nesnspire_files` beside the program; gpSP's
-  `gpsp_` names become `nesnspire_`), the message line, the exit marker, over `../nes_platform.h`.
+- `dev_host.c/.h`: the clock, the keys, the files' names (in NesNspire's files folder, My Documents/zNesNspire_files,
+  which the frontend makes and gives as devices_host.folder; gpSP's `gpsp_` names become `nesnspire_`), the message line, the exit marker, over `../nes_platform.h`.
 - `devices_nspire.c`: nes_devices.h, calling the layer in gpSP's order (each part names gpSP's place).
 - `dev_exit_wraps.c`: `--wrap=abort` and `--wrap=nspire_os_backstop_arm` (after PocketSNES's).
 - `../nes_sound.c`: the NES's five channels into the ring of stereo frames the layer's mixer reads.
@@ -89,7 +90,7 @@ nothing of it is started (no driver registered, no memory taken, nothing per fra
 Controllers get a player as the USB ones do (devices_nspire.c read_pads: the first in is player 1). Headphones
 get the game's sound through nspire_audio.c's own path (bt_frame_end: the mixer's frames read in place, SBC
 encoded in the library), with a USB adapter playing beside them or alone; the Volume setting is theirs too. The
-key store (nesnspire_files/bt/bt_keys.dat.tns) is written by the glue only from a menu's key read
+key store (zNesNspire_files/bt/bt_keys.dat.tns) is written by the glue only from a menu's key read
 (devices_poll(0)), never from a game frame. gpSP's settings for the output (Automatic), the codec (Automatic)
 and the buffer have no place in NesNspire's menu: they stay at gpSP's defaults.
 

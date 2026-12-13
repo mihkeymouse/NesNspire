@@ -18,19 +18,15 @@
 const struct devices_host *dev_host;
 static char dev_folder[300];
 
-/* The layer's files: a folder of their own beside the program (nesnspire_files), so its logs don't sit among the
- * games; the program's folder if that can't be made. */
+/* The layer's files (its logs, Bluetooth's folder bt/ with the dongle's firmware and the pairings): in the
+ * frontend's files folder, My Documents/zNesNspire_files (as gpSP's go in zgpSP_files), which the frontend makes. */
 void dev_host_start(const struct devices_host *host)
 {
-  struct stat st;
-
   dev_host = host;
   dev_folder[0] = 0;
   if (!host || !host->folder)
     return;
-  snprintf(dev_folder, sizeof(dev_folder), "%s/nesnspire_files", host->folder);
-  if (stat(dev_folder, &st) != 0 && mkdir(dev_folder, 0777) != 0)
-    snprintf(dev_folder, sizeof(dev_folder), "%s", host->folder);
+  snprintf(dev_folder, sizeof(dev_folder), "%s", host->folder);
 }
 
 /* ---- the clock ---- */

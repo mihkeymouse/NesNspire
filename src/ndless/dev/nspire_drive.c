@@ -123,7 +123,7 @@ int nspire_drive_stop_within(unsigned ms)
  * drivers and the port quiet (nspire_usbpad_exit_untouched): no drive was
  * attached and no callback of the driver's ever ran or can start, so
  * usbms_stop's waits for one (its 10 OS ticks for callback epilogues after
- * the retire, ~100 ms: the CX's evening run) are for nothing. Its sleeps
+ * the retire, ~100 ms: a CX's hardware run) are for nothing. Its sleeps
  * (nspire_os_sleep, the driver's own) return at once while held: every one
  * of its loops is bounded by its count, and the one that isn't (a callback
  * inside) is never entered: none is (checked just before). A drive in, or a
@@ -577,7 +577,7 @@ int nspire_drive_discard(const char *path)
   return settle(path, 0);
 }
 
-/* save17 review: into the caller's buffer (cap bytes), errno saying why not */
+/* save17: into the caller's buffer (cap bytes), errno saying why not */
 int nspire_drive_get_into(const char *path, void *buf, unsigned long cap, unsigned long *size)
 {
   usbms_file_t *file;
@@ -633,7 +633,7 @@ void *nspire_drive_get(const char *path, unsigned long limit, unsigned long *siz
   data = malloc(n ? (size_t)n : 1);
   if (!data)
   {
-    errno = ENOMEM;   /* (save17 review: memory, told apart from the drive) */
+    errno = ENOMEM;   /* (save17: memory, told apart from the drive) */
     return NULL;
   }
   if (!nspire_drive_get_into(path, data, n, size))

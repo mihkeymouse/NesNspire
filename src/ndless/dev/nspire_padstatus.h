@@ -191,7 +191,7 @@ void nspire_usbpad_status(struct pad_driver_view *d);
                                  "own power."
 /* (2026-12-11) ...and a controller that left the hub within seconds of its attach (an I/O error, then gone from
  * its port: the hub's supply fell under a controller charging from it, the sound adapter beside it reset too):
- * every wired controller on the owner's dock since Nov 21, none plugged straight into the adapter. A pull by hand
+ * every wired controller on the test dock since Nov 21, none plugged straight into the adapter. A pull by hand
  * looks the same in the logs: the page's sentence says "if", and no toast is put over a game for it. */
 #define PADSTATUS_PAD_LOSTPOWER  "A controller dropped off the hub right after it started. If you didn't unplug it, " \
                                  "the hub is short of power: give the hub its own power (a charger in its power " \

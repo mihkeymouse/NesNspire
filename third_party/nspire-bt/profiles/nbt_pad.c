@@ -3,7 +3,7 @@
  * time comes in as ms). tests/profiles/test_pads.c drives every path with
  * recorded and handmade reports.
  *
- * First-class (the owner's pads, 2026-11-17): Nintendo Switch Pro
+ * First-class: Nintendo Switch Pro
  * Controller and Sony DualSense. Supported as well: DualShock 4, 8BitDo
  * pads (Switch mode: a Pro Controller; other modes: generic HID), and any
  * HID gamepad by its report descriptor (nbt_hidgen.c).

@@ -89,7 +89,7 @@ uint32_t nspire_os_near_wait(uint32_t since, uint32_t from, uint32_t until);
  * be (a whole tick). Sleeps nowhere. (speed9a) With the tick's timer read
  * (nspire_os_tick_timer): known always, the middle of what its count says. */
 int nspire_os_next_tick_in(uint32_t *ticks, uint32_t *period);
-/* (2026-11-17, final/speed9a; DEVNOTES "Speed 9a") The tick's phase from
+/* (2026-11-17, final/speed9a) The tick's phase from
  * its own timer (the SP804 at 0x900D0000, read only): nspire_os_ready's
  * probe (nspire_os_tick_probe, also for tests) decides; 1 if it is read,
  * 0 if r15's rule (from the last wake) stands. */

@@ -22,8 +22,8 @@
  * gpSP's, and a fixed footprint is easier to account for (docs/profiles.md
  * "Size").
  *
- * LE (owner, 2026-11-17: "the emulator should be able to see any Bluetooth
- * device"): on. The LE scan runs alongside the inquiry so BLE devices are
+ * LE (the emulator should be able to see any Bluetooth device): on. The
+ * LE scan runs alongside the inquiry so BLE devices are
  * listed too, and BLE pads connect through the HIDS client (HOGP) into the
  * same generic report-descriptor decoder as Classic HID pads. Cost (ARM,
  * measured with nspire-gcc -Os, docs/profiles.md "Size"): the Security

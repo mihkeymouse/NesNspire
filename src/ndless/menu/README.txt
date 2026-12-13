@@ -104,6 +104,13 @@ The keys:
   MK_MENU    menu
   MK_S MK_D  the letters S and D
   MK_DEL     del
+  MK_TAB     tab (KEYS: a second key)
+
+Settings > Keys also needs, after the same menu_port_poll:
+
+  menu_port_key_new()     the key that went down at that sample, by nes_platform.h's numbers (1 to 128), or 0
+  menu_port_pad_new()     a controller's button that went down, 1 + its bit (usbpad.h's), or 0
+  menu_port_pad_name()    the first player's controller's name, or NULL with none in (no controller view)
 
 A key that is down when nes_menu_run is called (the menu key that opened it, a button held in the game) does
 nothing until it has been let go, and nes_menu_run returns only once every MK_ key is up (it gives up after
@@ -164,6 +171,10 @@ Any of the five may be NULL (no states: slots = 0).
   disk_sides, disk_side(), disk_insert(side)   a Disk System game: how many sides its disk has, the side in
                            the drive (from 0, -1 none), and put one in (-1 takes the disk out). With
                            disk_sides 0 (a cartridge) there is no Disk tile.
+  controllers(out, max)    Settings > Controller's lines: the controllers in (name, player 1 / 2 / 0, USB or
+                           Bluetooth); how many. NULL: none ever.
+  bluetooth                nes_bt_ops (NULL: no Bluetooth tile). The page's switch also sets s->bluetooth and
+                           s->bluetooth_set (the player's choice; else Bluetooth starts on, as gpSP 2.0).
 
 The settings' values:
 
@@ -173,6 +184,9 @@ The settings' values:
   fps_counter  0 OFF, 1 ON
   palette      0 DEFAULT (InfoNES's), 1 NTSC
   hide_edges   0 SHOWN, 1 HIDDEN (the top and bottom 8 lines)
+  bluetooth    0 OFF, 1 ON (the default), with bluetooth_set 1 once the player has switched it
+  keys[a][2]   each action's (NES_ACT_*) calculator keys, nes_platform.h's numbers, 0 none
+  pad[a][2]    its controller buttons, 1 + the bit, 0 none. nes_keys_defaults() puts both back as they come.
 
 Over the game, each frame, on the frame about to be shown:
 
@@ -217,19 +231,35 @@ right says where):
   first.
   The band: the game's name on RESUME, "TO SLOT N" on SAVE, "SLOT N . 6 MIN AGO   S SAVE  D DELETE" on a state.
 
-SETTINGS' tiles, three across, a name over its value:
+SETTINGS' tiles, three across, a name over its value (as gpSP 2.0: [DISK] VOLUME SCREEN SIZE FPS COUNTER /
+PALETTE KEYS CONTROLLER / [BLUETOOTH] MORE; MORE holds FRAMESKIP EDGES [SCREEN MODE] RESET GAME ABOUT):
   arrows         left and right: the tile before or after, going round; up and down: the row above or below,
-                 down from the last row going round; up from the first row: the top row
+                 down from the last row going round; up from the first row: the top row (on MORE: going round)
   enter          FPS COUNTER, PALETTE, EDGES, SCREEN SIZE (four values or fewer): the next value, at once
                  VOLUME, FRAMESKIP (more than four): the value goes between < >; then left and right change it
                  (stopping at its ends), enter keeps it, esc puts it back as it was, up and down keep it and
                  move on
-                 KEYS: the page of keys (up and down move along it, going round; esc or menu: back)
+                 KEYS, CONTROLLER, BLUETOOTH, MORE, ABOUT: the page (esc or menu: back to the tile)
                  RESET GAME: "RESET THE GAME?", then NES_MENU_RESET
-                 ABOUT: its page (esc or menu: back)
                  DISK (a Disk System game's first tile, with disk_sides set): the next side in, after the last
                  none ("NO DISK"), then the first again; the band says which went in
-  esc, menu      to the top row (from there esc is the game)
+  esc, menu      to the top row (from there esc is the game); on MORE back to its tile
+
+KEYS: a line for each action (UP ... SELECT, TURBO A, TURBO B, MENU, FAST FORWARD, SAVE STATE, LOAD STATE,
+PALETTE, FPS COUNTER, QUIT), then RESET KEYS; the calculator's keypad at the right, each key marked with what it
+does. up and down move, going round, and scroll.
+  enter          then a key: the line's only key ("PRESS A KEY" while waited for; esc: nothing changes)
+  tab            then a key: a second one
+  del            no key (MENU keeps one: "THE MENU KEEPS A KEY")
+  left, right    with a controller in (menu_port_pad_name): its buttons, the whole width, set the same way
+  A key another line has: "S IS SAVE STATE" / "USE IT FOR A INSTEAD?" (KEEP picked first), then it moves. The
+  menu's last calculator key is never taken. RESET KEYS: asked, then nes_keys_defaults.
+
+CONTROLLER: a line for each controller in, its player and USB or Bluetooth at the right; with none a sentence.
+
+BLUETOOTH: the switch and SEARCH as two tiles, the devices under them (PAIRED, then FOUND, scrolling). Arrows
+move among the tiles and down into the list; enter pairs a found device, connects or disconnects a paired one,
+stops one being paired; del forgets a paired one (asked first). It searches as it opens and every 5 s.
 
 A question ("NO, KEEP IT" / "DELETE"): the safe answer is picked first; any arrow picks the other; enter takes
 the picked one, only once the key that asked has been let go; esc or menu is the safe answer. A message has one
@@ -242,7 +272,7 @@ The tests
   tests/menu/run.sh           builds the module for the PC with the sanitizers on, draws every screen and state
                               into build/menu-shots/*.png (2x) through the real code with scripted keys in
                               virtual time, and checks what nes_menu_run returns and what it asked of the host:
-                              66 cases, written out by hand from "What the keys do" above
+                              81 cases, written out by hand from "What the keys do" above
   tests/menu/run.sh --arm     also compiles with nspire-gcc and prints the size and what the module needs from
                               outside (libc's files and strings, malloc, the eight menu_port_ functions)
 
@@ -254,9 +284,8 @@ $NES_ROMS (default ~/nspire/build/nes-testroms: smb.nes, zelda.nes). Neither ROM
 What of gpSP's menu was left out
 --------------------------------
 
-Asked for: link cable, cheats, Bluetooth, controller pages, the USB drive, folders, brightness.
-With them, having nothing to do here: AUTOSAVE and the MORE page (nine settings fit one page), key rebinding and
-turbo (the keys are fixed: KEYS shows them), GAMES' grid of covers (GAMES leaves to the existing ROM picker),
+Asked for: link cable, cheats, the USB drive page, folders, brightness.
+With them, having nothing to do here: AUTOSAVE, GAMES' grid of covers (GAMES leaves to the existing ROM picker),
 marking / packing / copying saves, the battery reading in the band (the port has no call for it), the big word
 type and the icons of gpSP's older looks, the paused game as a backdrop.
 
@@ -265,6 +294,7 @@ Different from gpSP on purpose:
   - On Keys' keypad the lit key under a word wider than the key (MENU) is a block as wide as the word; in gpSP's
     the word's ends are white on white.
   - Nine tiles use the three rows that fill the screen (gpSP's change of 2026-12-12), not the four-row grid.
+  - KEYS' actions are the NES's buttons and NesNspire's hotkeys; the controller's buttons apply to both players.
 
 
 Not checked on a calculator
@@ -273,5 +303,5 @@ Not checked on a calculator
 Everything above was run on the PC only (and compiled, not run, for the calculator). Not verified: the look on
 the real LCD; nes_settings_save on a .tns under Ndless (the same code works in gpSP, but NesNspire's file is made
 by genzehn + make-prg: check that the program still starts after the first save appended to it, and that a
-transfer over a new build keeps or loses the settings as expected); the frontend's port functions, which don't
-exist yet.
+transfer over a new build keeps or loses the settings as expected); key capture, the controller view and the
+Bluetooth page with a real keypad, controller and dongle.

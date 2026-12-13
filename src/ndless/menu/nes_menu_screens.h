@@ -98,6 +98,8 @@ struct ui_settings_view
   const char *const *nav;       /* the top row's words */
   int nav_count, nav_on, nav_focus;
   unsigned picked_ms;
+  const char *from, *title;     /* a page of tiles of its own (Settings > More): its header instead of the row */
+  const char *name;             /* then ui_shown's word ("More:2") */
 };
 void ui_settings_draw(const struct ui_settings_view *v);
 /* Where tile i is: its row, its column, how many columns it takes; returns the rows. */
@@ -107,52 +109,76 @@ int ui_tiles_place(const u8 *flags, int count, int cols, u8 *row, u8 *col, u8 *s
  * flags[i] the tiles' UI_TILE_* (count of them, in cols columns). */
 int ui_tile_step(const u8 *flags, int count, int cols, int picked, int dx, int dy);
 
-/* ---- Settings > Bluetooth: a list (gpSP's page as a list alone): the switch, Search, PAIRED and its devices,
- * FOUND and its devices; a name at the left (one too long scrolls while picked), what it is or does at the right;
- * the band: what is going on, else the picked line's keys ---- */
-struct ui_bt_line
+/* ---- A page that is a list, tiles over it maybe (gpSP 2.0's ui_list_page: Settings > Bluetooth, Controller) ----
+ * The page's first `tiles` lines are tiles, two across (a name over its value: Bluetooth's switch and SEARCH);
+ * the rest a list under them, a line each: its name at the left (one too long is cut, or scrolls while picked),
+ * what it is or does at the right; a heading is a section's name, in grey, never picked. More lines than the
+ * screen's scroll (`first`), a bar at the right says where. The band: what just happened, else the picked line's
+ * one sentence, else its keys. */
+#define UI_PAGE_LINES 24
+
+struct ui_page_line
 {
-  char name[52];
-  char value[28];
-  u8 heading;             /* a section's name: never picked */
+  char name[52];          /* its name, or a device's address until its name is heard */
+  char kind[32];          /* what it is or does ("Controller", "Connected", "On"), or "" */
+  u8 heading;             /* a section's name: never picked, up and down pass it */
 };
-struct ui_bt_view
+
+struct ui_list_page_view
 {
-  struct ui_bt_line lines[UI_LINES];
-  int count, picked;
-  const char *band;             /* what is going on, or NULL */
-  const char *const *keys;      /* the picked line's keys, pairs, NULL-ended */
+  const char *from, *title, *note;   /* the header: where from, the page, a note at the right (or NULL) */
+  const char *name;                  /* ui_shown's word ("Bluetooth:3") */
+  struct ui_page_line lines[UI_PAGE_LINES];
+  int count, picked, first;          /* first: the list's first line shown (the tiles never scroll) */
+  int tiles;                         /* the first `tiles` lines are tiles, two across */
+  const char *const *keys;           /* the picked line's keys, pairs, NULL-ended */
+  const char *status;                /* what just happened, or NULL */
+  const char *help;                  /* the picked line's one sentence, or NULL */
+  const char *empty;                 /* said in the body when there are no lines under the tiles */
   unsigned picked_ms;
 };
-void ui_bt_draw(const struct ui_bt_view *v);
+void ui_list_page_draw(const struct ui_list_page_view *v);
+/* The line picked after an arrow (dx left / right, dy up / down): among the tiles left and right, down from
+ * them into the list, up from its first line back to them; in the list up and down, passing the headings,
+ * round from the last line to the tiles. */
+int ui_list_page_step(const struct ui_list_page_view *v, int picked, int dx, int dy);
+/* The list's lines on the screen at once, under the tiles. */
+int ui_list_page_lines(const struct ui_list_page_view *v);
 
 /* ---- Settings > About: a label's worth each ---- */
 #define UI_ABOUT_LINES UI_LINES
 void ui_about_draw(const char *(*lines)[2], int count);
 
-/* ---- Settings > Keys: the buttons with their keys, and the calculator's keypad with every one where it is ----
- * Left, the NES's buttons, a line each: its name, its key at the right. Right, the keypad of the TI-Nspire CX
- * as it is laid out, drawn in type alone: a key that does nothing is its own name in grey; a key that does
- * something says what in black ("A", "ST", an arrow); the picked line's key is the black block. (gpSP binds
- * keys on this page; NesNspire's are fixed, so it only shows them.) */
+/* ---- Settings > Keys: what each key and button does, and the calculator's keypad with every key where it is ----
+ * Left, a line each thing a key can do (the NES's buttons, then the hotkeys, then RESET KEYS): its name, its
+ * keys at the right ("NO KEY" in grey). Right, the keypad of the TI-Nspire CX and CX II as it is laid out, drawn
+ * in type alone: a key that does nothing is its own name in grey; a key that does something says what in black
+ * ("A", "ST", an arrow); the picked line's keys are the black blocks. The controller's view (pad): its buttons
+ * instead of the keys, the list the whole width, no keypad. More lines than the screen's scroll. While a key is
+ * waited for (capturing), the picked line says so and the band says what for. */
 struct ui_control_row
 {
-  const char *name;       /* "A", "Start" */
+  const char *name;       /* "A", "Save state" */
   const char *mark;       /* its label on the key ("A", "START") */
   const char *mark_short; /* when the label doesn't fit the key ("ST") */
-  u8 key;                 /* its key (the keypad table's numbers); 0 none */
-  u8 key2;                /* its second key, or 0 */
-  const char *key_text;   /* "ctrl" */
-  s8 arrow;               /* 0-3: the touchpad's up, down, left, right is this button too; -1 none */
+  u8 key, key2;           /* its keys (nes_platform.h's numbers, the keypad table's); 0 none */
+  const char *key_text;   /* what the line says at its right: "ctrl", "up / 8"; NULL or "": no key */
 };
 
 struct ui_controls_view
 {
   const struct ui_control_row *rows;
-  int count;
-  int picked;
-  const char *band;       /* the band's words, or NULL */
+  int count;              /* the rows; with reset_row, a line RESET KEYS after them */
+  int reset_row;
+  int picked, first;      /* first: the first line shown */
+  int pad;                /* the controller's view */
+  const char *note;       /* the header's note ("Calculator", the controller's name), or NULL */
+  int capturing;          /* the picked line waits for its key */
+  const char *band;       /* the band's words (what just happened, what is waited for), or NULL: its keys */
+  const char *const *keys;   /* the band's keys, pairs, NULL-ended */
 };
 void ui_controls_draw(const struct ui_controls_view *v);
+/* The lines of the list on the screen at once. */
+#define UI_CONTROLS_LINES UI_LINES
 
 #endif

@@ -1,5 +1,5 @@
 /* TI's "a hub has news" flag (2026-11-17). Read from the CX II's OS 6.4.0.74
- * code (the 512 KB capture of 109c0000-10a40000, calc-logs/usbaudio-20261114b);
+ * code (the 512 KB capture of 109c0000-10a40000);
  * the addresses below are that OS's.
  *
  * A hub's status pipe completes when a device is plugged into or pulled out

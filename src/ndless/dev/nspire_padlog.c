@@ -179,7 +179,7 @@ unsigned nspire_padlog_kept(void)
 static void entry_text(const struct entry *e, char *line, unsigned size);
 
 /* (2026-12-04, later) The entries as lines for another log that is written as the run goes (the Bluetooth live log,
- * nspire_bt_glue.c live_write: the one file a run that stops leaves behind; the owner's stop of Dec 4 left a pad
+ * nspire_bt_glue.c live_write: the one file a run that stops leaves behind; a stop on Dec 4 left a pad
  * log 226 s old, and nothing of what the dock did after it). pushed: every entry so far. line_back: the entry
  * `back` from the newest as its line, 0 when the ring no longer has that many. */
 uint32_t nspire_padlog_pushed(void)

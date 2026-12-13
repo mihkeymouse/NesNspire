@@ -102,7 +102,7 @@ unsigned nspire_drive_kept(uint32_t *ids, unsigned *ifno, int *err)
  * it (usbms_platform_diag): how many mass storage interfaces so far, and
  * of the latest: vid << 16 | pid, its interface, why match left it (0: it
  * took it; usbms_platform.h USBMS_WHY_*), and the driver's matches,
- * attaches and failed attaches so far. On the owner's CX II the driver said
+ * attaches and failed attaches so far. On a test CX II the driver said
  * no to a SanDisk three times and nothing said so. */
 unsigned nspire_drive_offers(uint32_t *ids, unsigned *ifno, unsigned *why, unsigned *counts)
 {

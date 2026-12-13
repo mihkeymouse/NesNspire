@@ -1,5 +1,5 @@
 # Calculator build of nspire-usbms: the library objects and usbms_demo.tns,
-# the hardware test. Needs the Ndless SDK (. ~/nspire/build/env.sh).
+# the hardware test. Needs the Ndless SDK on PATH.
 USBSHIM ?= ../nspire-usbshim
 CC       = nspire-gcc
 LD       = nspire-ld

@@ -63,6 +63,7 @@ static int n_events;
 static const struct devices_host *host;
 static int started, quit_done;
 static int adapter_in, volume = 14, rendering, last_mode;
+static unsigned long ff_frames;   /* frames in fast forward (devices_frame's mode 2) */
 static uint32_t pad_buttons[2];
 static int pad_in[2];
 static unsigned long pad_reads;
@@ -566,6 +567,27 @@ const char *devices_pad_status(void)
          pad_in[1] ? "Controller 2: Test pad" : "A USB controller plays too: plug one in";
 }
 
+int devices_controllers(struct nes_pad_line *out, int max)
+{
+  int n = 0, p;
+  for (p = 0; p < 2 && n < max; p++)
+    if (pad_in[p])
+    {
+      snprintf(out[n].name, sizeof(out[n].name), "Test pad");
+      out[n].player = (uint8_t)(p + 1);
+      out[n].bluetooth = 0;
+      n++;
+    }
+  return n;
+}
+
+static int hotkeys;
+
+void devices_hotkey(void)
+{
+  hotkeys++;
+}
+
 void devices_poll(int game)
 {
   if (!started)
@@ -599,6 +621,8 @@ void devices_frame(int mode)
   last_mode = mode;
   if (mode)
     frames++;
+  if (mode == 2)
+    ff_frames++;
 }
 
 int devices_os_time(uint32_t due, int paced)
@@ -729,6 +753,7 @@ void devices_quit(void)
   printf("devices: frames %lu, with sound %lu (fast forward %lu), samples %lu (a frame: %d..%d), peak %d, mean %lu, "
          "clipped %lu, left!=right %lu\n", frames, sound_frames, ff_sound_frames, samples,
          sound_frames ? per_frame_min : 0, per_frame_max, peak, samples ? sum_abs / samples : 0, clipped, not_mono);
+  printf("devices: fast forward frames %lu\n", ff_frames);
   printf("devices: sound switched %lu times, pushed while muted %lu; key reads %lu game, %lu menu (%lu menu ticks); "
          "pauses %lu; write brackets %lu; os_time %lu, points %lu start %lu present %lu flip\n", mute_switches,
          pushed_while_muted, polls_game, polls_menu, menu_ticks, pauses, writes, os_times, points[0], points[1],

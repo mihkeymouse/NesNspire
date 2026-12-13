@@ -457,7 +457,7 @@ static int wait_release(void)
 
 static void hand_back(void)
 {
-  /* review F3: five picture lines (~2.6 KB) now: part holds them all */
+  /* F3: five picture lines (~2.6 KB) now: part holds them all */
   static char text[7600];
   static char part[4200];   /* (fast17: and the start's two step lines) */
   int released, n;

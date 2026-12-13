@@ -44,7 +44,7 @@ static const struct { const char *name; int key; } names[] = {
   { "UP", PK_UP }, { "DOWN", PK_DOWN }, { "LEFT", PK_LEFT }, { "RIGHT", PK_RIGHT }, { "ENTER", PK_ENTER },
   { "ESC", PK_ESC }, { "MENU", PK_MENU }, { "HOME", PK_HOME }, { "S", PK_S }, { "L", PK_L }, { "P", PK_P },
   { "D", PK_D }, { "DEL", PK_DEL }, { "TAB", PK_TAB }, { "SHIFT", PK_SHIFT }, { "CTRL", PK_CTRL },
-  { "2", PK_2 }, { "4", PK_4 }, { "6", PK_6 }, { "8", PK_8 },
+  { "2", PK_2 }, { "4", PK_4 }, { "6", PK_6 }, { "8", PK_8 }, { "K", 50 }, { "F", 65 },   /* (K: a key nothing has at first; F: fast forward) */
 };
 
 static void script_read(const char *s)
@@ -138,6 +138,9 @@ int plat_key_pressed(int key) { return key > 0 && key < 128 && keys_now[key] && 
 int isKeyPressed(t_key key) { script_run(1); return plat_key_down(key); }
 int on_key_pressed(void) { return plat_key_down(PK_HOME); }
 void show_msgbox(const char *title, const char *text) { printf("MSGBOX %s: %s\n", title, text); }
+static char documents[512];
+const char *get_documents_dir(void) { return documents; }
+void refresh_osscr(void) { printf("OS file list refreshed\n"); }
 
 int plat_layout(void) { return layout; }
 
@@ -266,6 +269,10 @@ int main(int argc, char **argv)
   cost_drawn = (uint32_t) atoi(argv[3]);
   outdir = argv[4];
   script_read(argv[5]);
+  // My Documents: the program's folder (FAKE_DOCUMENTS: another)
+  const char *docs = getenv("FAKE_DOCUMENTS");
+  snprintf(documents, sizeof(documents), "%s", docs ? docs : argv[1]);
+  if (!docs) { char *slash = strrchr(documents, '/'); if (slash) *slash = 0; else strcpy(documents, "."); }
   char *args[3] = { argv[1], argc > 6 ? argv[6] : NULL, NULL };
   int rc = frontend_main(argc > 6 ? 2 : 1, args);
   printf("left with %d after %u ms: %ld pictures shown%s\n", rc, (unsigned) ((uint64_t) (vt - 1000) * 1000 / TICK_HZ), presents,

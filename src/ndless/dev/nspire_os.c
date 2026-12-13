@@ -17,7 +17,7 @@
  *
  * The OS's tick is timed at the start and kept up to date from the sleeps'
  * wakes (in 1/256 timer ticks, a running average). Where the next one comes
- * (2026-11-17, final/speed9a; DEVNOTES "Speed 9a"): read from the tick's own
+ * (2026-11-17, final/speed9a): read from the tick's own
  * timer when the start's probe found it to be one it can read (the SP804
  * at 0x900D0000: its count down to the tick, a count 0.49 ms on a CX II);
  * else, r15's rule, from the last wake (which comes the OS's own time after
@@ -672,7 +672,7 @@ int nspire_os_sleep(void)
     if ((s32)late >= 0 && late < (os_tick256 >> 9))
       wake_late256 = wake_late256 ? wake_late256 - wake_late256 / 8 + (late << 5) : late << 8;
   }
-  /* R3: the CX II resets "like the reset button" only while linked, when
+  /* R3: the CX II resets as if by its reset button only while linked, when
    * the OS runs: a watchdog the OS turned on in its time is off again
    * before gpSP's masked frames go on (nspire_os_watchdog_off). */
   nspire_os_watchdog_off();

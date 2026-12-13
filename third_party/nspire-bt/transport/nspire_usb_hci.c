@@ -1,8 +1,8 @@
 /* nspire-bt: the dongle's HCI on the TI-Nspire OS's USB host stack.
  * See nspire_usb_hci.h for the contract; the rules this file keeps come
  * from the drivers already proven on the calculator (nspire-usbms,
- * nspire-usbpad, nspire-usbaudio) and gpSP's DEVNOTES ("Hub:", "Hub 2:",
- * "Hub 3:", "R11u", "R11w"):
+ * nspire-usbpad, nspire-usbaudio) and from the hardware runs with hubs
+ * (R11u, R11w):
  *
  * - TI's status ABI (nspire-usbshim usbshim_usb.h): 2 means queued, not an
  *   error; the whole errstr table is checked before the driver registers.
@@ -114,7 +114,7 @@ static struct {
     void *(*ivars)(device_t self);
     const uint8_t *(*iface_desc)(handle iface);
     /* usbd_interface2device_handle, usbd_close_pipe, usbd_free_xfer: TI's
-     * return nothing (r0 is left as it was): never read (DEVNOTES "Hub 4").
+     * return nothing (r0 is left as it was): never read.
      * usbd_abort_pipe always says 0. */
     void (*iface2dev)(handle iface, handle *dev);
     const uint8_t *(*iface2ep)(handle iface, unsigned index);
@@ -355,9 +355,9 @@ static const char *status_name(unsigned s)
  *    its push and passes it on) and the start of the
  *    usbd_do_request_flags_pipe it calls (10a088e0, through its
  *    synchronous transfer: the limit stored in the transfer at +28), as
- *    read from the 2026-11-14 capture of 109c0000-10a40000
- *    (calc-logs/usbaudio-20261114b/cx2-usb_schedule.bin.tns). Ndless's
- *    syscall-list.h names 246 with five arguments; this code reads six.
+ *    read from the 2026-11-14 capture of 109c0000-10a40000 (the
+ *    calculator's USB schedule). Ndless's syscall-list.h names 246 with
+ *    five arguments; this code reads six.
  *    Another OS (the CX's 4.5: its 246 exists, at the same distance from
  *    usbd_do_request, but its code was never read) does not match: 245.
  *  - the run: at the first dongle the data form's GET_DESCRIPTOR goes
@@ -833,7 +833,7 @@ static int main_may(const struct nusb_slot *m)
 #define MAY(m) (!main || main_may(m))
 
 /* Each pipe aborted once (the abort calls its transfers back inside it), by
- * the slot's owner (closing). 0: MAIN stopped because the detach ran. */
+ * the slot's holder (closing). 0: MAIN stopped because the detach ran. */
 static int slot_abort(struct nusb_slot *m, int main)
 {
     /* (usbd_abort_pipe always says 0 on TI's OS: its word is not relied on;
@@ -1029,7 +1029,7 @@ static int read_offer(device_t self, struct offer *o)
     /* TI's usbd_interface2device_handle returns nothing (OS 6.4.0.74
      * 10a07c44: ldr r3, [r0]; str r3, [r1]; bx lr): r0 is whatever it was.
      * Only what it stored counts; the offer's device word otherwise (as the
-     * pad, sound and drive drivers do: DEVNOTES "Hub 4"). */
+     * pad, sound and drive drivers do). */
     o->dev = NULL;
     (void) api.iface2dev(o->ifc, &o->dev);
     if (!ram(o->dev, 4, 4))

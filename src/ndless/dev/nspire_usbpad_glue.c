@@ -672,7 +672,7 @@ void nspire_usbpad_exit_log(void)
   gated = nspire_usb_gated();
   bits = nspire_usb_bits();
   /* (r19-usb-exit) and the cable's plain end, its controller a USB device
-   * (a computer's cable: the CX's evening run of 2026-11-21, "device end"
+   * (a computer's cable: a CX's hardware run of 2026-11-21, "device end"
    * all along): no host's driver is called in device mode, so nothing can
    * be on its way into this code either (its 10 ticks were 101 ms there) */
   exit_quiet = exit_pads == 0 && (plugged == 0 || (plugged < 0 && gated) || (plugged > 0 && device_mode(bits))) &&
@@ -1280,16 +1280,15 @@ static void log_event(const struct usbpad_event *ev)
 }
 
 /* (2026-12-04, later) A wired controller on a hub gone within QUICK_DROP_MS of its attach: what a controller
- * that charges from the port does to a hub with no power of its own (the owner: "dualsense and pro con dont work
- * wired", "the brightness goes up and down when pro con plggued in"; Nov 18: the Switch Pro on this dock, an I/O
+ * that charges from the port does to a hub with no power of its own (a DualSense and a Switch Pro on a dock,
+ * the brightness going up and down with them; Nov 18: the Switch Pro on this dock, an I/O
  * error 0.9 s after its attach, gone 2 s after it). Said in the pad log each time, counted, and the pad log is
  * asked for (a run that stops there has it): the next log tells a pull by hand (once) from a controller the port
  * can't feed (again and again). No toast: nothing is refused. */
 #define QUICK_DROP_MS 4000
 static struct { u32 at; uint16_t vid, pid; int on; } quick[USBPAD_PLAYERS];
 static unsigned quick_drops;
-/* (2026-12-11) ...and said: the owner saw only "no controller on the hub" after each one ("wired controller
- * connections dont work"). The Controller page's sentence while no controller is in (until one attaches or the
+/* (2026-12-11) ...and said: until then the page said only "no controller on the hub" after each one. The Controller page's sentence while no controller is in (until one attaches or the
  * hub leaves). No toast: a pull by hand within 4 s looks the same (the hub tests' moves). */
 static int quick_show;
 
@@ -1793,7 +1792,7 @@ static void device_left(void)
   {
     nspire_usbport_os_report(PORT_OS_NONE, 0, 0);
     device_seen = 0;
-    nspire_arb_tick();   /* the owner now: a come-up for the next device in this poll asks it */
+    nspire_arb_tick();   /* the port's owner now: a come-up for the next device in this poll asks it */
   }
   halted = 0;
 #if USBPAD_API_LEVEL >= 6
@@ -1953,7 +1952,7 @@ void nspire_usbpad_status(struct pad_driver_view *d)
  * verdict's changes into the pad log, the toast's clock, the pad log's
  * timer, and a try that ended with the device unplugged. */
 /* The OS's USB has stopped (2026-11-16). Four hardware sessions ended the
- * same way (calc-logs: r10-r11u after a refused attach, r11-r11w and
+ * same way (hardware logs: r10-r11u after a refused attach, r11-r11w and
  * r12-e7fee48 after the 8BitDo's unplug, 20261116-r13-hub after the hub
  * was pulled out with the sound playing): every device plugged in from then
  * on was reset and enabled by the OS and never offered to a driver, until
@@ -2010,7 +2009,7 @@ int nspire_usbpad_other_device(void)
  * device is pulled out nothing wakes the transceiver again: the next
  * device is reset on it and never starts, until the OTG adapter itself is
  * pulled (nspire-usbshim usbshim_awake.h and nspire_usbcycle.c have the
- * OS's code; calc-logs/20261117-owner-report2 the session: the hub offered
+ * OS's code; a hardware log of 2026-11-17: the hub offered
  * at 13.7 s, the bus suspended at 15.2 s, and from the hub's drop at 19 s
  * every plug for 270 s "connected, not enabled").
  *
@@ -2184,7 +2183,7 @@ static void watch_stuck(const struct pad_status *s)
     stuck_on = stuck_plugs = 0;
     stuck_ms = 0;
   }
-  /* (2026-11-17) and the other face of it (calc-logs/20261117-owner-report2:
+  /* (2026-11-17) and the other face of it (that hardware log of 2026-11-17:
    * 270 s of it): connected, the port's suspend bit set, never enabled,
    * the controller running, no reset under way */
   sig = s->kind == 2 && s->role == PS_ROLE_HOST && s->running && s->connected && !s->resetting &&
@@ -2304,7 +2303,7 @@ static void status_poll(void)
   rx_watch(&s);
   if (v != verdict_was)
   {
-    /* R2 (review): the OS's idle off-and-on (nothing <-> unreadable, a CX II
+    /* R2: the OS's idle off-and-on (nothing <-> unreadable, a CX II
      * every ~1.5 s, a CX CAS every ~0.1 s) is the pad log's counted idle
      * line, not a verdict line: one here between its flips broke that
      * line's merge, and the ring churned the lines that matter out. */
@@ -2319,7 +2318,7 @@ static void status_poll(void)
       nspire_padlog_try_end(PL_TRY_UNPLUGGED);
     verdict_was = v;
   }
-  /* R3 (review): failing for the pad log's timer only as for the toast: not
+  /* R3: failing for the pad log's timer only as for the toast: not
    * while Link is picked or the other calculator is seen (a write then is in
    * a link's come-up). */
   /* R11t: a working sound adapter is not "plugged in, nothing working" */
@@ -2328,7 +2327,7 @@ static void status_poll(void)
 
 /* ---- PAD4: the come-up, from the plug to the pad's first report ----
  *
- * R10a's CX II (calc-logs/r7-r10a-20261114, gpsp_pad.txt.tns + the link
+ * R10a's CX II (its log of 2026-11-14, gpsp_pad.txt.tns + the link
  * log's OS sleep counts): once its host controller ran, every step of the
  * OS's enumeration went by the OS's own running time, not the clock: the
  * port's reset took ~13 OS sleeps both when they came 1.5 a second (the
@@ -2362,8 +2361,8 @@ static void status_poll(void)
  * OS's host controller NOT running, the burst goes on until the controller
  * runs (then CU_BURST_MS..CU_BURST_MAX_MS more, counted from that moment, for
  * the hub's reset and the offer), at most CU_HC_WAIT_MS (and CU_HC_WAIT_SLEEPS
- * OS sleeps, should the timer be wrong). Why: R8's CX II (calc-logs/
- * r8-sweep-20261114) gave the OS 3001 ms (293 sleeps) in one go, then a tick
+ * OS sleeps, should the timer be wrong). Why: R8's CX II (a sweep's
+ * log of 2026-11-14) gave the OS 3001 ms (293 sleeps) in one go, then a tick
  * now and then: +952 sleeps in 29 s and the controller never ran; the music
  * player (nspire-usbaudio, same calculator, the OS's time all along) saw it
  * run ~5.9 s (~650 OS sleeps) after the plug. The bound: 15 s is 2.5 times
@@ -2500,7 +2499,7 @@ static void watch_halt(const struct pad_status *s)
     last_ev_set = 0;
     device_seen = 0;
     matches_mark = (long)offer_count();
-    nspire_arb_tick();   /* the owner now, not at the next tick: the come-up below asks it */
+    nspire_arb_tick();   /* the port's owner now, not at the next tick: the come-up below asks it */
     /* a come-up whose OS time in one go is spent (or none): a new one, its
      * burst at the next point (inside a burst, that burst goes on: never
      * the state under its feet) */
@@ -2694,7 +2693,7 @@ static int menu_notice(int on)
  * the wires. With a hub on the adapter the root port says one thing for as
  * long as the hub stays (connected, enabled, the host controller running)
  * and nothing of what is plugged into or pulled out of the hub's ports. The
- * calculator's log of a hub (calc-logs/20261116-r13-hub, CX II, OS
+ * calculator's log of a hub (r13's hub run of 2026-11-16, CX II, OS
  * 6.4.0.74) shows what does tell:
  *  - TI's OS offers the hub itself to every registered driver at device
  *    level before its own hub driver takes it ("OS offer #46: 214b:7260
@@ -2766,8 +2765,8 @@ static int menu_notice(int on)
  * news any more (the OS's explore task does not run: nothing the ticks can
  * help): no more of them for it until it has read clear once. */
 #define HUB_NEWS_STUCK_MS 10000
-/* (2026-11-17, final/usb8) The hub that says nothing any more. The owner's
- * r15 run (calc-logs/20261117-r15-owner-report3): an 8BitDo worked on the
+/* (2026-11-17, final/usb8) The hub that says nothing any more. An r15
+ * hardware run (a CX II's log): an 8BitDo worked on the
  * hub for 197 s and was pulled; a PlayStation and a Switch controller
  * plugged in after it: no news from the hub in 93 s, no offer, while the
  * sound adapter on the same hub played on. Whether the hub's status pipe
@@ -2809,12 +2808,12 @@ static int menu_notice(int on)
 #define HUB_WATCH_MS      2000
 #define HUB_TABLE_MS      250
 #define HUB_PORT_GIVE_MS  8000
-/* (one line of 63 characters at the most: OSD_TEXT_MAX; the UI session's words) */
+/* (one line of 63 characters at the most: OSD_TEXT_MAX; the UI's words) */
 #define HUB_NOSTART_TEXT  "A hub device didn't start: try another port"
 #define HUB_OVERCUR_TEXT  "Hub draws too much current: use a powered hub"
 #define HUB_TEXT        "USB hub: connecting..."
-/* (2026-11-18, Hub 5) The hub gone dead under the OS. The owner's r16 run
- * (calc-logs/20261118-r16-owner-report1/cx2): a bus-powered hub with a
+/* (2026-11-18, Hub 5) The hub gone dead under the OS. An r16 hardware run
+ * (a CX II's log): a bus-powered hub with a
  * drive, a Switch controller, a sound adapter and the Bluetooth dongle; at
  * 153987 ms the port's power fell for ~100 ms (OTGCSR A_VBUS off, OTGISR
  * 00000420: the A-device's VBUS error and over-current), the root port
@@ -2825,10 +2824,10 @@ static int menu_notice(int on)
  * out, read from TI's code: the hub's status pipe ignores errors other
  * than a stall, 10a03de0, and its explore skips a port whose status can't
  * be read, 10a042c0 -> 10a044f0), and nothing was offered again until the
- * owner pulled the hub. A hub that lost its power lost its address and
+ * hub was pulled out. A hub that lost its power lost its address and
  * configuration too; the OS keeps talking to the one it had.
  * The OS's own way out is a device that leaves the root port and comes
- * back: what the owner's pull did. So (hub_power_watch, hub_wedge_watch,
+ * back: what pulling the hub out did. So (hub_power_watch, hub_wedge_watch,
  * hub_recover_now):
  *  - the power falling under a hub is noted; once it is back, the hub is
  *    watched HUB_BLIP_GRACE_MS: a controller's reports or the sound's
@@ -3251,8 +3250,8 @@ static unsigned hub_budget_judge(const struct usbpad_os_hubpow *h, unsigned *sum
   *sum = s;
   *n = k;
   /* (2026-12-02) self-powered by its word, as the OS reads it. Until then a hub that had left the port by itself
-   * counted as having no power of its own, but the owner pulling the hub's cable out of the adapter looks the
-   * same (the adapter still in): on Dec 2 his three moves of the dock did, and its "over" put Bluetooth's radio
+   * counted as having no power of its own, but pulling the hub's cable out of the adapter looks the
+   * same (the adapter still in): on Dec 2 three moves of the dock did, and its "over" put Bluetooth's radio
    * to listening with the dongle on the dock */
   return h->self_powered ? 0 : why;
 }
@@ -3624,7 +3623,7 @@ int nspire_usbhub_doubtful(void)
  * there), never while a state or the game's save is being written. 1 when
  * something was done (asked, cut or let go).
  * (2026-12-04) The menus were left out altogether until then: on Dec 4 the
- * dock's explore stuck at 826 s while the owner plugged controllers into it
+ * dock's explore stuck at 826 s while controllers were plugged into it
  * from the menus, "maybe dead" was said at 845 s, and nothing was done in
  * the 100 s before the exit ("none connect"); on Nov 21 the same stuck
  * explore, in a game, was restarted and the 8BitDo attached 2.5 s later. */
@@ -4534,8 +4533,8 @@ uint32_t nspire_usbpad_keys(void)
      * times a second already (its interrupt windows, or its own sleeps
      * when the windows are not trusted): the EHCI handler completes the
      * controller's transfer in the same pass as the sound's. The forced
-     * tick every 33 ms on top of that cost the owner's CX II 22 OS sleeps
-     * and ~110 ms of each second (calc-logs/20261117-r15-owner-report3:
+     * tick every 33 ms on top of that cost a CX II 22 OS sleeps
+     * and ~110 ms of each second (r15's hardware log:
      * 57 pictures of 60 before the controller, 41-51 with it). So: no tick
      * of the pad's own then; one only when no report came for
      * PAD_QUIET_MS (a controller that reports only what changes, or one
@@ -4585,7 +4584,7 @@ uint32_t nspire_usbpad_keys(void)
    * own runs (the reset, the address, the descriptors). 2026-11-17: not
    * while a sound adapter streams: its sleeps give the OS that time every
    * NSPIRE_AUDIO_HUB_MS at the most, where they cost least (nspire_audio.c
-   * task_ms; these at the key read cost the owner's CX II 80-100 ms of each
+   * task_ms; these at the key read cost a CX II 80-100 ms of each
    * second, 60/50-53 pictures). */
   else if (hub_in && !link_cable_fast_up() && nspire_link_state() != LINK_LINKED && !os_stuck &&
            !(nspire_audio_serves_os && nspire_audio_serves_os()))

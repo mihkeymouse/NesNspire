@@ -8,6 +8,9 @@
 #include <libndls.h>
 #include <keys.h>
 #include <dirent.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "../InfoNES.h"
 #include "../InfoNES_System.h"
 #include "../InfoNES_pAPU.h"
@@ -22,6 +25,7 @@
 #include "menu/menu_port.h"
 extern "C" {
 #include "pacer.h"
+#include "browser_font.h"
 }
 
 #define NESNSPIRE_VERSION "v1.2"
@@ -97,6 +101,7 @@ static const uint16_t BrowserShadow = 0x0000;
 static const uint16_t BrowserBorder = 0x114f;
 
 static char program_dir[256];
+static char files_dir[256];   // My Documents/zNesNspire_files: saves, states, logs, Bluetooth (below)
 static char log_path[256];
 static FILE *log_fp = NULL;
 
@@ -155,7 +160,192 @@ static void build_program_dir(const char *argv0) {
 }
 
 static void build_log_path(void) {
-  snprintf(log_path, sizeof(log_path), "%s/InfoNES.log", program_dir);
+  snprintf(log_path, sizeof(log_path), "%s/InfoNES.log", files_dir);
+}
+
+// ---- The files folder (gpSP's zgpSP_files, PocketSNES's zPocketSNES_files) ----
+// One folder in My Documents holds every game's battery or disk save and save states, the log, the device layer's
+// logs and Bluetooth's folder bt/ (the dongle's firmware, the pairings). The game folders keep only the program
+// and the games. The z puts it below the game folders in the OS's list. It is made at the start, wherever the
+// program is. Earlier builds kept these beside the games and the program, and in nesnspire_files beside the
+// program: moved in at the start (a file the folder already has wins: the old one stays where it was).
+#define FILES_FOLDER "zNesNspire_files"
+static int files_moved_in;      // files moved into the folder at this start (said in the log)
+static bool files_list_stale;   // a file left a folder the OS lists: its list is refreshed as the program ends
+
+static bool path_exists(const char *path) {
+  struct stat st;
+  return stat(path, &st) == 0;
+}
+
+static bool path_is_dir(const char *path) {
+  struct stat st;
+  return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+static void build_files_dir(void) {
+  const char *docs = get_documents_dir();
+  size_t n = docs ? strlen(docs) : 0;
+  snprintf(files_dir, sizeof(files_dir), "%s%s" FILES_FOLDER, n ? docs : program_dir,
+           n && docs[n - 1] == '/' ? "" : "/");
+  if (!path_is_dir(files_dir) && mkdir(files_dir, 0755) != 0)
+    snprintf(files_dir, sizeof(files_dir), "%s", program_dir);   // (no folder: the program's, as before)
+}
+
+// from -> to, unless to is there already or from isn't
+static void move_in(const char *from, const char *to) {
+  if (path_exists(to) || !path_exists(from) || rename(from, to) != 0)
+    return;
+  ++files_moved_in;
+  files_list_stale = true;
+}
+
+// Every file of the folder from (and of its folders, one level down) into the same names in to
+static void move_folder_in(const char *from, const char *to) {
+  DIR *dir = opendir(from);
+  if (!dir)
+    return;
+  if (!path_is_dir(to))
+    mkdir(to, 0755);
+  struct dirent *e;
+  while ((e = readdir(dir)) != NULL) {
+    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+      continue;
+    char a[512], b[512];
+    snprintf(a, sizeof(a), "%s/%s", from, e->d_name);
+    snprintf(b, sizeof(b), "%s/%s", to, e->d_name);
+    if (path_is_dir(a)) {
+      DIR *sub = opendir(a);
+      if (!sub) continue;
+      if (!path_is_dir(b)) mkdir(b, 0755);
+      struct dirent *f;
+      while ((f = readdir(sub)) != NULL) {
+        if (!strcmp(f->d_name, ".") || !strcmp(f->d_name, "..")) continue;
+        char c[600], d[600];
+        snprintf(c, sizeof(c), "%s/%s", a, f->d_name);
+        snprintf(d, sizeof(d), "%s/%s", b, f->d_name);
+        move_in(c, d);
+      }
+      closedir(sub);
+      rmdir(a);   // (only when it is empty now)
+    } else {
+      move_in(a, b);
+    }
+  }
+  closedir(dir);
+  if (rmdir(from) == 0)
+    files_list_stale = true;
+}
+
+// A game's own file: NAME.srm (its battery or disk save) or NAME.st1.tns to NAME.st9.tns (its states)
+static bool is_game_file(const char *name) {
+  size_t n = strlen(name);
+  if (n > 4 && !strcasecmp(name + n - 4, ".srm"))
+    return true;
+  return n > 8 && !strncasecmp(name + n - 8, ".st", 3) && name[n - 5] >= '1' && name[n - 5] <= '9' &&
+         !strcasecmp(name + n - 4, ".tns");
+}
+
+// What earlier builds left beside the program (the games' files of the program's folder, those of games on a USB
+// drive, the log, the device layer's folder)
+static void move_old_files_in(void) {
+  if (!strcmp(files_dir, program_dir))
+    return;
+  char a[512], b[512];
+  snprintf(a, sizeof(a), "%s/nesnspire_files", program_dir);
+  if (path_is_dir(a))
+    move_folder_in(a, files_dir);
+  snprintf(a, sizeof(a), "%s/InfoNES.log", program_dir);
+  snprintf(b, sizeof(b), "%s/InfoNES.log", files_dir);
+  move_in(a, b);
+  DIR *dir = opendir(program_dir);
+  if (!dir)
+    return;
+  struct dirent *e;
+  while ((e = readdir(dir)) != NULL)
+    if (is_game_file(e->d_name)) {
+      snprintf(a, sizeof(a), "%s/%s", program_dir, e->d_name);
+      snprintf(b, sizeof(b), "%s/%s", files_dir, e->d_name);
+      move_in(a, b);
+    }
+  closedir(dir);
+}
+
+// A game started from another folder (opened from the OS's list): its files beside it come in as it starts
+static void move_game_files_in(const char *rom_path, const char *files_base) {
+  if (devices_drive_path(rom_path) || !strcmp(files_dir, program_dir))
+    return;
+  char from[300], to[300];
+  for (int k = 0; k <= 9; ++k) {
+    char ext[16];
+    if (k == 0) snprintf(ext, sizeof(ext), ".srm");
+    else        snprintf(ext, sizeof(ext), ".st%d.tns", k);
+    snprintf(from, sizeof(from), "%s", rom_path);
+    snprintf(to, sizeof(to), "%s", files_base);
+    char *dot = strrchr(from, '.'), *dot2 = strrchr(to, '.');
+    if (!dot || !dot2) return;
+    snprintf(dot, sizeof(from) - (size_t)(dot - from), "%s", ext);
+    snprintf(dot2, sizeof(to) - (size_t)(dot2 - to), "%s", ext);
+    move_in(from, to);
+  }
+}
+
+static bool copy_file(const char *from, const char *to) {
+  FILE *in = fopen(from, "rb");
+  if (!in) return false;
+  fseek(in, 0, SEEK_END);
+  long n = ftell(in);
+  fseek(in, 0, SEEK_SET);
+  bool ok = false;
+  unsigned char *buf = n > 0 ? (unsigned char *)malloc((size_t)n) : NULL;
+  if (buf && fread(buf, 1, (size_t)n, in) == (size_t)n) {
+    FILE *out = fopen(to, "wb");
+    if (out) {
+      ok = fwrite(buf, 1, (size_t)n, out) == (size_t)n;
+      ok = fclose(out) == 0 && ok;
+      if (!ok) remove(to);
+    }
+  }
+  free(buf);
+  fclose(in);
+  return ok;
+}
+
+// The Bluetooth dongle's firmware (rtl8761bu_fw.bin.tns and its _config): the same files gpSP needs. With none in
+// zNesNspire_files/bt and gpSP's in zgpSP_files/bt, a copy of gpSP's (its pairings stay its own). Returns how many
+// files were copied.
+static int bt_firmware_from_gpsp(void) {
+  char bt[300], gpsp[300];
+  snprintf(bt, sizeof(bt), "%s/bt", files_dir);
+  if (!path_is_dir(bt) && mkdir(bt, 0755) != 0)
+    return 0;
+  DIR *dir = opendir(bt);
+  if (dir) {
+    struct dirent *e;
+    bool have = false;
+    while ((e = readdir(dir)) != NULL)
+      if (strstr(e->d_name, "_fw")) have = true;
+    closedir(dir);
+    if (have) return 0;
+  }
+  const char *docs = get_documents_dir();
+  size_t n = docs ? strlen(docs) : 0;
+  if (!n) return 0;
+  snprintf(gpsp, sizeof(gpsp), "%s%szgpSP_files/bt", docs, docs[n - 1] == '/' ? "" : "/");
+  if (!(dir = opendir(gpsp)))
+    return 0;
+  int copied = 0;
+  struct dirent *e;
+  while ((e = readdir(dir)) != NULL) {
+    if (!strstr(e->d_name, "_fw") && !strstr(e->d_name, "_config"))
+      continue;
+    char from[600], to[600];
+    snprintf(from, sizeof(from), "%s/%s", gpsp, e->d_name);
+    snprintf(to, sizeof(to), "%s/%s", bt, e->d_name);
+    if (!path_exists(to) && copy_file(from, to)) ++copied;
+  }
+  closedir(dir);
+  return copied;
 }
 
 // The path a game's own files (its battery save, its save states) are named after: the game's own; for a game on
@@ -163,10 +353,19 @@ static void build_log_path(void) {
 // (A program folder so deep that no name fits beside it leaves the drive's path: such a game's files are not
 // written, there is no such folder on the calculator.)
 static const char *game_files_base(const char *rom_path) {
-  static char on_calculator[256];
-  if (!devices_drive_path(rom_path) || !game_files_path(on_calculator, sizeof(on_calculator), program_dir, rom_path))
-    return rom_path;
-  return on_calculator;
+  static char in_folder[256];
+  if (devices_drive_path(rom_path)) {
+    // a drive's game: the name its copy on the calculator would have (they share their files)
+    if (!game_files_path(in_folder, sizeof(in_folder), files_dir, rom_path))
+      return rom_path;
+    return in_folder;
+  }
+  // on the calculator: the game's own name, in the files folder
+  const char *name = strrchr(rom_path, '/');
+  name = name ? name + 1 : rom_path;
+  if ((size_t)snprintf(in_folder, sizeof(in_folder), "%s/%s", files_dir, name) + 8 >= sizeof(in_folder))
+    return rom_path;   // (a name too long for the folder: beside the game, as before)
+  return in_folder;
 }
 
 static void build_save_path(const char *rom_path) {
@@ -374,56 +573,9 @@ static void build_launch_details(char *buffer, size_t buffer_size, const RomBrow
     entry->has_state ? "Found" : "Not found");
 }
 
-static const unsigned char BrowserFont6x8[95][6] = {
-  { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }, { 0x00, 0x00, 0x2F, 0x00, 0x00, 0x00 },
-  { 0x00, 0x03, 0x00, 0x03, 0x00, 0x00 }, { 0x14, 0x34, 0x1E, 0x14, 0x00, 0x00 },
-  { 0x24, 0x7A, 0x2F, 0x32, 0x00, 0x00 }, { 0x23, 0x1B, 0x37, 0x33, 0x30, 0x00 },
-  { 0x3F, 0x2D, 0x33, 0x28, 0x00, 0x00 }, { 0x00, 0x00, 0x03, 0x00, 0x00, 0x00 },
-  { 0x00, 0x3C, 0x42, 0x81, 0x00, 0x00 }, { 0x00, 0x81, 0x42, 0x3C, 0x00, 0x00 },
-  { 0x00, 0x00, 0x07, 0x00, 0x00, 0x00 }, { 0x08, 0x08, 0x3E, 0x08, 0x08, 0x00 },
-  { 0x00, 0x40, 0x60, 0x00, 0x00, 0x00 }, { 0x00, 0x08, 0x08, 0x00, 0x00, 0x00 },
-  { 0x00, 0x00, 0x20, 0x00, 0x00, 0x00 }, { 0x60, 0x18, 0x06, 0x01, 0x00, 0x00 },
-  { 0x1C, 0x3A, 0x2E, 0x1C, 0x00, 0x00 }, { 0x00, 0x22, 0x3E, 0x20, 0x00, 0x00 },
-  { 0x00, 0x26, 0x32, 0x2E, 0x00, 0x00 }, { 0x00, 0x22, 0x2A, 0x3E, 0x00, 0x00 },
-  { 0x18, 0x16, 0x3E, 0x10, 0x00, 0x00 }, { 0x00, 0x2E, 0x2A, 0x1A, 0x00, 0x00 },
-  { 0x1C, 0x2A, 0x2A, 0x1A, 0x00, 0x00 }, { 0x22, 0x1A, 0x06, 0x00, 0x00, 0x00 },
-  { 0x36, 0x2A, 0x2A, 0x36, 0x00, 0x00 }, { 0x2C, 0x2A, 0x2A, 0x1C, 0x00, 0x00 },
-  { 0x00, 0x00, 0x24, 0x00, 0x00, 0x00 }, { 0x00, 0x40, 0x64, 0x00, 0x00, 0x00 },
-  { 0x00, 0x00, 0x18, 0x24, 0x00, 0x00 }, { 0x00, 0x14, 0x14, 0x14, 0x00, 0x00 },
-  { 0x00, 0x24, 0x18, 0x00, 0x00, 0x00 }, { 0x00, 0x29, 0x09, 0x0E, 0x00, 0x00 },
-  { 0x7C, 0x82, 0xBD, 0x9D, 0x3E, 0x00 }, { 0x20, 0x1C, 0x12, 0x3C, 0x00, 0x00 },
-  { 0x00, 0x3E, 0x2A, 0x2A, 0x36, 0x00 }, { 0x1C, 0x22, 0x22, 0x00, 0x00, 0x00 },
-  { 0x3E, 0x22, 0x22, 0x1C, 0x00, 0x00 }, { 0x00, 0x3E, 0x2A, 0x2A, 0x00, 0x00 },
-  { 0x00, 0x3E, 0x0A, 0x0A, 0x00, 0x00 }, { 0x1C, 0x22, 0x2A, 0x3A, 0x00, 0x00 },
-  { 0x3E, 0x08, 0x08, 0x3E, 0x00, 0x00 }, { 0x00, 0x22, 0x3E, 0x22, 0x00, 0x00 },
-  { 0x00, 0x22, 0x22, 0x3E, 0x00, 0x00 }, { 0x00, 0x3E, 0x1C, 0x22, 0x00, 0x00 },
-  { 0x00, 0x3E, 0x20, 0x20, 0x00, 0x00 }, { 0x38, 0x06, 0x06, 0x38, 0x00, 0x00 },
-  { 0x3E, 0x0C, 0x10, 0x3E, 0x00, 0x00 }, { 0x1C, 0x22, 0x22, 0x1C, 0x00, 0x00 },
-  { 0x00, 0x3E, 0x0A, 0x0A, 0x06, 0x00 }, { 0x1C, 0x22, 0x62, 0x5C, 0x00, 0x00 },
-  { 0x00, 0x3E, 0x0A, 0x36, 0x00, 0x00 }, { 0x00, 0x26, 0x2A, 0x2A, 0x32, 0x00 },
-  { 0x02, 0x02, 0x3E, 0x02, 0x02, 0x00 }, { 0x3E, 0x20, 0x20, 0x3E, 0x00, 0x00 },
-  { 0x00, 0x1E, 0x20, 0x1E, 0x00, 0x00 }, { 0x3E, 0x10, 0x10, 0x3E, 0x00, 0x00 },
-  { 0x22, 0x14, 0x1C, 0x22, 0x00, 0x00 }, { 0x02, 0x04, 0x38, 0x04, 0x02, 0x00 },
-  { 0x32, 0x2A, 0x26, 0x20, 0x00, 0x00 }, { 0x00, 0xFF, 0x81, 0x00, 0x00, 0x00 },
-  { 0x00, 0x03, 0x0C, 0x30, 0x40, 0x00 }, { 0x00, 0x81, 0xFF, 0x00, 0x00, 0x00 },
-  { 0x0C, 0x02, 0x0C, 0x00, 0x00, 0x00 }, { 0x80, 0x80, 0x80, 0x80, 0x00, 0x00 },
-  { 0x00, 0x00, 0x01, 0x00, 0x00, 0x00 }, { 0x00, 0x3C, 0x2C, 0x2C, 0x3C, 0x00 },
-  { 0x00, 0x3F, 0x24, 0x24, 0x1C, 0x00 }, { 0x00, 0x38, 0x24, 0x24, 0x00, 0x00 },
-  { 0x38, 0x24, 0x24, 0x3F, 0x00, 0x00 }, { 0x18, 0x2C, 0x2C, 0x2C, 0x00, 0x00 },
-  { 0x04, 0x3F, 0x05, 0x01, 0x00, 0x00 }, { 0xFC, 0xB4, 0xB4, 0x7C, 0x00, 0x00 },
-  { 0x00, 0x3F, 0x04, 0x3C, 0x00, 0x00 }, { 0x00, 0x24, 0x3D, 0x20, 0x00, 0x00 },
-  { 0x00, 0x84, 0x84, 0xFD, 0x00, 0x00 }, { 0x00, 0x3F, 0x08, 0x14, 0x20, 0x00 },
-  { 0x00, 0x21, 0x3F, 0x20, 0x00, 0x00 }, { 0x3C, 0x04, 0x3C, 0x04, 0x3C, 0x00 },
-  { 0x00, 0x3C, 0x04, 0x3C, 0x00, 0x00 }, { 0x18, 0x24, 0x24, 0x18, 0x00, 0x00 },
-  { 0x00, 0xFC, 0x24, 0x3C, 0x00, 0x00 }, { 0x38, 0x24, 0x24, 0xFC, 0x00, 0x00 },
-  { 0x00, 0x3C, 0x04, 0x04, 0x0C, 0x00 }, { 0x00, 0x2C, 0x34, 0x34, 0x00, 0x00 },
-  { 0x04, 0x3E, 0x24, 0x24, 0x00, 0x00 }, { 0x00, 0x3C, 0x20, 0x3C, 0x00, 0x00 },
-  { 0x00, 0x1C, 0x20, 0x1C, 0x00, 0x00 }, { 0x30, 0x18, 0x38, 0x04, 0x00, 0x00 },
-  { 0x24, 0x18, 0x18, 0x24, 0x00, 0x00 }, { 0x80, 0x9C, 0x60, 0x1C, 0x00, 0x00 },
-  { 0x00, 0x24, 0x3C, 0x24, 0x00, 0x00 }, { 0x00, 0x08, 0xF7, 0x81, 0x00, 0x00 },
-  { 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00 }, { 0x00, 0x81, 0xF7, 0x08, 0x00, 0x00 },
-  { 0x18, 0x08, 0x10, 0x18, 0x00, 0x00 }
-};
+// The list's text: X11's misc-fixed 6 x 10 (browser_font.h), 6 pixels a character
+#define BROWSER_CW BROWSER_FONT_W
+#define BROWSER_RIGHT 314   // no text past here (the panels' inner edge)
 
 static void browser_fill_rect(int x, int y, int w, int h, uint16_t color) {
   if (x < 0) { w += x; x = 0; }
@@ -451,30 +603,29 @@ static void browser_draw_frame(int x, int y, int w, int h, uint16_t color) {
   browser_fill_rect(x + w - 1, y, 1, h, color);
 }
 
+// y: the cell's top; the capitals are its rows 1-7 (descenders below them)
 static void browser_draw_char(int x, int y, char ch, uint16_t color, int scale) {
   if (ch < 32 || ch > 126)
     ch = '?';
 
-  const unsigned char *glyph = BrowserFont6x8[(int)ch - 32];
-  for (int col = 0; col < 6; ++col) {
-    unsigned char bits = glyph[col];
-    for (int row = 0; row < 8; ++row) {
-      if (!(bits & (1 << row)))
-        continue;
-      browser_fill_rect(x + col * scale, y + row * scale, scale, scale, color);
-      if (scale == 1)
-        browser_fill_rect(x + col + 1, y + row, 1, 1, color);
-    }
+  const unsigned char *glyph = BrowserFont6x10[(int)ch - 32];
+  for (int row = 0; row < BROWSER_FONT_H_ROWS; ++row) {
+    unsigned char bits = glyph[row];
+    for (int col = 0; col < BROWSER_CW; ++col)
+      if (bits & (0x20 >> col))
+        browser_fill_rect(x + col * scale, y + row * scale, scale, scale, color);
   }
 }
 
+// At most max_chars (-1: all), and never past BROWSER_RIGHT: a text that doesn't fit is cut there (the callers
+// cut a name to its room first, with "...", browser_ellipsize)
 static void browser_draw_text(int x, int y, const char *text, uint16_t color, int scale, int max_chars) {
   int drawn = 0;
-  while (*text && (max_chars < 0 || drawn < max_chars)) {
+  while (*text && (max_chars < 0 || drawn < max_chars) && x + BROWSER_CW * scale <= BROWSER_RIGHT + 1) {
     if (color != BrowserHighlightText)
       browser_draw_char(x + 1, y + 1, *text, BrowserShadow, scale);
     browser_draw_char(x, y, *text, color, scale);
-    x += (6 * scale) + scale;
+    x += BROWSER_CW * scale;
     ++text;
     ++drawn;
   }
@@ -482,17 +633,17 @@ static void browser_draw_text(int x, int y, const char *text, uint16_t color, in
 
 static void browser_draw_label_value(int x, int y, const char *label, const char *value) {
   browser_draw_text(x, y, label, BrowserFontDim, 1, -1);
-  browser_draw_text(x + ((int)strlen(label) * 7), y, value, BrowserFontFg, 1, -1);
+  browser_draw_text(x + (int)strlen(label) * BROWSER_CW, y, value, BrowserFontFg, 1, -1);
 }
 
-static void browser_ellipsize(char *dest, size_t dest_size, const char *text, int max_chars) {
+// text cut to what fits from x to right (pixels) at scale, "..." at its end when cut
+static void browser_ellipsize(char *dest, size_t dest_size, const char *text, int x, int right, int scale) {
+  int max_chars = (right - x) / (BROWSER_CW * scale);
   size_t len = strlen(text);
   if ((int)len <= max_chars) {
-    strncpy(dest, text, dest_size - 1);
-    dest[dest_size - 1] = '\0';
+    snprintf(dest, dest_size, "%s", text);
     return;
   }
-
   if (max_chars < 4)
     max_chars = 4;
   snprintf(dest, dest_size, "%.*s...", max_chars - 3, text);
@@ -521,7 +672,7 @@ static void add_drive_row(void) {
 
 // Words in the list's lower panel (the drive's line: longer than the panel is wide), broken at spaces
 static void browser_draw_words(int x, int y, const char *text, uint16_t color) {
-  const int width = 43;
+  const int width = (BROWSER_RIGHT - x) / BROWSER_CW;
   for (int line = 0; line < 3 && *text; ++line) {
     int n = (int)strlen(text);
     if (n > width) {
@@ -558,7 +709,7 @@ static void render_rom_browser_screen(int selected_index) {
   char header[32];
   snprintf(header, sizeof(header), "%d ROMs", browser_game_count());
   browser_draw_text(10, 8, "NESNSPIRE ROM BROWSER", BrowserHighlightText, 1, -1);
-  browser_draw_text(320 - ((int)strlen(header) * 7) - 10, 8, header, BrowserHighlightText, 1, -1);
+  browser_draw_text(320 - (int)strlen(header) * BROWSER_CW - 10, 8, header, BrowserHighlightText, 1, -1);
 
   for (int row = 0; row < visible_rows; ++row) {
     int index = start + row;
@@ -570,18 +721,18 @@ static void render_rom_browser_screen(int selected_index) {
     if (index == selected_index)
       browser_fill_rect(10, y - 1, 300, row_height - 2, BrowserHighlight);
 
-    char title[40];
-    browser_ellipsize(title, sizeof(title), entry->title, 31);
-    browser_draw_text(16, y + 3, title, index == selected_index ? BrowserHighlightText : BrowserFontFg, 1, -1);
+    char title[64];
+    browser_ellipsize(title, sizeof(title), entry->title, 16, 306, 1);
+    browser_draw_text(16, y + 2, title, index == selected_index ? BrowserHighlightText : BrowserFontFg, 1, -1);
   }
 
   const RomBrowserEntry *selected = &rom_browser_entries[selected_index];
-  char title[48];
+  char title[64];
   char mapper[16];
   char prg[16];
   char chr[16];
   char save[32];
-  browser_ellipsize(title, sizeof(title), selected->title, 42);
+  browser_ellipsize(title, sizeof(title), selected->title, 10, BROWSER_RIGHT, 1);
   snprintf(mapper, sizeof(mapper), "%d", selected->mapper);
   snprintf(prg, sizeof(prg), "%d KB", selected->prg_kb);
   snprintf(chr, sizeof(chr), "%d KB", selected->chr_kb);
@@ -591,7 +742,7 @@ static void render_rom_browser_screen(int selected_index) {
     selected->has_state ? " STA" : "");
 
   browser_draw_text(10, 180, title, BrowserAccent, 1, -1);
-  browser_draw_text(10, 167, "UP/DOWN SCROLL  LEFT/RIGHT PAGE  ENTER BOOT  ESC EXIT", BrowserFontDim, 1, -1);
+  browser_draw_text(8, 167, "UP/DOWN MOVE  LEFT/RIGHT PAGE  ENTER PLAY  ESC EXIT", BrowserFontDim, 1, -1);
   if (is_drive_row(selected)) {   // the USB drive's row: the drive's line where a game's details are
     // (a drive that came is opened when its list is: nothing asks it anything from this list)
     browser_draw_words(10, 197, devices_drive_state() == DEVICES_DRIVE_OPENING ? "A USB drive is in: enter opens it" :
@@ -623,7 +774,7 @@ static void render_loading_screen(const RomBrowserEntry *entry) {
   browser_draw_frame(12, 40, 296, 148, BrowserBorder);
   browser_draw_text(12, 8, "LOADING ROM", BrowserHighlightText, 1, -1);
 
-  browser_ellipsize(title, sizeof(title), entry->title, 28);
+  browser_ellipsize(title, sizeof(title), entry->title, 24, 300, 2);
   snprintf(mapper, sizeof(mapper), "%d", entry->mapper);
   snprintf(prg_chr, sizeof(prg_chr), "%d KB PRG  %d KB CHR", entry->prg_kb, entry->chr_kb);
   snprintf(save, sizeof(save), "%s%s%s",
@@ -631,7 +782,7 @@ static void render_loading_screen(const RomBrowserEntry *entry) {
     entry->has_sram ? " + SRAM" : "",
     entry->has_state ? " + State" : "");
 
-  browser_draw_text(24, 56, title, BrowserAccent, 2, 24);
+  browser_draw_text(24, 56, title, BrowserAccent, 2, -1);
   browser_draw_label_value(24, 96, "Region: ", entry->region);
   browser_draw_label_value(24, 110, "Console: ", entry->console);
   browser_draw_label_value(24, 124, "Format: ", entry->format);
@@ -838,7 +989,7 @@ void menu_port_present(void) { plat_present_screen(screen_buf); }
 static uint32_t menu_pad_now, menu_pad_old;
 static const uint32_t menu_pad[MK_COUNT] = {
   DEVICES_PAD_UP, DEVICES_PAD_DOWN, DEVICES_PAD_LEFT, DEVICES_PAD_RIGHT, DEVICES_PAD_EAST | DEVICES_PAD_START,
-  DEVICES_PAD_SOUTH, DEVICES_PAD_HOME, 0, 0, 0, 0,
+  DEVICES_PAD_SOUTH, DEVICES_PAD_HOME, 0, 0, 0, 0, 0,
 };
 
 static void menu_pad_poll(void) {
@@ -862,7 +1013,7 @@ uint32_t menu_port_time(void) { return plat_time(); }
 static const int menu_keys[MK_COUNT][3] = {
   { PK_UP, PK_8, 0 }, { PK_DOWN, PK_2, 0 }, { PK_LEFT, PK_4, 0 }, { PK_RIGHT, PK_6, 0 },
   { PK_ENTER, PK_CTRL, PK_CLICK }, { PK_ESC, 0, 0 }, { PK_MENU, 0, 0 }, { PK_S, 0, 0 }, { PK_D, 0, 0 },
-  { PK_DEL, 0, 0 }, { PK_SHIFT, 0, 0 },
+  { PK_DEL, 0, 0 }, { PK_SHIFT, 0, 0 }, { PK_TAB, 0, 0 },
 };
 int menu_port_down(int key) {
   if (key < 0 || key >= MK_COUNT) return 0;
@@ -875,6 +1026,27 @@ int menu_port_pressed(int key) {
   for (int i = 0; i < 3; ++i)
     if (menu_keys[key][i] && plat_key_pressed(menu_keys[key][i])) return 1;
   return (menu_pad_now & ~menu_pad_old & menu_pad[key]) != 0;
+}
+
+// Settings > Keys: the key that went down at the last poll (1 to 128, nes_platform.h's numbers), or 0; a
+// controller's button (1 + its bit), or 0; the first player's controller's name, or NULL with none in
+int menu_port_key_new(void) {
+  for (int k = 1; k <= 128; ++k)
+    if (plat_key_pressed(k)) return k;
+  return 0;
+}
+int menu_port_pad_new(void) {
+  uint32_t b = menu_pad_now & ~menu_pad_old;
+  for (int bit = 0; bit < 32; ++bit)
+    if (b & (1u << bit)) return bit + 1;
+  return 0;
+}
+const char *menu_port_pad_name(void) {
+  static nes_pad_line lines[4];
+  int n = devices_controllers(lines, 4);
+  for (int i = 0; i < n; ++i)
+    if (lines[i].player == 1) return lines[i].name;
+  return n ? lines[0].name : NULL;
 }
 
 // The menu's host: the states
@@ -976,6 +1148,7 @@ static bool run_menu(void) {
   host.disk_sides = NesDisk_Sides();
   host.disk_side = NesDisk_Side;
   host.disk_insert = NesDisk_Insert;
+  host.controllers = devices_controllers;
   switch (nes_menu_run(&host)) {
     case NES_MENU_RESET:
       InfoNES_Reset();
@@ -1024,19 +1197,38 @@ static void quick_load(void) {
     say("That save can't be loaded");
 }
 
-// A controller's buttons as a NES pad's (bit 7 right, 6 left, 5 down, 4 up, 3 Start, 2 Select, 1 B, 0 A). By the
-// buttons' places: the bottom and the left face buttons are B, the right and the top ones A (a NES pad's B is
-// left of its A). Left with right, or up with down (a stick against the D-pad), is neither: a NES pad can't.
-static DWORD nes_pad_of(uint32_t b) {
+// The keys and buttons as Settings > Keys has them (settings.keys, settings.pad: a key's number, a button's bit + 1;
+// 0 none). Down: held now; pressed: went down at this frame's read (new: the buttons that did).
+static bool bound_down(int action, bool keys, uint32_t buttons) {
+  for (int s = 0; s < NES_KEY_SLOTS; ++s) {
+    int k = settings.keys[action][s], b = settings.pad[action][s];
+    if (keys && k && plat_key_down(k)) return true;
+    if (b && (buttons >> (b - 1)) & 1) return true;
+  }
+  return false;
+}
+static bool bound_pressed(int action, uint32_t buttons_new) {
+  for (int s = 0; s < NES_KEY_SLOTS; ++s) {
+    int k = settings.keys[action][s], b = settings.pad[action][s];
+    if (k && plat_key_pressed(k)) return true;
+    if (b && (buttons_new >> (b - 1)) & 1) return true;
+  }
+  return false;
+}
+
+// A NES pad (bit 7 right, 6 left, 5 down, 4 up, 3 Start, 2 Select, 1 B, 0 A) from a player's keys (player 1 only)
+// and controller. Turbo A and B: the button on 2 frames, off 2 (15 a second). Left with right, or up with down (a
+// stick against the D-pad), is neither: a NES pad can't.
+static DWORD nes_pad_of(bool keys, uint32_t buttons, bool turbo_on) {
+  static const struct { uint8_t action, bit; } map[] = {
+    { NES_ACT_A, 0 }, { NES_ACT_B, 1 }, { NES_ACT_SELECT, 2 }, { NES_ACT_START, 3 },
+    { NES_ACT_UP, 4 }, { NES_ACT_DOWN, 5 }, { NES_ACT_LEFT, 6 }, { NES_ACT_RIGHT, 7 },
+  };
   DWORD v = 0;
-  if (b & DEVICES_PAD_RIGHT) v |= 1 << 7;
-  if (b & DEVICES_PAD_LEFT)  v |= 1 << 6;
-  if (b & DEVICES_PAD_DOWN)  v |= 1 << 5;
-  if (b & DEVICES_PAD_UP)    v |= 1 << 4;
-  if (b & DEVICES_PAD_START)  v |= 1 << 3;
-  if (b & DEVICES_PAD_SELECT) v |= 1 << 2;
-  if (b & (DEVICES_PAD_SOUTH | DEVICES_PAD_WEST)) v |= 1 << 1;
-  if (b & (DEVICES_PAD_EAST | DEVICES_PAD_NORTH)) v |= 1 << 0;
+  for (unsigned i = 0; i < sizeof(map) / sizeof(map[0]); ++i)
+    if (bound_down(map[i].action, keys, buttons)) v |= 1u << map[i].bit;
+  if (turbo_on && bound_down(NES_ACT_TURBO_A, keys, buttons)) v |= 1u << 0;
+  if (turbo_on && bound_down(NES_ACT_TURBO_B, keys, buttons)) v |= 1u << 1;
   if ((v & 0xC0) == 0xC0) v &= ~(DWORD)0xC0;
   if ((v & 0x30) == 0x30) v &= ~(DWORD)0x30;
   return v;
@@ -1053,11 +1245,12 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   devices_frame_end();
   plat_poll();
   devices_poll(1);
-  // the controllers: player 1's with the keypad, player 2's alone. On either: Home is the menu key, L1 loads the
-  // newest state, R1 saves into slot 1 (a controller without Home: the calculator's menu key)
+  // the controllers: player 1's with the keypad, player 2's alone; the hotkeys (Settings > Keys: the menu, a save,
+  // a load...) from the keypad and either controller
   uint32_t pad_p1 = devices_pad(0), pad_p2 = devices_pad(1), pads = pad_p1 | pad_p2, pads_new = pads & ~pads_old;
   pads_old = pads;
-  bool pad_menu = (pads_new & DEVICES_PAD_HOME) != 0;
+  static uint32_t turbo_clock;
+  bool turbo_on = (++turbo_clock & 2) == 0;
 
   // the picture that was asked for is there
   if (captured) {
@@ -1066,8 +1259,10 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
     want = WANT_NOTHING;
     if (what == WANT_MENU)
       leave = run_menu();
-    else if (what == WANT_SAVE)
+    else if (what == WANT_SAVE) {
       quick_save();
+      devices_hotkey();
+    }
     plat_poll();
     devices_poll(0);
     // (a button still down from the menu is not a press in the game)
@@ -1076,20 +1271,28 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
     pads_old = pad_p1 | pad_p2;
     pacer_resync(&pacer, plat_ticks());
   } else if (want == WANT_NOTHING) {
-    if (plat_key_pressed(PK_MENU) || pad_menu) {
+    if (bound_pressed(NES_ACT_MENU, pads_new)) {
       want = WANT_MENU;
       capturing = true;
-    } else if (plat_key_pressed(PK_S) || (pads_new & DEVICES_PAD_R1)) {
+    } else if (bound_pressed(NES_ACT_SAVE_STATE, pads_new)) {
       want = WANT_SAVE;
       capturing = true;
-    } else if (plat_key_pressed(PK_L) || (pads_new & DEVICES_PAD_L1)) {
+    } else if (bound_pressed(NES_ACT_LOAD_STATE, pads_new)) {
       quick_load();
+      devices_hotkey();
       pacer_resync(&pacer, plat_ticks());
-    } else if (plat_key_pressed(PK_P)) {
+    } else if (bound_pressed(NES_ACT_PALETTE, pads_new)) {
       settings.palette = !settings.palette;
       settings_dirty = true;
       apply_settings();
       say(settings.palette ? "Palette: NTSC" : "Palette: default");
+      devices_hotkey();
+    } else if (bound_pressed(NES_ACT_FPS, pads_new)) {
+      settings.fps_counter = !settings.fps_counter;
+      settings_dirty = true;
+      apply_settings();
+      say(settings.fps_counter ? "FPS counter on" : "FPS counter off");
+      devices_hotkey();
     }
   }
 
@@ -1106,24 +1309,25 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
     }
   }
 
-  // tab held: fast forward
-  bool ff = plat_key_down(PK_TAB) != 0;
+  // fast forward (F, tab): a press turns it on, the next off; with the setting Hold (Settings > More), while held
+  bool ff = fast_forward;
+  if (settings.ff_hold) {
+    ff = bound_down(NES_ACT_FAST_FORWARD, true, pads);
+  } else if (want == WANT_NOTHING && bound_pressed(NES_ACT_FAST_FORWARD, pads_new)) {
+    ff = !fast_forward;
+    say(ff ? "Fast forward on" : "Fast forward off");
+    log_message(ff ? "Fast forward on" : "Fast forward off");
+    devices_hotkey();
+  }
   if (ff != fast_forward) {
     fast_forward = ff;
     pacer_set_ff(&pacer, ff, plat_ticks());
   }
 
-  if (plat_key_down(PK_RIGHT) || plat_key_down(PK_6)) pad1_val |= (1 << 7);
-  if (plat_key_down(PK_LEFT)  || plat_key_down(PK_4)) pad1_val |= (1 << 6);
-  if (plat_key_down(PK_DOWN)  || plat_key_down(PK_2)) pad1_val |= (1 << 5);
-  if (plat_key_down(PK_UP)    || plat_key_down(PK_8)) pad1_val |= (1 << 4);
-  if (plat_key_down(PK_ENTER)) pad1_val |= (1 << 3);   // Start
-  if (plat_key_down(PK_ESC))   pad1_val |= (1 << 2);   // Select
-  if (plat_key_down(PK_SHIFT)) pad1_val |= (1 << 1);   // B
-  if (plat_key_down(PK_CTRL))  pad1_val |= (1 << 0);   // A
-  pad1_val |= nes_pad_of(pad_p1);
+  pad1_val = nes_pad_of(true, pad_p1, turbo_on);
 
-  if (plat_key_down(PK_HOME))
+  // quit (the On key)
+  if (bound_down(NES_ACT_QUIT, true, pads))
     leave = true;
   if (leave) {
     system_val |= PAD_SYS_QUIT;
@@ -1149,7 +1353,7 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   FrameCnt = (pacer_draw_next(&pacer) || capturing) ? 0 : 1;
 
   *pad1   = pad1_val;
-  *pad2   = nes_pad_of(pad_p2);
+  *pad2   = nes_pad_of(false, pad_p2, turbo_on);
   *system = system_val;
 }
 
@@ -1233,14 +1437,14 @@ static void render_drive_screen(int selected_index, const char *note, const char
   char header[32], where[320], shown[300];
   snprintf(header, sizeof(header), "%d ROMs", note ? 0 : drive_list_games());
   drive_name_shown(shown, sizeof(shown), drive_folder + 4);
-  int room = (320 - 20 - (int)strlen(header) * 7 - 14) / 7 - 10;   // (after "USB DRIVE ")
+  int room = (320 - 20 - (int)strlen(header) * BROWSER_CW - 12) / BROWSER_CW - 10;   // (after "USB DRIVE ")
   int len = (int)strlen(shown);
   if (len > room)
     snprintf(where, sizeof(where), "USB DRIVE ...%s", shown + len - (room - 3));
   else
     snprintf(where, sizeof(where), "USB DRIVE %s", shown);
   browser_draw_text(10, 8, where, BrowserHighlightText, 1, -1);
-  browser_draw_text(320 - ((int)strlen(header) * 7) - 10, 8, header, BrowserHighlightText, 1, -1);
+  browser_draw_text(320 - (int)strlen(header) * BROWSER_CW - 10, 8, header, BrowserHighlightText, 1, -1);
 
   for (int row = 0; row < visible_rows; ++row) {
     int index = start + row;
@@ -1250,20 +1454,20 @@ static void render_drive_screen(int selected_index, const char *note, const char
       break;
     if (index == selected_index)
       browser_fill_rect(10, y - 1, 300, row_height - 2, BrowserHighlight);
-    char name[300], title[40];
+    char name[300], title[64];
     drive_row_shown(name, sizeof(name), entry);
-    browser_ellipsize(title, sizeof(title), name, 31);
-    browser_draw_text(16, y + 3, title, index == selected_index ? BrowserHighlightText : BrowserFontFg, 1, -1);
+    browser_ellipsize(title, sizeof(title), name, 16, 306, 1);
+    browser_draw_text(16, y + 2, title, index == selected_index ? BrowserHighlightText : BrowserFontFg, 1, -1);
   }
-  browser_draw_text(10, 167, "UP/DOWN SCROLL  LEFT/RIGHT PAGE  ENTER OPEN  ESC BACK", BrowserFontDim, 1, -1);
+  browser_draw_text(8, 167, "UP/DOWN MOVE  LEFT/RIGHT PAGE  ENTER OPEN  ESC BACK", BrowserFontDim, 1, -1);
 
   const drive_row *selected = total ? drive_list_row(selected_index) : NULL;
   if (note || !selected) {
     browser_draw_words(10, 197, note ? note : "", BrowserFontFg);
   } else {
-    char name[300], title[48];
+    char name[300], title[64];
     drive_row_shown(name, sizeof(name), selected);
-    browser_ellipsize(title, sizeof(title), name, 42);
+    browser_ellipsize(title, sizeof(title), name, 10, BROWSER_RIGHT, 1);
     browser_draw_text(10, 180, title, BrowserAccent, 1, -1);
     if (row_note) {
       browser_draw_words(10, 197, row_note, BrowserFontFg);
@@ -1626,10 +1830,18 @@ int main(int argc, char *argv[]) {
   devices_first();
 
   build_program_dir((argc > 0) ? argv[0] : ".");
+  build_files_dir();
+  move_old_files_in();   // (the old log too: before the first line)
   build_log_path();
   snprintf(program_path, sizeof(program_path), "%s", (argc > 0) ? argv[0] : "");
   log_message("NesNspire " NESNSPIRE_VERSION);
   log_message("Program directory: %s", program_dir);
+  log_message("Files folder: %s", files_dir);
+  if (files_moved_in)
+    log_message("Files folder: %d file(s) of earlier builds moved in", files_moved_in);
+  int firmware = bt_firmware_from_gpsp();
+  if (firmware)
+    log_message("Bluetooth: the dongle's firmware copied from gpSP's folder (%d file(s))", firmware);
 
   // the settings are kept in the program's own file (defaults when there are none yet)
   if (!program_path[0] || nes_settings_load(program_path, &settings) != 0)
@@ -1659,7 +1871,7 @@ int main(int argc, char *argv[]) {
 
   // USB sound: the drivers are registered with the OS from here to devices_quit
   static struct devices_host dev_host_calls;
-  dev_host_calls.folder = program_dir;
+  dev_host_calls.folder = files_dir;
   dev_host_calls.version = NESNSPIRE_VERSION;
   dev_host_calls.message = host_message;
   dev_host_calls.timing_reset = host_timing_reset;
@@ -1707,6 +1919,7 @@ int main(int argc, char *argv[]) {
     APU_Mute = 0;
     nes_sound_listening = 0;
 
+    move_game_files_in(rom_name, game_files_base(rom_name));
     build_save_path(rom_name);
     log_message("ROM path: %s", rom_name);
     log_message("SRAM path: %s", save_name);
@@ -1764,6 +1977,9 @@ int main(int argc, char *argv[]) {
   // layer's exit handlers, the hand-back of the timer and the OS's keypad last
   devices_quit();
   plat_shutdown();
+  // a file moved out of a folder the OS lists: its list read again (only then: it takes the OS a while)
+  if (files_list_stale)
+    refresh_osscr();
   log_message("Shutdown rc=%d", rc);
   if (log_fp) {
     fclose(log_fp);

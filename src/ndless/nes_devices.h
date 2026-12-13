@@ -26,7 +26,8 @@ extern "C" {
 
 /* What the layer asks of the frontend (InfoNES_System_Ndless.cpp; all optional but the folder). */
 struct devices_host {
-  const char *folder;                 /* where the layer's own files go: the program's folder, no slash at the end */
+  const char *folder;                 /* where the layer's own files go (made already): My Documents/zNesNspire_files,
+                                         no slash at the end */
   const char *version;                /* for its logs */
   void (*message)(const char *text);  /* a line on the game's message line ("USB sound connected") */
   void (*timing_reset)(void);         /* the game stood still for the OS: the pacer starts again from now */
@@ -87,6 +88,12 @@ const struct nes_bt_ops *devices_bluetooth(void);
 void devices_bluetooth_set(int on);
 /* The KEYS tile's help line: "Controller 1: Xbox 360 pad", "No controller: the calculator's keys". */
 const char *devices_pad_status(void);
+/* Settings > Controller: the controllers that are in (out[]: up to max), the first player's first; how many. */
+struct nes_pad_line;
+int devices_controllers(struct nes_pad_line *out, int max);
+/* A hotkey acted in this frame (a save, a load, the palette...): its message keeps its 2 s before the drivers'
+ * own ("Controller connected") at the next devices_frame (gpSP's nspire_usbpad_frame(hotkeys)). */
+void devices_hotkey(void);
 /* mode: 0 the game is stopped, 1 it runs, 2 fast forward. */
 void devices_frame(int mode);
 /* Before the frame's wait: 'due' the next frame's time, paced 0 in fast forward. 1: the OS ran (the clock is to be

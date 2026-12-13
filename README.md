@@ -18,12 +18,12 @@ Build the project
 ```
 make
 ```
-Copy the generated nesnspire.tns file over to your calculator, and place your ROMS in the same directory as the emulator. Enjoy!
+Copy the generated _NesNspire.tns file over to your calculator, and place your ROMS in the same directory as the emulator (the `_` makes it the first file there). Enjoy!
 
 
 ## Downloading from Releases
 Alternatively, head on over to [RELEASES](https://github.com/mihkeymouse/NesNspire/releases/) and download the latest build.
-Simply copy over nesnspire.tns to your calculator, and place your ROMS in the same directory as the emulator. Enjoy!
+Simply copy over the `.tns` file to your calculator, and place your ROMS in the same directory as the emulator. Enjoy!
 
 ## Games
 A game is a `.nes` file with `.tns` added to its name (`Game.nes.tns`), or the `.zip` it was downloaded in, renamed
@@ -41,8 +41,7 @@ needed, and none is used: NesNspire has its own version of the Disk System's BIO
 are documented to do and compared with the real one's results on a PC. When a game asks for another side and
 only one side of the disk is the one asked for, that side goes in by itself; otherwise Settings > Disk in the menu
 puts the next side in, or takes the disk out (a game that waits for the disk to come out sees it come out). What a
-game writes to its disk is kept in `Game.fds.srm` beside it (beside the program for a game on a USB drive) and
-read back the next time; the `.fds` file itself is never changed. Save states keep the disk too. The Disk
+game writes to its disk is kept in `Game.fds.srm` in the files folder (below) and read back the next time; the `.fds` file itself is never changed. Save states keep the disk too. The Disk
 System's own sound channel plays too (its wave, volume envelope and pitch modulator, written from the NESdev wiki's
 description), unlike the cartridges' sound chips (see Mappers). No commercial disk has been tried: the disk
 system has been checked with test disks made for it.
@@ -51,8 +50,16 @@ system has been checked with test disks made for it.
 With a USB flash drive plugged in (through an OTG adapter), the list has a "USB drive" row at the top: Enter opens
 the drive and its folders. A game on the drive keeps the name it has on a PC (`Game.nes`, `Game.zip`); `.tns`
 names are read too. FAT12/16/32 and exFAT drives are read, never written: a drive game's battery save and states go
-beside the program, on the calculator. The drive can be pulled out while a game runs (the game is in memory).
+in the files folder on the calculator, shared with a copy of the game there. The drive can be pulled out while a game runs (the game is in memory).
 Folders of more than 4096 files are not listed, and letters outside ASCII show as `?`.
+
+### Files
+NesNspire keeps its files in one folder, My Documents/`zNesNspire_files` (like gpSP's `zgpSP_files`): every game's
+battery or disk save (`Game.nes.srm`) and save states (`Game.nes.st1.tns` ...), the log (`InfoNES.log`), the USB
+and Bluetooth logs, and `bt/`, which holds the Bluetooth dongle's firmware (`rtl8761bu_fw.bin.tns`,
+`rtl8761bu_config.bin.tns`) and the pairings. The folder is made when NesNspire starts; the files of earlier builds
+(beside the games and the program, and in `nesnspire_files`) are moved into it. Bluetooth needs the firmware: if
+`bt/` has none and gpSP's `zgpSP_files/bt` has it, it is copied from there; otherwise put the two files there.
 
 ## Controls
 
@@ -63,10 +70,11 @@ Folders of more than 4096 files are not listed, and letters outside ASCII show a
 | Shift | B |
 | Enter | Start |
 | Esc | Select |
-| Home | Quit |
+| Q / On | Quit |
 
 A USB controller, or a Bluetooth one through a USB Bluetooth adapter, plays player 1 together with the keypad;
-a second one plays player 2. Sound plays through a USB audio adapter or USB headphones.
+a second one plays player 2. Sound plays through a USB audio adapter, USB headphones, or Bluetooth headphones.
+Bluetooth is on unless you switch it off in Settings > Bluetooth, where you pair, connect and forget devices.
 
 ### Hotkeys
 | Key | Action |
@@ -75,7 +83,16 @@ a second one plays player 2. Sound plays through a USB audio adapter or USB head
 | S (controller: R1) | Save state into slot 1 |
 | L (controller: L1) | Load the newest state |
 | P | Palette: NTSC or default |
-| Tab (held) | Fast forward |
+| H | FPS counter on or off |
+| F / Tab (held) | Fast forward |
+
+### Changing the keys
+Every key and button above can be changed in Settings > Keys, along with Turbo A and Turbo B (15 presses a
+second), which have no key at first. Pick a line, press enter, then the new key. Tab then a key
+adds a second key, del clears the line. A key that already does something else is asked about first. With a
+controller plugged in, the right arrow shows its buttons, set the same way (they apply to both players'
+controllers). Reset keys at the bottom puts everything back. The menu's own keys (arrows, enter, esc) don't change,
+and the Menu line always keeps a calculator key.
 
 > [!CAUTION]
 NesNspire is a free, open-source project and is not affiliated with, nor endorsed by, Nintendo. All trademarks are the property of their respective owners.

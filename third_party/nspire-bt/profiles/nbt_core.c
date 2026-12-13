@@ -5,7 +5,7 @@
  * reconnect, events and status text. HID pads: nbt_hid.c; headphones:
  * nbt_a2dp.c.
  *
- * Every device found is listed (owner, 2026-11-17): nothing filtered,
+ * Every device found is listed: nothing filtered,
  * sorted pads, headphones, unknown, other; strongest first. */
 #include <stdio.h>
 #include <string.h>
@@ -278,8 +278,7 @@ static int inquiry_pending, inquiry_active, name_active, name_cancel_sent;
 static int finish_inquiry_naturally;
 static uint32_t inquiry_end;
 static btstack_timer_source_t scan_timer;
-/* (2026-12-04, later) The owner: "why it say search waits for the last search to end dont say that just do what
- * i wanna do i wanna search". A search asked for while the last one's inquiry is still ending (the TP-Link's is
+/* (2026-12-04, later) No "Search waits for the last search to end": a search asked for while the last one's inquiry is still ending (the TP-Link's is
  * left to end by itself) or a name is being asked runs from the ask: its LE scan at once, the last inquiry's
  * results its own, and its own inquiry joins the moment the radio is free (scan_inquiry_pump), the search then
  * running its whole time from there. Asked again while one runs: its time starts over. */
@@ -451,7 +450,7 @@ static int busy_row(const struct scan_entry *e)
     return e->d.paired || e->d.connected || e->d.attempt;
 }
 
-/* (2026-12-04) The owner: "why 8bitdo wireless show up twice" (Dec 4; the rows' lines were among the 412 the log's
+/* (2026-12-04) An 8BitDo Wireless showed up twice (Dec 4; the rows' lines were among the 412 the log's
  * ring dropped, so what kept them apart is not known, and a rule that merges more would also merge two pads of one
  * model, as the tests' Xbox pads are). Two rows of one name kept apart are said once, with what differs. */
 static void dedup(struct scan_entry *e)
@@ -1109,7 +1108,7 @@ static void probe_start(const uint8_t *addr)
 }
 
 /* ---- attempts: one at a time (r19-bt) -------------------------------------------
- * The owner's CX II, 2026-11-21 (gpSP calc-logs/20261121-r19-evening): the
+ * A CX II run (2026-11-21): the
  * last headphones' reconnect paged them for 15.4 s of every 20 (AVDTP's SDP
  * query holding BTstack's one SDP client while it pages); the controller the
  * player asked for waited behind it (hid_host's own query queued, no page at
@@ -1174,7 +1173,7 @@ static struct stop {
 } stops[NSTOP];
 
 /* (2026-12-04) A paired Classic pad comes back by calling us (its Home button, PS on a PlayStation pad): it does
- * not answer a page while it sleeps, and our page or search keeps its call out. On Dec 4 the owner's Switch Pro,
+ * not answer a page while it sleeps, and our page or search keeps its call out. On Dec 4 a Switch Pro,
  * paired, was paged for 15.75 s (no answer, 0x04), forgotten, paired again; its call at 260.563 came 18 ms after
  * the page's next search started, was accepted and never completed (0x08 at 281.992), and our page for it at
  * 271.813 collided with it (BTstack's error 11): "i gotta forget and pair again". On Nov 21 its calls completed
@@ -1468,9 +1467,9 @@ static void att_ended(const uint8_t *addr)
 }
 
 /* (2026-12-04, later) Our page of a Classic pad that ended in nothing in READY_PAGE_MS: no link and no page
- * timeout either (nbt_hid's "never got ready" before its link). The owner's DualSense, twice: Dec 4 5fd1fbc
+ * timeout either (nbt_hid's "never got ready" before its link). A DualSense, twice: Dec 4 5fd1fbc
  * "paging +4.22 s", nothing for 35 s, then asked again by hand: link up 0.29 s later; 0e95c67 "paging +5.20 s,
- * failed +25.21 s (0x10)", not asked again ("dual sense dont work bt"). The player's connect is paged once more
+ * failed +25.21 s (0x10)", not asked again. The player's connect is paged once more
  * by itself, as that second ask did. 1: it is (no failure to say). */
 int nbt_note_page_stuck(const uint8_t *addr)
 {
@@ -1487,7 +1486,7 @@ int nbt_note_page_stuck(const uint8_t *addr)
 }
 
 /* (2026-12-05) The player's LE connect refused (0x0C, Command Disallowed: a connect still running in the dongle)
- * after this library cancelled whatever ran there, twice: the dongle's initiator is stuck (the owner's CX II on
+ * after this library cancelled whatever ran there, twice: the dongle's initiator is stuck (a CX II on
  * Dec 5, 3a201f3: every LE connect refused from 39.886 s on, "radio busy, try again" each time). Nothing but a
  * restart frees it: the dongle is restarted as the watchdog does it, and the connect resumes by itself once
  * Bluetooth is on again, the player never told no. Once per connect: refused again after the restart, it fails. */
@@ -1943,7 +1942,7 @@ static int connect_(const uint8_t addr[6])
 #else
     /* r19-bt: any LE device is tried, as a phone's list does: one that does not
      * say it is a controller is connected without pairing and looked at for a HID service first
-     * (nbt_hid_le_connect's probe), a neighbour's TV is asked nothing and let go; only while LE works */
+     * (nbt_hid_le_connect's probe), a TV nearby is asked nothing and let go; only while LE works */
     if (le && le_problem[0]) {
         NBT_LOG("connect %s: LE off: %s", bd_addr_to_str(addr), le_problem);
         nbt_att_end(addr, NBT_AR_REFUSED, NSPIRE_BT_ENOTSUP);
@@ -1960,7 +1959,7 @@ static int connect_(const uint8_t addr[6])
         /* On this TP-Link adapter, Inquiry Cancel during a selected connect
          * went unanswered and the watchdog restarted the radio. Allow a
          * normal-length inquiry to expire before using the command as fallback.
-         * (2026-12-05) Only with a page out: the unanswered ones all had one (DEVNOTES Nov 22 freeze3, "a
+         * (2026-12-05) Only with a page out: the unanswered ones all had one (the Nov 22 freeze, "a
          * Realtek controller may hold the answer to Inquiry Cancel until the page ends"); with none it was
          * answered in 0.58 and 0.72 s on Dec 5 (3a201f3), and waiting for the inquiry's end cost the
          * DualSense up to 5 s a connect ("dualsense takes too long to connect"). */
@@ -2483,8 +2482,8 @@ static int att_by_handle(uint16_t handle)
 
 /* (2026-12-02) The player's Classic attempt whose link the device ended after we gave it our stored key and
  * before its authentication was done (reasons 05 authentication failure, 06 key missing, 13 remote user): taken
- * as a key it refused without the PIN-or-key-missing answer. The Switch Pro keeps one host, and the owner pairs
- * it with both calculators (the CX paired it afresh on Nov 21, 557.954). On the CX II that evening it called in
+ * as a key it refused without the PIN-or-key-missing answer. The Switch Pro keeps one host, and one was paired
+ * with both calculators (the CX paired it afresh on Nov 21, 557.954). On the CX II that evening it called in
  * after our attempt had been given up, took our stored key and ended the link 0.18 s later with 0x13, no failure
  * event (340.091 -> 340.275): not proof of a stale key (nothing of ours was waiting for it), but such a key was
  * never dropped, and a stale one fails every try alike. Dropped now and paired afresh once, as for a key it says
@@ -2646,8 +2645,8 @@ static void hci_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, 
 #endif
 #ifdef NBT_LE_CONNECT
     case HCI_EVENT_LE_META:
-        /* (2026-12-04, later) an LE link's timing, each time it is set: the owner, "8bitdo got way too much
-         * latency" (its Ultimate 2 Wireless asks for 15 ms with 59 events skipped; nbt_hid's go_live asks for
+        /* (2026-12-04, later) an LE link's timing, each time it is set: the 8BitDo's latency was too high
+         * (its Ultimate 2 Wireless asks for 15 ms with 59 events skipped; nbt_hid's go_live asks for
          * 7.5 ms once it is a pad) */
         if (hci_event_le_meta_get_subevent_code(packet) == HCI_SUBEVENT_LE_CONNECTION_UPDATE_COMPLETE) {
             uint16_t iv = hci_subevent_le_connection_update_complete_get_conn_interval(packet);
@@ -2921,7 +2920,7 @@ static void stack_init(void)
     gap_set_link_supervision_timeout(0x0C80);
     /* (2026-12-05) a page ends with no answer in 7.68 s, not BTstack's 15.36: a pad's own call is not taken while
      * our page is out, and a sleeping pad's "press Home / PS" comes sooner (the slowest page that worked in the
-     * owner's logs took 5.74 s: the Switch Pro, Nov 24) */
+     * logs took 5.74 s: the Switch Pro, Nov 24) */
     gap_set_page_timeout(NBT_PAGE_TIMEOUT);
 
     l2cap_init();

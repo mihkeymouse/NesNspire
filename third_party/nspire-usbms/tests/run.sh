@@ -36,11 +36,11 @@ gcc -std=gnu99 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sa
   -DUSBMS_OS_TEST -I. -I../nspire-usbshim -Wl,--wrap=malloc usbms_nspire.c tests/os_test.c -o build/os_test
 build/os_test
 
-command -v nspire-gcc >/dev/null || . "$HOME/nspire/build/env.sh"
+command -v nspire-gcc >/dev/null || . "${NSPIRE_ENV:?put the Ndless toolchain on PATH, or set NSPIRE_ENV to a script that does}"
 arm-none-eabi-gcc -std=gnu99 -O1 -g -fno-builtin -march=armv5te -mtune=arm926ej-s -msoft-float \
   -DUSBMS_OS_TEST -I. -I../nspire-usbshim -specs=rdimon.specs -Wl,--wrap=malloc usbms_nspire.c tests/os_test.c \
   ../nspire-usbshim/tests/newlib_shim.c -o build/os_test_arm
-"${QEMU:-$HOME/nspire/build/tools/qemu-plugins/qemu-10.2.1/build/qemu-arm}" -cpu arm926 build/os_test_arm
+"${QEMU:-qemu-arm}" -cpu arm926 build/os_test_arm
 make -s -f Makefile.nspire
 if arm-none-eabi-objdump -d build/nspire/usbms_demo.elf | grep -E -w \
 	'(uxt|sxt|rev|ldrex|strex|pkh|usat|ssat|smlad|smlald|smlsd|smlsld|smuad|smusd|movw|movt|vld|vst|vmov)[a-z0-9.]*' ; then
