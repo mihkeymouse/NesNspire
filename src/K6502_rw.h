@@ -363,6 +363,16 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
       break;
 
     case 0x4000:  /* Sound */
+      if ( wAddr > 0x4017 )
+      {
+        /* $4018-$5FFF belongs to the cartridge. ( The switch below looks
+           at the low five bits only: without this a mapper register like
+           MMC5's $5114 was also a sprite DMA and $5117 the APU's frame
+           IRQ switch. ) */
+        MapperApu( wAddr, byData );
+        break;
+      }
+
       switch ( wAddr & 0x1f )
       {
         case 0x00:
@@ -455,16 +465,8 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
           break;
       }
 
-      if ( wAddr <= 0x4017 )
-      {
-        /* Write to APU Register */
-        APU_Reg[ wAddr & 0x1f ] = byData;
-      }
-      else
-      {
-        /* Write to APU */
-        MapperApu( wAddr, byData );
-      }
+      /* Write to APU Register */
+      APU_Reg[ wAddr & 0x1f ] = byData;
       break;
 
     case 0x6000:  /* SRAM */
