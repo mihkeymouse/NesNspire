@@ -612,6 +612,13 @@ void Map208_Apu( WORD wAddr, BYTE byData );
 BYTE Map208_ReadApu( WORD wAddr );
 void Map208_Sync();
 
+void Map209_Init();
+void Map209_Write( WORD wAddr, BYTE byData );
+void Map209_Apu( WORD wAddr, BYTE byData );
+BYTE Map209_ReadApu( WORD wAddr );
+void Map209_HSync();
+void Map209_Sync();
+
 void Map210_Init();
 void Map210_Write( WORD wAddr, BYTE byData );
 
@@ -749,6 +756,10 @@ void Map251_Set_Banks();
 void Map252_Init();
 void Map252_Write( WORD wAddr, BYTE byData );
 void Map252_HSync();
+
+void Map253_Init();
+void Map253_Write( WORD wAddr, BYTE byData );
+void Map253_Sync();
 
 void Map254_Init();
 void Map254_Write( WORD wAddr, BYTE byData );

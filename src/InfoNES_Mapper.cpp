@@ -197,7 +197,9 @@ struct MapperTable_tag MapperTable[] =
   { 206, Map206_Init },
   { 207, Map207_Init },
   { 208, Map208_Init },
+  { 209, Map209_Init },
   { 210, Map210_Init },
+  { 211, Map209_Init },   /* the same board: 211 was given out before register $D001 was understood */
   { 212, Map212_Init },
   { 213, Map58_Init  },   /* a second number for the same multicarts */
   { 214, Map214_Init },
@@ -235,6 +237,7 @@ struct MapperTable_tag MapperTable[] =
   { 250, Map250_Init },
   { 251, Map251_Init },
   { 252, Map252_Init },
+  { 253, Map253_Init },
   { 254, Map254_Init },
   { 255, Map255_Init },
   { -1, NULL }
@@ -364,6 +367,7 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_206.cpp"
 #include "mapper/InfoNES_Mapper_207.cpp"
 #include "mapper/InfoNES_Mapper_208.cpp"
+#include "mapper/InfoNES_Mapper_209.cpp"
 #include "mapper/InfoNES_Mapper_210.cpp"
 #include "mapper/InfoNES_Mapper_212.cpp"
 #include "mapper/InfoNES_Mapper_214.cpp"
@@ -401,6 +405,7 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_250.cpp"
 #include "mapper/InfoNES_Mapper_251.cpp"
 #include "mapper/InfoNES_Mapper_252.cpp"
+#include "mapper/InfoNES_Mapper_253.cpp"
 #include "mapper/InfoNES_Mapper_254.cpp"
 #include "mapper/InfoNES_Mapper_255.cpp"
 
