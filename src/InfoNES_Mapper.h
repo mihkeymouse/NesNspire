@@ -545,11 +545,36 @@ void Map160_Init();
 void Map160_Write( WORD wAddr, BYTE byData );
 void Map160_HSync();
 
+void Map162_Init();
+void Map162_Apu( WORD wAddr, BYTE byData );
+void Map162_HSync();
+void Map162_Sync();
+void Map162_AutoChr( BYTE byOn );
+void Map162_Prg32( DWORD dwBank );
+
+void Map163_Init();
+void Map163_Apu( WORD wAddr, BYTE byData );
+BYTE Map163_ReadApu( WORD wAddr );
+void Map163_HSync();
+void Map163_Sync();
+
+void Map164_Init();
+void Map164_Apu( WORD wAddr, BYTE byData );
+BYTE Map164_ReadApu( WORD wAddr );
+void Map164_HSync();
+void Map164_Sync();
+
 void Map165_Init();
 void Map165_Write( WORD wAddr, BYTE byData );
 void Map165_HSync();
 void Map165_PPU( WORD wAddr );
 void Map165_Sync();
+
+void Map166_Init();
+void Map166_Write( WORD wAddr, BYTE byData );
+void Map166_Sync();
+
+void Map167_Init();
 
 void Map180_Init();
 void Map180_Write( WORD wAddr, BYTE byData );
