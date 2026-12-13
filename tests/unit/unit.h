@@ -4,6 +4,9 @@
  *     // unit-sources: src/ndless/pacer.c src/...     (compiled and linked with it; the file may also #include
  *                                                     a source to reach its static functions)
  *     // unit-flags: -Isrc/ndless -DSOMETHING ...     (added to the compiler's line; -lz and the like too)
+ *     // unit-plain-sources: src/InfoNES_Mapper.cpp    (C++ sources compiled without the sanitizers and with
+ *                                                     -fno-toplevel-reorder: the mapper's variables, which
+ *                                                     a state file keeps as one block between two marks)
  * It calls CHECK() for every fact and ends main with `return unit_done();`. run.sh builds each with the address
  * and undefined-behaviour sanitizers, runs it from the repository's root, and fails if any fails. A test needs no
  * game file: what it reads, it makes. */

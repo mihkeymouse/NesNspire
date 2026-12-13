@@ -17,13 +17,19 @@ for t in tests/unit/*_test.c tests/unit/*_test.cpp; do
     if [ $# -gt 0 ]; then case " $* " in *" $name "*) ;; *) continue ;; esac; fi
     count=$((count + 1))
     sources=$(sed -n 's|^// unit-sources: *||p' "$t" | tr '\n' ' ')
+    plain=$(sed -n 's|^// unit-plain-sources: *||p' "$t" | tr '\n' ' ')
     flags=$(sed -n 's|^// unit-flags: *||p' "$t" | tr '\n' ' ')
     # (a test with any C++ in it is linked as C++; C sources are compiled as C either way)
-    cc=gcc; case "$t $sources" in *.cpp*) cc=g++ ;; esac
+    cc=gcc; case "$t $sources $plain" in *.cpp*) cc=g++ ;; esac
     objs=""
     ok=1
-    for s in $t $sources; do
+    for s in $t $sources $plain; do
         o=$B/$name-$(echo "$s" | tr '/.' '__').o
+        case " $plain " in *" $s "*)
+            # (read and written as one block of memory: no sanitizer, the variables in the file's order)
+            g++ -O1 -g -w -fno-toplevel-reorder -Isrc -Itests/unit $flags -c "$s" -o "$o" || ok=0
+            objs="$objs $o"; continue ;;
+        esac
         case $s in
             *.cpp) g++ -O1 -g $SAN -w -Isrc -Itests/unit $flags -c "$s" -o "$o" || ok=0 ;;
             *)     gcc -std=gnu99 -O1 -g $SAN -Wall -Isrc -Itests/unit $flags -c "$s" -o "$o" || ok=0 ;;
