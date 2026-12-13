@@ -9,9 +9,13 @@
 #   tests/fds_diff.sh            FDS_BIOS=/path/to/disksys.rom tests/fds_diff.sh
 set -u
 cd "$(dirname "$0")/.."
-BIOS=${FDS_BIOS:-$HOME/nspire/build/fdsbios/disksys.rom}
+BIOS=${FDS_BIOS:-}
+if [ -z "$BIOS" ]; then
+    echo "fds_diff: skipped (FDS_BIOS is not set: it names the real BIOS file to compare with)"
+    exit 0
+fi
 if [ ! -f "$BIOS" ]; then
-    echo "fds_diff: skipped (no BIOS file to compare with at $BIOS; FDS_BIOS names another)"
+    echo "fds_diff: skipped (FDS_BIOS=$BIOS: no such file)"
     exit 0
 fi
 if [ "$(stat -c %s "$BIOS")" != 8192 ]; then echo "fds_diff: $BIOS is not a BIOS' 8K"; exit 1; fi

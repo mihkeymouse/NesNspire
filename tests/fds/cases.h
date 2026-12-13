@@ -834,6 +834,71 @@ static void fds_boot_run( int nKind, unsigned nSeed, FdsOutcome *pOut, int nMaxF
   fds_outcome( pOut, nFrames );
 }
 
+/*
+ *  What of a power on or a reset is held against a real BIOS ( pOut is cut
+ *  down to it in place; the rest is zero ). After a reset with a game
+ *  running ( nKind 2 ): everything but the disk. After power on: the registers, the zero
+ *  page ( but $18-$1F, the rows of the BIOS' last letter, which is another
+ *  shape in the emulator's ), $0100-$0103, $0300-$0302, the 32K of the
+ *  game's memory, the colours, the PPU's registers and the first plane of
+ *  the 41 letters' tiles ( all set in both ). What a real BIOS' own screens
+ *  leave in the rest of the memory, in the name tables, the pattern tables
+ *  and the sprites is not in the emulator's, and the writes on the way are
+ *  others. A disk that takes over by NMI: the registers, $00-$0F, $F9-$FF,
+ *  $0100-$0103, the game's memory.
+ */
+static void fds_boot_mask( int nKind, FdsOutcome *pOut )
+{
+  static FdsOutcome kept;
+
+  if ( nKind == 2 )
+  {
+    /* ( but the disk, which a reset does not read: its first file has the text a real BIOS wants, which
+       only a test with a real BIOS has ) */
+    memset( pOut->abyDisk, 0, sizeof pOut->abyDisk );
+    return;
+  }
+  memset( &kept, 0, sizeof kept );
+  kept.nFrames = pOut->nFrames;
+  kept.wPc = pOut->wPc;
+  kept.a = pOut->a;
+  kept.x = pOut->x;
+  kept.y = pOut->y;
+  kept.p = pOut->p;
+  kept.s = pOut->s;
+  kept.byPpuR0 = pOut->byPpuR0;
+  kept.byPpuR1 = pOut->byPpuR1;
+  memcpy( kept.abyRam + 0x100, pOut->abyRam + 0x100, 4 );
+  memcpy( kept.abySram, pOut->abySram, sizeof kept.abySram );
+  memcpy( kept.abyDram, pOut->abyDram, sizeof kept.abyDram );
+  if ( nKind == 0 )
+  {
+    kept.wPpuAddr = pOut->wPpuAddr;
+    kept.wPpuTemp = pOut->wPpuTemp;
+    kept.byPpuLatch = pOut->byPpuLatch;
+    memcpy( kept.abyRam, pOut->abyRam, 0x18 );
+    memcpy( kept.abyRam + 0x20, pOut->abyRam + 0x20, 0xe0 );
+    memcpy( kept.abyRam + 0x300, pOut->abyRam + 0x300, 3 );
+    memcpy( kept.abyPpu + 0x3f00, pOut->abyPpu + 0x3f00, 0x20 );
+    for ( int n = 0; n < 41 * 16; ++n )
+      if ( !( n & 8 ) )
+        kept.abyPpu[ 0x1000 + n ] = pOut->abyPpu[ 0x1000 + n ];
+  }
+  else
+  {
+    memcpy( kept.abyRam, pOut->abyRam, 0x10 );
+    memcpy( kept.abyRam + 0xf9, pOut->abyRam + 0xf9, 7 );
+  }
+  memcpy( pOut, &kept, sizeof kept );
+}
+
+static const char *const fds_boot_kinds[ 3 ] =
+{
+  "power on: to the game by its reset vector",
+  "power on: a disk that takes over by NMI",
+  "reset with a game running",
+};
+
 static const FdsCase fds_cases[] =
 {
   { "DisPFObj", case_e161 },
