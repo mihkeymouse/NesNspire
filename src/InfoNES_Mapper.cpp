@@ -88,7 +88,9 @@ struct MapperTable_tag MapperTable[] =
   {   9, Map9_Init   },
   {  10, Map10_Init  },
   {  11, Map11_Init  },
+  {  12, Map12_Init  },
   {  13, Map13_Init  },
+  {  14, Map14_Init  },
   {  15, Map15_Init  },
   {  16, Map16_Init  },
   {  17, Map17_Init  },
@@ -100,9 +102,19 @@ struct MapperTable_tag MapperTable[] =
   {  24, Map24_Init  },
   {  25, Map25_Init  },
   {  26, Map26_Init  },
+  {  27, Map27_Init  },
+  {  28, Map28_Init  },
+  {  29, Map29_Init  },
+  {  30, Map30_Init  },
+  {  31, Map31_Init  },
   {  32, Map32_Init  },
   {  33, Map33_Init  },
   {  34, Map34_Init  },
+  {  35, Map90_Init  },   /* the J.Y. Company chip of mapper 90, on a board with 8K of RAM at $6000 ( which Map90 has ) */
+  {  36, Map36_Init  },
+  {  37, Map37_Init  },
+  {  38, Map38_Init  },
+  {  39, Map39_Init  },
   {  40, Map40_Init  },
   {  41, Map41_Init  },
   {  42, Map42_Init  },
@@ -115,11 +127,16 @@ struct MapperTable_tag MapperTable[] =
   {  49, Map49_Init  },
   {  50, Map50_Init  },
   {  51, Map51_Init  },
+  {  52, Map52_Init  },
+  {  55, Map55_Init  },
+  {  56, Map56_Init  },
   {  57, Map57_Init  },
   {  58, Map58_Init  },
+  {  59, Map59_Init  },
   {  60, Map60_Init  },
   {  61, Map61_Init  },
   {  62, Map62_Init  },
+  {  63, Map63_Init  },
   {  64, Map64_Init  },
   {  65, Map65_Init  },
   {  66, Map66_Init  },
@@ -137,6 +154,7 @@ struct MapperTable_tag MapperTable[] =
   {  78, Map78_Init  }, 
   {  79, Map79_Init  }, 
   {  80, Map80_Init  }, 
+  {  81, Map81_Init  },
   {  82, Map82_Init  }, 
   {  83, Map83_Init  },
   {  85, Map85_Init  },
@@ -155,11 +173,15 @@ struct MapperTable_tag MapperTable[] =
   {  99, Map99_Init  },
   { 100, Map100_Init },
   { 101, Map101_Init },
+  { 103, Map103_Init },
+  { 104, Map104_Init },
   { 105, Map105_Init },
+  { 106, Map106_Init },
   { 107, Map107_Init },
   { 108, Map108_Init },
   { 109, Map109_Init },
   { 110, Map110_Init },
+  { 111, Map111_Init },
   { 112, Map112_Init },
   { 113, Map113_Init },
   { 114, Map114_Init },
@@ -312,7 +334,9 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_009.cpp"
 #include "mapper/InfoNES_Mapper_010.cpp"
 #include "mapper/InfoNES_Mapper_011.cpp"
+#include "mapper/InfoNES_Mapper_012.cpp"
 #include "mapper/InfoNES_Mapper_013.cpp"
+#include "mapper/InfoNES_Mapper_014.cpp"
 #include "mapper/InfoNES_Mapper_015.cpp"
 #include "mapper/InfoNES_Mapper_016.cpp"
 #include "mapper/InfoNES_Mapper_017.cpp"
@@ -324,9 +348,18 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_024.cpp"  
 #include "mapper/InfoNES_Mapper_025.cpp"  
 #include "mapper/InfoNES_Mapper_026.cpp"  
+#include "mapper/InfoNES_Mapper_027.cpp"
+#include "mapper/InfoNES_Mapper_028.cpp"
+#include "mapper/InfoNES_Mapper_029.cpp"
+#include "mapper/InfoNES_Mapper_030.cpp"
+#include "mapper/InfoNES_Mapper_031.cpp"
 #include "mapper/InfoNES_Mapper_032.cpp"  
 #include "mapper/InfoNES_Mapper_033.cpp" 
 #include "mapper/InfoNES_Mapper_034.cpp" 
+#include "mapper/InfoNES_Mapper_036.cpp"
+#include "mapper/InfoNES_Mapper_037.cpp"
+#include "mapper/InfoNES_Mapper_038.cpp"
+#include "mapper/InfoNES_Mapper_039.cpp"
 #include "mapper/InfoNES_Mapper_040.cpp"
 #include "mapper/InfoNES_Mapper_041.cpp"
 #include "mapper/InfoNES_Mapper_042.cpp"
@@ -339,11 +372,16 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_049.cpp"
 #include "mapper/InfoNES_Mapper_050.cpp"
 #include "mapper/InfoNES_Mapper_051.cpp"
+#include "mapper/InfoNES_Mapper_052.cpp"
+#include "mapper/InfoNES_Mapper_055.cpp"
+#include "mapper/InfoNES_Mapper_056.cpp"
 #include "mapper/InfoNES_Mapper_057.cpp"
 #include "mapper/InfoNES_Mapper_058.cpp"
+#include "mapper/InfoNES_Mapper_059.cpp"
 #include "mapper/InfoNES_Mapper_060.cpp"
 #include "mapper/InfoNES_Mapper_061.cpp"
 #include "mapper/InfoNES_Mapper_062.cpp"
+#include "mapper/InfoNES_Mapper_063.cpp"
 #include "mapper/InfoNES_Mapper_064.cpp"
 #include "mapper/InfoNES_Mapper_065.cpp"
 #include "mapper/InfoNES_Mapper_066.cpp"
@@ -361,6 +399,7 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_078.cpp"
 #include "mapper/InfoNES_Mapper_079.cpp"
 #include "mapper/InfoNES_Mapper_080.cpp"
+#include "mapper/InfoNES_Mapper_081.cpp"
 #include "mapper/InfoNES_Mapper_082.cpp"
 #include "mapper/InfoNES_Mapper_083.cpp"
 #include "mapper/InfoNES_Mapper_085.cpp"
@@ -379,11 +418,15 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_099.cpp"
 #include "mapper/InfoNES_Mapper_100.cpp"
 #include "mapper/InfoNES_Mapper_101.cpp"
+#include "mapper/InfoNES_Mapper_103.cpp"
+#include "mapper/InfoNES_Mapper_104.cpp"
 #include "mapper/InfoNES_Mapper_105.cpp"
+#include "mapper/InfoNES_Mapper_106.cpp"
 #include "mapper/InfoNES_Mapper_107.cpp"
 #include "mapper/InfoNES_Mapper_108.cpp"
 #include "mapper/InfoNES_Mapper_109.cpp"
 #include "mapper/InfoNES_Mapper_110.cpp"
+#include "mapper/InfoNES_Mapper_111.cpp"
 #include "mapper/InfoNES_Mapper_112.cpp"
 #include "mapper/InfoNES_Mapper_113.cpp"
 #include "mapper/InfoNES_Mapper_114.cpp"

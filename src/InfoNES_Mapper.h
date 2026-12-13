@@ -174,8 +174,19 @@ void Map10_PPU( WORD wAddr );
 void Map11_Init();
 void Map11_Write( WORD wAddr, BYTE byData );
 
+void Map12_Init();
+void Map12_Write( WORD wAddr, BYTE byData );
+void Map12_Apu( WORD wAddr, BYTE byData );
+void Map12_Sync();
+void Map12_Mmc3_Prg( DWORD dwAnd, DWORD dwOr );
+void Map12_Mmc3_Chr( DWORD dwAnd, DWORD dwOr0, DWORD dwOr4, DWORD dwOr6 );
+
 void Map13_Init();
 void Map13_Write( WORD wAddr, BYTE byData );
+
+void Map14_Init();
+void Map14_Write( WORD wAddr, BYTE byData );
+void Map14_Sync();
 
 void Map15_Init();
 void Map15_Write( WORD wAddr, BYTE byData );
@@ -222,6 +233,26 @@ void Map26_Init();
 void Map26_Write( WORD wAddr, BYTE byData );
 void Map26_HSync();
 
+void Map27_Init();
+void Map27_Write( WORD wAddr, BYTE byData );
+
+void Map28_Init();
+void Map28_Write( WORD wAddr, BYTE byData );
+void Map28_Apu( WORD wAddr, BYTE byData );
+void Map28_Sync();
+void Map28_Prg16K( int nSlot, DWORD dwBank );
+void Map28_Cram8K( DWORD dwBank );
+
+void Map29_Init();
+void Map29_Write( WORD wAddr, BYTE byData );
+
+void Map30_Init();
+void Map30_Write( WORD wAddr, BYTE byData );
+
+void Map31_Init();
+void Map31_Apu( WORD wAddr, BYTE byData );
+void Map31_Set_Bank( int nSlot, BYTE byBank );
+
 void Map32_Init();
 void Map32_Write( WORD wAddr, BYTE byData );
 
@@ -232,6 +263,23 @@ void Map33_HSync();
 void Map34_Init();
 void Map34_Write( WORD wAddr, BYTE byData );
 void Map34_Sram( WORD wAddr, BYTE byData );
+
+void Map36_Init();
+void Map36_Write( WORD wAddr, BYTE byData );
+void Map36_Apu( WORD wAddr, BYTE byData );
+BYTE Map36_ReadApu( WORD wAddr );
+void Map36_Chr8K( DWORD dwBank );
+
+void Map37_Init();
+void Map37_Write( WORD wAddr, BYTE byData );
+void Map37_Sram( WORD wAddr, BYTE byData );
+void Map37_Sync();
+
+void Map38_Init();
+void Map38_Sram( WORD wAddr, BYTE byData );
+
+void Map39_Init();
+void Map39_Write( WORD wAddr, BYTE byData );
 
 void Map40_Init();
 void Map40_Write( WORD wAddr, BYTE byData );
@@ -299,11 +347,27 @@ void Map51_Sram( WORD wAddr, BYTE byData );
 void Map51_Write( WORD wAddr, BYTE byData );
 void Map51_Set_CPU_Banks();
 
+void Map52_Init();
+void Map52_Write( WORD wAddr, BYTE byData );
+void Map52_Sram( WORD wAddr, BYTE byData );
+void Map52_Sync();
+
+void Map55_Init();
+void Map55_Sram( WORD wAddr, BYTE byData );
+
+void Map56_Init();
+void Map56_Write( WORD wAddr, BYTE byData );
+void Map56_HSync();
+void Map56_Sync();
+
 void Map57_Init();
 void Map57_Write( WORD wAddr, BYTE byData );
 
 void Map58_Init();
 void Map58_Write( WORD wAddr, BYTE byData );
+
+void Map59_Init();
+void Map59_Write( WORD wAddr, BYTE byData );
 
 void Map60_Init();
 void Map60_Write( WORD wAddr, BYTE byData );
@@ -313,6 +377,10 @@ void Map61_Write( WORD wAddr, BYTE byData );
 
 void Map62_Init();
 void Map62_Write( WORD wAddr, BYTE byData );
+
+void Map63_Init();
+void Map63_Write( WORD wAddr, BYTE byData );
+void Map63_Prg16K( int nSlot, DWORD dwBank );
 
 void Map64_Init();
 void Map64_Write( WORD wAddr, BYTE byData );
@@ -372,6 +440,9 @@ void Map79_Apu( WORD wAddr, BYTE byData );
 
 void Map80_Init();
 void Map80_Sram( WORD wAddr, BYTE byData );
+
+void Map81_Init();
+void Map81_Write( WORD wAddr, BYTE byData );
 
 void Map82_Init();
 void Map82_Sram( WORD wAddr, BYTE byData );
@@ -445,9 +516,22 @@ void Map100_Set_PPU_Banks();
 void Map101_Init();
 void Map101_Write( WORD wAddr, BYTE byData );
 
+void Map103_Init();
+void Map103_Write( WORD wAddr, BYTE byData );
+void Map103_Sync();
+
+void Map104_Init();
+void Map104_Write( WORD wAddr, BYTE byData );
+void Map104_VSync();
+void Map104_Sync();
+
 void Map105_Init();
 void Map105_Write( WORD wAddr, BYTE byData );
 void Map105_HSync();
+
+void Map106_Init();
+void Map106_Write( WORD wAddr, BYTE byData );
+void Map106_HSync();
 
 void Map107_Init();
 void Map107_Write( WORD wAddr, BYTE byData );
@@ -461,6 +545,9 @@ void Map109_Set_PPU_Banks();
 
 void Map110_Init();
 void Map110_Apu( WORD wAddr, BYTE byData );
+
+void Map111_Init();
+void Map111_Apu( WORD wAddr, BYTE byData );
 
 void Map112_Init();
 void Map112_Write( WORD wAddr, BYTE byData );
