@@ -22,7 +22,7 @@
 #include "../../src/ndless/menu/nes_menu.h"
 
 uint32_t fake_ms(void);   /* fake_platform.cpp: the test's clock, without moving it */
-extern int APU_Mute;      /* the core's (src/InfoNES.cpp) */
+extern int nes_sound_listening;   /* the frontend's (src/ndless/InfoNES_System_Ndless.cpp) */
 /* what the frontend gave the game for its two pads at the last vertical blank (src/InfoNES_Types.h's DWORD) */
 #include <limits.h>
 #if UINT_MAX >= 0xFFFFFFFFu
@@ -345,8 +345,8 @@ int devices_os_time(uint32_t due, int paced)
   step = 4;
   os_times++;
   /* the frontend's switch came between devices_frame and here */
-  if (APU_Mute != !rendering)
-    order_error("APU_Mute doesn't follow devices_sound_wanted");
+  if (nes_sound_listening != rendering)
+    order_error("nes_sound_listening doesn't follow devices_sound_wanted");
   return 0;
 }
 

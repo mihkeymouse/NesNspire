@@ -174,7 +174,7 @@ extern u32 sound_output_generation;
 u32 sound_samples_ready(s16 **buffer, u32 *base);
 void sound_samples_taken(u32 frames);
 u32 sound_read_samples(s16 *out, u32 frames);
-/* The layer wants the game's sound made (an output takes it) or not: the frontend's APU_Mute follows. */
+/* The layer wants the game's sound made (an output takes it) or not: the frontend's nes_sound_listening follows. */
 void sound_set_output_enabled(int enabled);
 void sound_discard_samples(void);
 

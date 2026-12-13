@@ -74,6 +74,9 @@ WORD NesPalette[64] = {
    0x7f94, 0x73f4, 0x57d7, 0x5bf9, 0x4ffe, 0x0000, 0x0000, 0x0000
 };
 
+// An output takes the sound: the frame's samples are passed to the device layer (tests/frontend/fake_devices.c
+// reads it too)
+extern "C" { int nes_sound_listening; }
 static bool quit_requested = false;
 
 // The picture of the ROM list and of the menu: drawn here, then shown whole (plat_present_screen). A game's
@@ -1004,9 +1007,9 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
 
   // USB: the drivers' messages, the port's care, and the sound's start or stop for the frame to come (0: the game
   // is being left; 2: fast forward, where the sound goes on at the game's speed: the layer's own handling). The
-  // sound chip's samples are made only while an output takes them; switched here, between two frames.
+  // sound chip's samples are passed on only while an output takes them; switched here, between two frames.
   devices_frame(leave ? 0 : fast_forward ? 2 : 1);
-  APU_Mute = devices_sound_wanted() ? 0 : 1;
+  nes_sound_listening = devices_sound_wanted() ? 1 : 0;
   pacer.sound = devices_sound_playing();
 
   // the frame's time, and whether the next one is drawn
@@ -1291,9 +1294,12 @@ int main(int argc, char *argv[]) {
     game_frame     = NULL;
     frame_drawn    = false;
 
-    // The sound chip's samples are made only while an output takes them (a USB sound adapter: nes_devices.h);
-    // until then its registers are kept and nothing else. InfoNES_PadState switches it between two frames.
-    APU_Mute = 1;
+    // The sound chip always runs (about 1% of a frame; a game can read its state at $4015, and an output that
+    // comes in the middle of a game finds it as it should be). Its samples are passed on only while an output
+    // takes them (a USB sound adapter, headphones: nes_devices.h): InfoNES_PadState switches that between two
+    // frames.
+    APU_Mute = 0;
+    nes_sound_listening = 0;
 
     build_save_path(rom_name);
     log_message("ROM path: %s", rom_name);
@@ -1386,7 +1392,7 @@ void InfoNES_Wait() {}
 
 // No speaker on the nspire: a USB sound adapter (nes_devices.h). A frame's samples of the five channels go into
 // the device layer's mixer ring, which resamples them to the adapter's rate at the frame's end (devices_frame_end).
-// Called only while APU_Mute is 0.
+// Called every frame; passed on only while an output takes them.
 void InfoNES_SoundInit(void) {}
 int  InfoNES_SoundOpen(int s, int r) {
   log_message("SoundOpen %d %d", s, r);
@@ -1395,7 +1401,7 @@ int  InfoNES_SoundOpen(int s, int r) {
 }
 void InfoNES_SoundClose(void) {}
 void InfoNES_SoundOutput(int s, BYTE *w1, BYTE *w2, BYTE *w3, BYTE *w4, BYTE *w5) {
-  devices_sound_samples(s, w1, w2, w3, w4, w5);
+  if (nes_sound_listening) devices_sound_samples(s, w1, w2, w3, w4, w5);
 }
 
 void InfoNES_MessageBox(char *message, ...) {

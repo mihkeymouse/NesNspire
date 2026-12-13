@@ -7,7 +7,7 @@
  *    the last file is written and before the screen goes back; main then returns (the layer's exit handlers run,
  *    the hand-back of the timer and the OS's keypad last).
  *  - A game frame, at the vertical blank: devices_frame_end() (always, sound or not), devices_poll(1) with the
- *    keypad's read, devices_frame(mode), APU_Mute from devices_sound_wanted(), then the frame's time:
+ *    keypad's read, devices_frame(mode), nes_sound_listening from devices_sound_wanted(), then the frame's time:
  *    devices_os_time(due, paced) and the platform's wait (it sleeps in the OS while a device wants it), then
  *    devices_os_point(DEVICES_OSP_START). Around a picture's flip DEVICES_OSP_PRESENT and DEVICES_OSP_FLIP.
  *  - A menu: devices_pause() as the game stops, devices_menu_tick() with every key read.
@@ -49,7 +49,7 @@ void devices_sound_restart(void);
 /* The setting: 0 (off) to 20. */
 void devices_sound_volume(int volume);
 /* 1 while an output takes the game's sound (an adapter streams, the volume isn't 0, the game runs): the chip's
- * samples are to be made (APU_Mute 0). Changes only inside devices_frame and devices_pause. */
+ * samples are to be passed on (nes_sound_listening). Changes only inside devices_frame and devices_pause. */
 int devices_sound_wanted(void);
 /* 1 while the adapter plays the game (the pacer's "sound" rule). */
 int devices_sound_playing(void);
