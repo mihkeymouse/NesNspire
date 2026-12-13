@@ -177,11 +177,25 @@ struct MapperTable_tag MapperTable[] =
   { 128, Map128_Init },
   { 129, Map58_Init  },   /* a second number that was given to mapper 58's board */
   { 130, Map130_Init },
+  { 132, Map132_Init },
   { 133, Map133_Init },
   { 134, Map134_Init },
   { 135, Map135_Init },
+  { 136, Map136_Init },
+  { 137, Map137_Init },
+  { 138, Map137_Init },   /* Sachen 8259 B: Map137 looks at the number */
+  { 139, Map137_Init },   /* Sachen 8259 C */
   { 140, Map140_Init },
+  { 141, Map137_Init },   /* Sachen 8259 A */
   { 142, Map142_Init },
+  { 143, Map143_Init },
+  { 144, Map144_Init },
+  { 145, Map145_Init },
+  { 146, Map79_Init  },   /* Sachen 3015 / SA-016: the same as mapper 79's NINA-03/06 */
+  { 147, Map136_Init },   /* Sachen 3018: the JV001 of 136 on other bus bits */
+  { 148, Map148_Init },
+  { 149, Map149_Init },
+  { 150, Map150_Init },
   { 151, Map151_Init }, 
   { 152, Map70_Init  },   /* the same board with the one-screen switch: what Map70 does with bit 7 */
   { 160, Map160_Init }, 
@@ -333,11 +347,20 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_126.cpp"
 #include "mapper/InfoNES_Mapper_128.cpp"
 #include "mapper/InfoNES_Mapper_130.cpp"
+#include "mapper/InfoNES_Mapper_132.cpp"
 #include "mapper/InfoNES_Mapper_133.cpp"
 #include "mapper/InfoNES_Mapper_134.cpp"
 #include "mapper/InfoNES_Mapper_135.cpp"
+#include "mapper/InfoNES_Mapper_136.cpp"
+#include "mapper/InfoNES_Mapper_137.cpp"
 #include "mapper/InfoNES_Mapper_140.cpp"
 #include "mapper/InfoNES_Mapper_142.cpp"
+#include "mapper/InfoNES_Mapper_143.cpp"
+#include "mapper/InfoNES_Mapper_144.cpp"
+#include "mapper/InfoNES_Mapper_145.cpp"
+#include "mapper/InfoNES_Mapper_148.cpp"
+#include "mapper/InfoNES_Mapper_149.cpp"
+#include "mapper/InfoNES_Mapper_150.cpp"
 #include "mapper/InfoNES_Mapper_151.cpp"
 #include "mapper/InfoNES_Mapper_160.cpp"
 #include "mapper/InfoNES_Mapper_180.cpp"
