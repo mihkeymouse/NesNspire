@@ -73,128 +73,128 @@ void Map18_Write( WORD wAddr, BYTE byData )
     /* Set ROM Banks */
     case 0x8000:
       Map18_Regs[ 0 ] = ( Map18_Regs[ 0 ] & 0xf0 ) | ( byData & 0x0f );
-      ROMBANK0 = ROMPAGE( Map18_Regs[ 0 ] % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( Map18_Regs[ 0 ] % ROM_8K_Banks );
       break;
 
     case 0x8001:
       Map18_Regs[ 0 ] = ( Map18_Regs[ 0 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      ROMBANK0 = ROMPAGE( Map18_Regs[ 0 ] % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( Map18_Regs[ 0 ] % ROM_8K_Banks );
       break;
 
     case 0x8002:
       Map18_Regs[ 1 ] = ( Map18_Regs[ 1 ] & 0xf0 ) | ( byData & 0x0f );
-      ROMBANK1 = ROMPAGE( Map18_Regs[ 1 ] % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK1 = ROMPAGE( Map18_Regs[ 1 ] % ROM_8K_Banks );
       break;
 
     case 0x8003:
       Map18_Regs[ 1 ] = ( Map18_Regs[ 1 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      ROMBANK1 = ROMPAGE( Map18_Regs[ 1 ] % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK1 = ROMPAGE( Map18_Regs[ 1 ] % ROM_8K_Banks );
       break;
 
     case 0x9000:
       Map18_Regs[ 2 ] = ( Map18_Regs[ 2 ] & 0xf0 ) | ( byData & 0x0f );
-      ROMBANK2 = ROMPAGE( Map18_Regs[ 2 ] % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK2 = ROMPAGE( Map18_Regs[ 2 ] % ROM_8K_Banks );
       break;
 
     case 0x9001:
       Map18_Regs[ 2 ] = ( Map18_Regs[ 2 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      ROMBANK2 = ROMPAGE( Map18_Regs[ 2 ] % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK2 = ROMPAGE( Map18_Regs[ 2 ] % ROM_8K_Banks );
       break;
 
     /* Set PPU Banks */
     case 0xA000:
       Map18_Regs[ 3 ]  = ( Map18_Regs[ 3 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 0 ] = VROMPAGE( Map18_Regs[ 3 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( Map18_Regs[ 3 ] % VROM_1K_Banks );
       InfoNES_SetupChr();      
       break;
 
     case 0xA001:
       Map18_Regs[ 3 ] = ( Map18_Regs[ 3 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 0 ] = VROMPAGE( Map18_Regs[ 3 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( Map18_Regs[ 3 ] % VROM_1K_Banks );
       InfoNES_SetupChr();        
       break;
 
     case 0xA002:
       Map18_Regs[ 4 ]  = ( Map18_Regs[ 4 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 1 ] = VROMPAGE( Map18_Regs[ 4 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 1 ] = VROMPAGE( Map18_Regs[ 4 ] % VROM_1K_Banks );
       InfoNES_SetupChr();         
       break;
 
     case 0xA003:
       Map18_Regs[ 4 ] = ( Map18_Regs[ 4 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 1 ] = VROMPAGE( Map18_Regs[ 4 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 1 ] = VROMPAGE( Map18_Regs[ 4 ] % VROM_1K_Banks );
       InfoNES_SetupChr(); 
       break;
 
     case 0xB000:
       Map18_Regs[ 5 ]  = ( Map18_Regs[ 5 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 2 ] = VROMPAGE( Map18_Regs[ 5 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 2 ] = VROMPAGE( Map18_Regs[ 5 ] % VROM_1K_Banks );
       InfoNES_SetupChr();      
       break;
 
     case 0xB001:
       Map18_Regs[ 5 ] = ( Map18_Regs[ 5 ] &0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 2 ] = VROMPAGE( Map18_Regs[ 5 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 2 ] = VROMPAGE( Map18_Regs[ 5 ] % VROM_1K_Banks );
       InfoNES_SetupChr();        
       break;
 
     case 0xB002:
       Map18_Regs[ 6 ]  = ( Map18_Regs[ 6 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 3 ] = VROMPAGE( Map18_Regs[ 6 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 3 ] = VROMPAGE( Map18_Regs[ 6 ] % VROM_1K_Banks );
       InfoNES_SetupChr();         
       break;
 
     case 0xB003:
       Map18_Regs[ 6 ] = ( Map18_Regs[ 6 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 3 ] = VROMPAGE( Map18_Regs[ 6 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 3 ] = VROMPAGE( Map18_Regs[ 6 ] % VROM_1K_Banks );
       InfoNES_SetupChr(); 
       break;
 
     case 0xC000:
       Map18_Regs[ 7 ]  = ( Map18_Regs[ 7 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 4 ] = VROMPAGE( Map18_Regs[ 7 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 4 ] = VROMPAGE( Map18_Regs[ 7 ] % VROM_1K_Banks );
       InfoNES_SetupChr();      
       break;
 
     case 0xC001:
       Map18_Regs[ 7 ] = ( Map18_Regs[ 7 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 4 ] = VROMPAGE( Map18_Regs[ 7 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 4 ] = VROMPAGE( Map18_Regs[ 7 ] % VROM_1K_Banks );
       InfoNES_SetupChr();        
       break;
 
     case 0xC002:
       Map18_Regs[ 8 ]  = ( Map18_Regs[ 8 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 5 ] = VROMPAGE( Map18_Regs[ 8 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 5 ] = VROMPAGE( Map18_Regs[ 8 ] % VROM_1K_Banks );
       InfoNES_SetupChr();         
       break;
 
     case 0xC003:
       Map18_Regs[ 8 ] = ( Map18_Regs[ 8 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 5 ] = VROMPAGE( Map18_Regs[ 8 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 5 ] = VROMPAGE( Map18_Regs[ 8 ] % VROM_1K_Banks );
       InfoNES_SetupChr(); 
       break;
 
     case 0xD000:
       Map18_Regs[ 9 ]  = ( Map18_Regs[ 9 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 6 ] = VROMPAGE( Map18_Regs[ 9 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 6 ] = VROMPAGE( Map18_Regs[ 9 ] % VROM_1K_Banks );
       InfoNES_SetupChr();      
       break;
 
     case 0xD001:
       Map18_Regs[ 9 ] = ( Map18_Regs[ 9 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 6 ] = VROMPAGE( Map18_Regs[ 9 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 6 ] = VROMPAGE( Map18_Regs[ 9 ] % VROM_1K_Banks );
       InfoNES_SetupChr();        
       break;
 
     case 0xD002:
       Map18_Regs[ 10 ]  = ( Map18_Regs[ 10 ] & 0xf0 ) | ( byData & 0x0f );
-      PPUBANK[ 7 ] = VROMPAGE( Map18_Regs[ 10 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 7 ] = VROMPAGE( Map18_Regs[ 10 ] % VROM_1K_Banks );
       InfoNES_SetupChr();         
       break;
 
     case 0xD003:
       Map18_Regs[ 10 ] = ( Map18_Regs[ 10 ] & 0x0f ) | ( ( byData & 0x0f ) << 4 );
-      PPUBANK[ 7 ] = VROMPAGE( Map18_Regs[ 10 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 7 ] = VROMPAGE( Map18_Regs[ 10 ] % VROM_1K_Banks );
       InfoNES_SetupChr(); 
       break;
 

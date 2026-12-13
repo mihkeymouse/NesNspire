@@ -67,7 +67,7 @@ void Map80_Sram( WORD wAddr, BYTE byData )
     /* Set PPU Banks */
     case 0x7ef0:
       byData &= 0x7f;
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       
       PPUBANK[ 0 ] = VROMPAGE( byData );
       PPUBANK[ 1 ] = VROMPAGE( byData + 1 );
@@ -76,7 +76,7 @@ void Map80_Sram( WORD wAddr, BYTE byData )
 
     case 0x7ef1:
       byData &= 0x7f;
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       
       PPUBANK[ 2 ] = VROMPAGE( byData );
       PPUBANK[ 3 ] = VROMPAGE( byData + 1 );
@@ -84,25 +84,25 @@ void Map80_Sram( WORD wAddr, BYTE byData )
       break;
   
     case 0x7ef2:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 4 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;      
 
     case 0x7ef3:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 5 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;  
 
     case 0x7ef4:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 6 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break; 
 
     case 0x7ef5:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 7 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break; 
@@ -119,19 +119,19 @@ void Map80_Sram( WORD wAddr, BYTE byData )
     /* Set ROM Banks */
     case 0x7efa:
     case 0x7efb:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       break;
 
     case 0x7efc:
     case 0x7efd:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
     case 0x7efe:
     case 0x7eff:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK2 = ROMPAGE( byData );
       break;
   }

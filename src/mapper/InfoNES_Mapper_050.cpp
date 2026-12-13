@@ -39,13 +39,13 @@ void Map50_Init()
   MapperRenderScreen = Map0_RenderScreen;
 
   /* Set SRAM Banks */
-  SRAMBANK = ROMPAGE( 15 % ( NesHeader.byRomSize << 1 ) );
+  SRAMBANK = ROMPAGE( 15 % ROM_8K_Banks );
 
   /* Set ROM Banks */
-  ROMBANK0 = ROMPAGE( 8 % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK1 = ROMPAGE( 9 % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK2 = ROMPAGE( 0 % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK3 = ROMPAGE( 11 % ( NesHeader.byRomSize << 1 ) );
+  ROMBANK0 = ROMPAGE( 8 % ROM_8K_Banks );
+  ROMBANK1 = ROMPAGE( 9 % ROM_8K_Banks );
+  ROMBANK2 = ROMPAGE( 0 % ROM_8K_Banks );
+  ROMBANK3 = ROMPAGE( 11 % ROM_8K_Banks );
 
   /* Set PPU Banks */
   if ( NesHeader.byVRomSize > 0 )
@@ -80,7 +80,7 @@ void Map50_Apu( WORD wAddr, BYTE byData )
       BYTE byDummy;
 
       byDummy = ( byData & 0x08 ) | ( ( byData & 0x01 ) << 2 ) | ( ( byData & 0x06 ) >> 1 );
-      ROMBANK2 = ROMPAGE( byDummy % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK2 = ROMPAGE( byDummy % ROM_8K_Banks );
     }
   }
 }

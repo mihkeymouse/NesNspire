@@ -63,25 +63,25 @@ void Map62_Write( WORD wAddr, BYTE byData )
 {
   switch( wAddr & 0xFF00 ) {
   case	0x8100:
-    ROMBANK0 = ROMPAGE((byData+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((byData+1) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE((byData+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((byData+1) % ROM_8K_Banks);
     break;
   case	0x8500:
-    ROMBANK0 = ROMPAGE(byData % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE(byData % ROM_8K_Banks);
     break;
   case	0x8700:
-    ROMBANK1 = ROMPAGE(byData % (NesHeader.byRomSize<<1));
+    ROMBANK1 = ROMPAGE(byData % ROM_8K_Banks);
     break;
 
   default:
-    PPUBANK[ 0 ] = VROMPAGE((byData+0) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 1 ] = VROMPAGE((byData+1) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 2 ] = VROMPAGE((byData+2) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 3 ] = VROMPAGE((byData+3) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 4 ] = VROMPAGE((byData+4) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 5 ] = VROMPAGE((byData+5) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 6 ] = VROMPAGE((byData+6) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 7 ] = VROMPAGE((byData+7) % (NesHeader.byVRomSize<<3));
+    PPUBANK[ 0 ] = VROMPAGE((byData+0) % VROM_1K_Banks);
+    PPUBANK[ 1 ] = VROMPAGE((byData+1) % VROM_1K_Banks);
+    PPUBANK[ 2 ] = VROMPAGE((byData+2) % VROM_1K_Banks);
+    PPUBANK[ 3 ] = VROMPAGE((byData+3) % VROM_1K_Banks);
+    PPUBANK[ 4 ] = VROMPAGE((byData+4) % VROM_1K_Banks);
+    PPUBANK[ 5 ] = VROMPAGE((byData+5) % VROM_1K_Banks);
+    PPUBANK[ 6 ] = VROMPAGE((byData+6) % VROM_1K_Banks);
+    PPUBANK[ 7 ] = VROMPAGE((byData+7) % VROM_1K_Banks);
     InfoNES_SetupChr();
     break;
   }

@@ -80,17 +80,17 @@ void Map85_Write( WORD wAddr, BYTE byData )
   switch( wAddr & 0xf030 )
   {
     case 0x8000:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       break;
 
     case 0x8010:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
     case 0x9000:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK2 = ROMPAGE( byData );
       break;
 

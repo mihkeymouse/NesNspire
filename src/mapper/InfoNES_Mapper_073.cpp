@@ -86,7 +86,7 @@ void Map73_Write( WORD wAddr, BYTE byData )
     /* Set ROM Banks */
     case 0xf000:
       byData <<= 1;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       ROMBANK1 = ROMPAGE( byData + 1 );
       break;

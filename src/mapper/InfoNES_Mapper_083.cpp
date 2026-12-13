@@ -126,10 +126,10 @@ void Map83_Write( WORD wAddr, BYTE byData )
       Map83_Regs[0] = byData;
       Map83_Chr_Bank = (byData & 0x30) << 4;
 
-      ROMBANK0 = ROMPAGE( (byData*2+0) % (NesHeader.byRomSize << 1) );
-      ROMBANK1 = ROMPAGE( (byData*2+1) % (NesHeader.byRomSize << 1) );
-      ROMBANK2 = ROMPAGE( (((byData&0x30)|0x0F)*2+0) % (NesHeader.byRomSize << 1) );
-      ROMBANK3 = ROMPAGE( (((byData&0x30)|0x0F)*2+1) % (NesHeader.byRomSize << 1) );
+      ROMBANK0 = ROMPAGE( (byData*2+0) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( (byData*2+1) % ROM_8K_Banks );
+      ROMBANK2 = ROMPAGE( (((byData&0x30)|0x0F)*2+0) % ROM_8K_Banks );
+      ROMBANK3 = ROMPAGE( (((byData&0x30)|0x0F)*2+1) % ROM_8K_Banks );
       break;
 
     case 0x8100:
@@ -165,27 +165,27 @@ void Map83_Write( WORD wAddr, BYTE byData )
       break;
 
     case 0x8300:
-      ROMBANK0 = ROMPAGE( byData % (NesHeader.byRomSize << 1) );	
+      ROMBANK0 = ROMPAGE( byData % ROM_8K_Banks );	
       break;
 
     case 0x8301:
-      ROMBANK1 = ROMPAGE( byData % (NesHeader.byRomSize << 1) );	
+      ROMBANK1 = ROMPAGE( byData % ROM_8K_Banks );	
       break;
 
     case 0x8302:
-      ROMBANK2 = ROMPAGE( byData % (NesHeader.byRomSize << 1) );	
+      ROMBANK2 = ROMPAGE( byData % ROM_8K_Banks );	
       break;
 
     case 0x8310:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 0 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 0 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       { 
-	PPUBANK[ 0 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 1 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 0 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 1 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -193,13 +193,13 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8311:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 1 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 1 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 2 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 3 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 2 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 3 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -207,13 +207,13 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8312:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 2 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 2 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 4 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 5 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 4 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 5 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -221,13 +221,13 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8313:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 3 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 3 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 6 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 7 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 6 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 7 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -235,13 +235,13 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8314:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       { 
-	PPUBANK[ 4 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 4 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 4 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 5 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 4 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 5 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -249,13 +249,13 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8315:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 5 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 5 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if ((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 6 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 7 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 6 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 7 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -263,13 +263,13 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8316:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 6 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 6 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if ((Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 4 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 5 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 4 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 5 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
@@ -277,20 +277,20 @@ void Map83_Write( WORD wAddr, BYTE byData )
     case 0x8317:
       if ((Map83_Regs[1] & 0x30) == 0x30)
       {
-	PPUBANK[ 7 ] = VROMPAGE( (Map83_Chr_Bank^byData) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 7 ] = VROMPAGE( (Map83_Chr_Bank^byData) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       else if ( (Map83_Regs[1] & 0x30) == 0x10 || (Map83_Regs[1] & 0x30) == 0x20)
       {
-	PPUBANK[ 6 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % (NesHeader.byVRomSize << 3) );
-	PPUBANK[ 7 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % (NesHeader.byVRomSize << 3) );
+	PPUBANK[ 6 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+0) % VROM_1K_Banks );
+	PPUBANK[ 7 ] = VROMPAGE( (((Map83_Chr_Bank^byData)*2)+1) % VROM_1K_Banks );
 	InfoNES_SetupChr();
       }
       break;
 
     case 0x8318:
-      ROMBANK0 = ROMPAGE( (((Map83_Regs[0]&0x30)|byData)*2+0) % (NesHeader.byRomSize << 1) );	
-      ROMBANK1 = ROMPAGE( (((Map83_Regs[0]&0x30)|byData)*2+1) % (NesHeader.byRomSize << 1) );	
+      ROMBANK0 = ROMPAGE( (((Map83_Regs[0]&0x30)|byData)*2+0) % ROM_8K_Banks );	
+      ROMBANK1 = ROMPAGE( (((Map83_Regs[0]&0x30)|byData)*2+1) % ROM_8K_Banks );	
       break;
   }
 }

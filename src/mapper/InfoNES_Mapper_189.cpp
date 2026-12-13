@@ -77,10 +77,10 @@ void Map189_Apu( WORD wAddr, BYTE byData )
   if ( wAddr >= 0x4100 && wAddr <= 0x41FF )
   {
     byData = ( byData & 0x30 ) >> 4;
-    ROMBANK0 = ROMPAGE( ( byData * 4 + 0 ) % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK1 = ROMPAGE( ( byData * 4 + 1 ) % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK2 = ROMPAGE( ( byData * 4 + 2 ) % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK3 = ROMPAGE( ( byData * 4 + 3 ) % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK0 = ROMPAGE( ( byData * 4 + 0 ) % ROM_8K_Banks );
+    ROMBANK1 = ROMPAGE( ( byData * 4 + 1 ) % ROM_8K_Banks );
+    ROMBANK2 = ROMPAGE( ( byData * 4 + 2 ) % ROM_8K_Banks );
+    ROMBANK3 = ROMPAGE( ( byData * 4 + 3 ) % ROM_8K_Banks );
   }
 }
 
@@ -100,43 +100,43 @@ void Map189_Write( WORD wAddr, BYTE byData )
       switch( Map189_Regs[0] )
       {
         case 0x40:
-	  PPUBANK[ 0 ] = VROMPAGE( ( byData + 0 ) % ( NesHeader.byVRomSize << 3 ) );
-	  PPUBANK[ 1 ] = VROMPAGE( ( byData + 1 ) % ( NesHeader.byVRomSize << 3 ) );
+	  PPUBANK[ 0 ] = VROMPAGE( ( byData + 0 ) % VROM_1K_Banks );
+	  PPUBANK[ 1 ] = VROMPAGE( ( byData + 1 ) % VROM_1K_Banks );
 	  InfoNES_SetupChr();
 	  break;
 
         case 0x41:
-	  PPUBANK[ 2 ] = VROMPAGE( ( byData + 0 ) % ( NesHeader.byVRomSize << 3 ) );
-	  PPUBANK[ 3 ] = VROMPAGE( ( byData + 1 ) % ( NesHeader.byVRomSize << 3 ) );
+	  PPUBANK[ 2 ] = VROMPAGE( ( byData + 0 ) % VROM_1K_Banks );
+	  PPUBANK[ 3 ] = VROMPAGE( ( byData + 1 ) % VROM_1K_Banks );
 	  InfoNES_SetupChr();
 	  break;
 
         case 0x42:
-	  PPUBANK[ 4 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+	  PPUBANK[ 4 ] = VROMPAGE( byData % VROM_1K_Banks );
 	  InfoNES_SetupChr();
 	  break;
 
         case 0x43:
-	  PPUBANK[ 5 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+	  PPUBANK[ 5 ] = VROMPAGE( byData % VROM_1K_Banks );
 	  InfoNES_SetupChr();
 	  break;
 
         case 0x44:
-	  PPUBANK[ 6 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+	  PPUBANK[ 6 ] = VROMPAGE( byData % VROM_1K_Banks );
 	  InfoNES_SetupChr();
 	  break;
 
         case 0x45:
-	  PPUBANK[ 7 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+	  PPUBANK[ 7 ] = VROMPAGE( byData % VROM_1K_Banks );
 	  InfoNES_SetupChr();
 	  break;
 
         case 0x46:
-	  ROMBANK2 = ROMPAGE( byData % ( NesHeader.byRomSize << 1 ) );
+	  ROMBANK2 = ROMPAGE( byData % ROM_8K_Banks );
 	  break;  
 
         case 0x47:
-	  ROMBANK1 = ROMPAGE( byData % ( NesHeader.byRomSize << 1 ) );
+	  ROMBANK1 = ROMPAGE( byData % ROM_8K_Banks );
 	  break;  
       }
       break;

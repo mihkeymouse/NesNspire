@@ -264,10 +264,10 @@ void Map100_HSync()
 /*-------------------------------------------------------------------*/
 void Map100_Set_CPU_Banks()
 {
-  ROMBANK0 = ROMPAGE( Map100_Prg0 % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK1 = ROMPAGE( Map100_Prg1 % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK2 = ROMPAGE( Map100_Prg2 % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK3 = ROMPAGE( Map100_Prg3 % ( NesHeader.byRomSize << 1 ) );
+  ROMBANK0 = ROMPAGE( Map100_Prg0 % ROM_8K_Banks );
+  ROMBANK1 = ROMPAGE( Map100_Prg1 % ROM_8K_Banks );
+  ROMBANK2 = ROMPAGE( Map100_Prg2 % ROM_8K_Banks );
+  ROMBANK3 = ROMPAGE( Map100_Prg3 % ROM_8K_Banks );
 }
 
 /*-------------------------------------------------------------------*/
@@ -277,14 +277,14 @@ void Map100_Set_PPU_Banks()
 {
   if ( NesHeader.byVRomSize > 0 )
   {
-      PPUBANK[ 0 ] = VROMPAGE( Map100_Chr0 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 1 ] = VROMPAGE( Map100_Chr1 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 2 ] = VROMPAGE( Map100_Chr2 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 3 ] = VROMPAGE( Map100_Chr3 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 4 ] = VROMPAGE( Map100_Chr4 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 5 ] = VROMPAGE( Map100_Chr5 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 6 ] = VROMPAGE( Map100_Chr6 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 7 ] = VROMPAGE( Map100_Chr7 % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( Map100_Chr0 % VROM_1K_Banks );
+      PPUBANK[ 1 ] = VROMPAGE( Map100_Chr1 % VROM_1K_Banks );
+      PPUBANK[ 2 ] = VROMPAGE( Map100_Chr2 % VROM_1K_Banks );
+      PPUBANK[ 3 ] = VROMPAGE( Map100_Chr3 % VROM_1K_Banks );
+      PPUBANK[ 4 ] = VROMPAGE( Map100_Chr4 % VROM_1K_Banks );
+      PPUBANK[ 5 ] = VROMPAGE( Map100_Chr5 % VROM_1K_Banks );
+      PPUBANK[ 6 ] = VROMPAGE( Map100_Chr6 % VROM_1K_Banks );
+      PPUBANK[ 7 ] = VROMPAGE( Map100_Chr7 % VROM_1K_Banks );
       InfoNES_SetupChr();
   }
 }

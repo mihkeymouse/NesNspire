@@ -91,21 +91,21 @@ void Map235_Write( WORD wAddr, BYTE byData )
   
   if( wAddr & 0x0800 ) {
     if( wAddr & 0x1000 ) {
-      ROMBANK0 = ROMPAGE(((byPrg<<2)+2) % (NesHeader.byRomSize<<1));
-      ROMBANK1 = ROMPAGE(((byPrg<<2)+3) % (NesHeader.byRomSize<<1));
-      ROMBANK2 = ROMPAGE(((byPrg<<2)+2) % (NesHeader.byRomSize<<1));
-      ROMBANK3 = ROMPAGE(((byPrg<<2)+3) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE(((byPrg<<2)+2) % ROM_8K_Banks);
+      ROMBANK1 = ROMPAGE(((byPrg<<2)+3) % ROM_8K_Banks);
+      ROMBANK2 = ROMPAGE(((byPrg<<2)+2) % ROM_8K_Banks);
+      ROMBANK3 = ROMPAGE(((byPrg<<2)+3) % ROM_8K_Banks);
     } else {
-      ROMBANK0 = ROMPAGE(((byPrg<<2)+0) % (NesHeader.byRomSize<<1));
-      ROMBANK1 = ROMPAGE(((byPrg<<2)+1) % (NesHeader.byRomSize<<1));
-      ROMBANK2 = ROMPAGE(((byPrg<<2)+0) % (NesHeader.byRomSize<<1));
-      ROMBANK3 = ROMPAGE(((byPrg<<2)+1) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE(((byPrg<<2)+0) % ROM_8K_Banks);
+      ROMBANK1 = ROMPAGE(((byPrg<<2)+1) % ROM_8K_Banks);
+      ROMBANK2 = ROMPAGE(((byPrg<<2)+0) % ROM_8K_Banks);
+      ROMBANK3 = ROMPAGE(((byPrg<<2)+1) % ROM_8K_Banks);
     }
   } else {
-    ROMBANK0 = ROMPAGE(((byPrg<<2)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE(((byPrg<<2)+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE(((byPrg<<2)+2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE(((byPrg<<2)+3) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE(((byPrg<<2)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE(((byPrg<<2)+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE(((byPrg<<2)+2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE(((byPrg<<2)+3) % ROM_8K_Banks);
   }
   
   if( byBus ) {

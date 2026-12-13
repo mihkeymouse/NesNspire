@@ -63,10 +63,10 @@ void Map96_Init()
 /*-------------------------------------------------------------------*/
 void Map96_Write( WORD wAddr, BYTE byData )
 {
-  ROMBANK0 = ROMPAGE((((byData & 0x03)<<2)+0) % (NesHeader.byRomSize<<1));
-  ROMBANK1 = ROMPAGE((((byData & 0x03)<<2)+1) % (NesHeader.byRomSize<<1));
-  ROMBANK2 = ROMPAGE((((byData & 0x03)<<2)+2) % (NesHeader.byRomSize<<1));
-  ROMBANK3 = ROMPAGE((((byData & 0x03)<<2)+3) % (NesHeader.byRomSize<<1));
+  ROMBANK0 = ROMPAGE((((byData & 0x03)<<2)+0) % ROM_8K_Banks);
+  ROMBANK1 = ROMPAGE((((byData & 0x03)<<2)+1) % ROM_8K_Banks);
+  ROMBANK2 = ROMPAGE((((byData & 0x03)<<2)+2) % ROM_8K_Banks);
+  ROMBANK3 = ROMPAGE((((byData & 0x03)<<2)+3) % ROM_8K_Banks);
   
   Map96_Reg[0] = (byData & 0x04) >> 2;
   Map96_Set_Banks();

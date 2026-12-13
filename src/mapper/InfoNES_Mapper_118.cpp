@@ -241,12 +241,12 @@ void Map118_Set_CPU_Banks()
   if ( Map118_Prg_Swap() )
   {
     ROMBANK0 = ROMLASTPAGE( 1 );
-    ROMBANK1 = ROMPAGE( Map118_Prg1 % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK2 = ROMPAGE( Map118_Prg0 % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK1 = ROMPAGE( Map118_Prg1 % ROM_8K_Banks );
+    ROMBANK2 = ROMPAGE( Map118_Prg0 % ROM_8K_Banks );
     ROMBANK3 = ROMLASTPAGE( 0 );
   } else {
-    ROMBANK0 = ROMPAGE( Map118_Prg0 % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK1 = ROMPAGE( Map118_Prg1 % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK0 = ROMPAGE( Map118_Prg0 % ROM_8K_Banks );
+    ROMBANK1 = ROMPAGE( Map118_Prg1 % ROM_8K_Banks );
     ROMBANK2 = ROMLASTPAGE( 1 );
     ROMBANK3 = ROMLASTPAGE( 0 );
   }
@@ -261,24 +261,24 @@ void Map118_Set_PPU_Banks()
   {
     if ( Map118_Chr_Swap() )
     { 
-      PPUBANK[ 0 ] = VROMPAGE( Map118_Chr4 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 1 ] = VROMPAGE( Map118_Chr5 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 2 ] = VROMPAGE( Map118_Chr6 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 3 ] = VROMPAGE( Map118_Chr7 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 4 ] = VROMPAGE( Map118_Chr0 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 5 ] = VROMPAGE( Map118_Chr1 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 6 ] = VROMPAGE( Map118_Chr2 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 7 ] = VROMPAGE( Map118_Chr3 % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( Map118_Chr4 % VROM_1K_Banks );
+      PPUBANK[ 1 ] = VROMPAGE( Map118_Chr5 % VROM_1K_Banks );
+      PPUBANK[ 2 ] = VROMPAGE( Map118_Chr6 % VROM_1K_Banks );
+      PPUBANK[ 3 ] = VROMPAGE( Map118_Chr7 % VROM_1K_Banks );
+      PPUBANK[ 4 ] = VROMPAGE( Map118_Chr0 % VROM_1K_Banks );
+      PPUBANK[ 5 ] = VROMPAGE( Map118_Chr1 % VROM_1K_Banks );
+      PPUBANK[ 6 ] = VROMPAGE( Map118_Chr2 % VROM_1K_Banks );
+      PPUBANK[ 7 ] = VROMPAGE( Map118_Chr3 % VROM_1K_Banks );
       InfoNES_SetupChr();
     } else {
-      PPUBANK[ 0 ] = VROMPAGE( Map118_Chr0 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 1 ] = VROMPAGE( Map118_Chr1 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 2 ] = VROMPAGE( Map118_Chr2 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 3 ] = VROMPAGE( Map118_Chr3 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 4 ] = VROMPAGE( Map118_Chr4 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 5 ] = VROMPAGE( Map118_Chr5 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 6 ] = VROMPAGE( Map118_Chr6 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 7 ] = VROMPAGE( Map118_Chr7 % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( Map118_Chr0 % VROM_1K_Banks );
+      PPUBANK[ 1 ] = VROMPAGE( Map118_Chr1 % VROM_1K_Banks );
+      PPUBANK[ 2 ] = VROMPAGE( Map118_Chr2 % VROM_1K_Banks );
+      PPUBANK[ 3 ] = VROMPAGE( Map118_Chr3 % VROM_1K_Banks );
+      PPUBANK[ 4 ] = VROMPAGE( Map118_Chr4 % VROM_1K_Banks );
+      PPUBANK[ 5 ] = VROMPAGE( Map118_Chr5 % VROM_1K_Banks );
+      PPUBANK[ 6 ] = VROMPAGE( Map118_Chr6 % VROM_1K_Banks );
+      PPUBANK[ 7 ] = VROMPAGE( Map118_Chr7 % VROM_1K_Banks );
       InfoNES_SetupChr();
     }
   }

@@ -64,7 +64,7 @@ void Map101_Write( WORD wAddr, BYTE byData )
 {
   byData &= 0x03;
   byData <<= 3;
-  byData %= ( NesHeader.byVRomSize << 3 );
+  byData %= VROM_1K_Banks;
 
   /* Set PPU Banks */
   PPUBANK[ 0 ] = VROMPAGE( byData );

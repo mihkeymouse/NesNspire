@@ -66,10 +66,10 @@ void Map13_Init()
 void Map13_Write( WORD wAddr, BYTE byData )
 {
   /* Set ROM Banks */
-  ROMBANK0 = ROMPAGE((((byData&0x30)>>2)+0) % (NesHeader.byRomSize<<1));
-  ROMBANK1 = ROMPAGE((((byData&0x30)>>2)+1) % (NesHeader.byRomSize<<1));
-  ROMBANK2 = ROMPAGE((((byData&0x30)>>2)+2) % (NesHeader.byRomSize<<1));
-  ROMBANK3 = ROMPAGE((((byData&0x30)>>2)+3) % (NesHeader.byRomSize<<1));
+  ROMBANK0 = ROMPAGE((((byData&0x30)>>2)+0) % ROM_8K_Banks);
+  ROMBANK1 = ROMPAGE((((byData&0x30)>>2)+1) % ROM_8K_Banks);
+  ROMBANK2 = ROMPAGE((((byData&0x30)>>2)+2) % ROM_8K_Banks);
+  ROMBANK3 = ROMPAGE((((byData&0x30)>>2)+3) % ROM_8K_Banks);
 
   /* Set PPU Banks */
   PPUBANK[ 4 ] = CRAMPAGE(((byData&0x03)<<2)+0);

@@ -71,19 +71,19 @@ void Map230_Init()
 void Map230_Write( WORD wAddr, BYTE byData )
 {
   if( Map230_RomSw ) {
-    ROMBANK0 = ROMPAGE((((byData&0x07)<<1)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((((byData&0x07)<<1)+1) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE((((byData&0x07)<<1)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((((byData&0x07)<<1)+1) % ROM_8K_Banks);
   } else {
     if( byData & 0x20 ) {
-      ROMBANK0 = ROMPAGE((((byData&0x1F)<<1)+16) % (NesHeader.byRomSize<<1));
-      ROMBANK1 = ROMPAGE((((byData&0x1F)<<1)+17) % (NesHeader.byRomSize<<1));
-      ROMBANK2 = ROMPAGE((((byData&0x1F)<<1)+16) % (NesHeader.byRomSize<<1));
-      ROMBANK3 = ROMPAGE((((byData&0x1F)<<1)+17) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE((((byData&0x1F)<<1)+16) % ROM_8K_Banks);
+      ROMBANK1 = ROMPAGE((((byData&0x1F)<<1)+17) % ROM_8K_Banks);
+      ROMBANK2 = ROMPAGE((((byData&0x1F)<<1)+16) % ROM_8K_Banks);
+      ROMBANK3 = ROMPAGE((((byData&0x1F)<<1)+17) % ROM_8K_Banks);
     } else {
-      ROMBANK0 = ROMPAGE((((byData&0x1E)<<1)+16) % (NesHeader.byRomSize<<1));
-      ROMBANK1 = ROMPAGE((((byData&0x1E)<<1)+17) % (NesHeader.byRomSize<<1));
-      ROMBANK2 = ROMPAGE((((byData&0x1E)<<1)+18) % (NesHeader.byRomSize<<1));
-      ROMBANK3 = ROMPAGE((((byData&0x1E)<<1)+19) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE((((byData&0x1E)<<1)+16) % ROM_8K_Banks);
+      ROMBANK1 = ROMPAGE((((byData&0x1E)<<1)+17) % ROM_8K_Banks);
+      ROMBANK2 = ROMPAGE((((byData&0x1E)<<1)+18) % ROM_8K_Banks);
+      ROMBANK3 = ROMPAGE((((byData&0x1E)<<1)+19) % ROM_8K_Banks);
     }
     if( byData & 0x40 ) {
       InfoNES_Mirroring( 1 );

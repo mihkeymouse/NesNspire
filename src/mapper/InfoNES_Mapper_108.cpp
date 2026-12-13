@@ -40,10 +40,10 @@ void Map108_Init()
   SRAMBANK = ROMPAGE( 0 );
 
   /* Set ROM Banks */
-  ROMBANK0 = ROMPAGE( 0xC % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK1 = ROMPAGE( 0xD % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK2 = ROMPAGE( 0xE % ( NesHeader.byRomSize << 1 ) );
-  ROMBANK3 = ROMPAGE( 0xF % ( NesHeader.byRomSize << 1 ) );
+  ROMBANK0 = ROMPAGE( 0xC % ROM_8K_Banks );
+  ROMBANK1 = ROMPAGE( 0xD % ROM_8K_Banks );
+  ROMBANK2 = ROMPAGE( 0xE % ROM_8K_Banks );
+  ROMBANK3 = ROMPAGE( 0xF % ROM_8K_Banks );
 
   /* Set up wiring of the interrupt pin */
   K6502_Set_Int_Wiring( 1, 1 ); 
@@ -55,5 +55,5 @@ void Map108_Init()
 void Map108_Write( WORD wAddr, BYTE byData )
 {
   /* Set SRAM Banks */
-  SRAMBANK = ROMPAGE( byData % ( NesHeader.byRomSize << 1 ) );
+  SRAMBANK = ROMPAGE( byData % ROM_8K_Banks );
 }

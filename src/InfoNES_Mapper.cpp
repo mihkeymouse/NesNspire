@@ -22,6 +22,42 @@
 /* Disk System RAM */
 BYTE DRAM[ DRAM_SIZE ];
 
+/* Cartridge sizes in bank units ( see InfoNES_Mapper.h ) */
+DWORD ROM_8K_Banks = 1;
+DWORD ROM_8K_Mask = 0;
+DWORD VROM_1K_Banks = 8;
+DWORD VROM_1K_Mask = 7;
+BYTE *VROM_Base = PPURAM;
+
+/*-------------------------------------------------------------------*/
+/*  InfoNES_SetupBanks() : bank counts and masks from the header     */
+/*-------------------------------------------------------------------*/
+void InfoNES_SetupBanks()
+{
+  DWORD dwPow2;
+
+  /* PRG ROM: the loaders refuse a header without any */
+  ROM_8K_Banks = NesHeader.byRomSize ? ( (DWORD)NesHeader.byRomSize << 1 ) : 2;
+  for ( dwPow2 = 1; dwPow2 < ROM_8K_Banks; dwPow2 <<= 1 )
+    ;
+  ROM_8K_Mask = dwPow2 - 1;
+
+  /* VROM, or the 8K of CHR RAM when there is none */
+  if ( NesHeader.byVRomSize && VROM )
+  {
+    VROM_1K_Banks = (DWORD)NesHeader.byVRomSize << 3;
+    VROM_Base = VROM;
+  }
+  else
+  {
+    VROM_1K_Banks = 8;
+    VROM_Base = PPURAM;
+  }
+  for ( dwPow2 = 1; dwPow2 < VROM_1K_Banks; dwPow2 <<= 1 )
+    ;
+  VROM_1K_Mask = dwPow2 - 1;
+}
+
 /*-------------------------------------------------------------------*/
 /*  Table of Mapper initialize function                              */
 /*-------------------------------------------------------------------*/

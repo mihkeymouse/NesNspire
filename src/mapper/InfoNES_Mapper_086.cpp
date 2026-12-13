@@ -71,8 +71,8 @@ void Map86_Sram( WORD wAddr, BYTE byData )
       byChrBank = byData & 0x03 | ( byData & 0x40 ) >> 4;
       byPrgBank = ( byData & 0x30 ) >> 4;
 
-      byPrgBank = ( byPrgBank << 2 ) % ( NesHeader.byRomSize << 1 );
-      byChrBank = ( byChrBank << 3 ) % ( NesHeader.byVRomSize << 3 );
+      byPrgBank = ( byPrgBank << 2 ) % ROM_8K_Banks;
+      byChrBank = ( byChrBank << 3 ) % VROM_1K_Banks;
 
       /* Set ROM Banks */
       ROMBANK0 = ROMPAGE( byPrgBank + 0 );

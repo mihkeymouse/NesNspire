@@ -88,7 +88,7 @@ void Map69_Write( WORD wAddr, BYTE byData )
         case 0x05:
         case 0x06:
         case 0x07:
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           PPUBANK[ Map69_Regs[ 0 ] ] = VROMPAGE( byData );
           InfoNES_SetupChr();
           break;
@@ -98,24 +98,24 @@ void Map69_Write( WORD wAddr, BYTE byData )
         case 0x08:
           if ( !( byData & 0x40 ) )
           {
-            byData %= ( NesHeader.byRomSize << 1 );
+            byData %= ROM_8K_Banks;
             SRAMBANK = ROMPAGE( byData );
           }
           break;
 #endif
 
         case 0x09:
-          byData %= ( NesHeader.byRomSize << 1 );
+          byData %= ROM_8K_Banks;
           ROMBANK0 = ROMPAGE( byData );
           break;
 
         case 0x0a:
-          byData %= ( NesHeader.byRomSize << 1 );
+          byData %= ROM_8K_Banks;
           ROMBANK1 = ROMPAGE( byData );
           break;
 
         case 0x0b:
-          byData %= ( NesHeader.byRomSize << 1 );
+          byData %= ROM_8K_Banks;
           ROMBANK2 = ROMPAGE( byData );
           break;
 

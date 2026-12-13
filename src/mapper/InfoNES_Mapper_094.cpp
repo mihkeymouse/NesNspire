@@ -60,7 +60,7 @@ void Map94_Write( WORD wAddr, BYTE byData )
     case 0xff00:
       byData = ( byData & 0x1c ) >> 2;
       byData <<= 1;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       ROMBANK1 = ROMPAGE( byData + 1 );
       break;

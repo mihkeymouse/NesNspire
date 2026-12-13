@@ -62,26 +62,26 @@ void Map60_Init()
 void Map60_Write( WORD wAddr, BYTE byData )
 {
   if( wAddr & 0x80 ) {
-    ROMBANK0 = ROMPAGE((((wAddr&0x70)>>3)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((((wAddr&0x70)>>3)+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((((wAddr&0x70)>>3)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((((wAddr&0x70)>>3)+1) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE((((wAddr&0x70)>>3)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((((wAddr&0x70)>>3)+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((((wAddr&0x70)>>3)+0) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((((wAddr&0x70)>>3)+1) % ROM_8K_Banks);
   } else {
-    ROMBANK0 = ROMPAGE((((wAddr&0x70)>>3)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((((wAddr&0x70)>>3)+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((((wAddr&0x70)>>3)+2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((((wAddr&0x70)>>3)+3) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE((((wAddr&0x70)>>3)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((((wAddr&0x70)>>3)+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((((wAddr&0x70)>>3)+2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((((wAddr&0x70)>>3)+3) % ROM_8K_Banks);
   }
   
 
-  PPUBANK[ 0 ] = VROMPAGE((((wAddr&0x07)<<3)+0) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 1 ] = VROMPAGE((((wAddr&0x07)<<3)+1) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 2 ] = VROMPAGE((((wAddr&0x07)<<3)+2) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 3 ] = VROMPAGE((((wAddr&0x07)<<3)+3) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 4 ] = VROMPAGE((((wAddr&0x07)<<3)+4) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 5 ] = VROMPAGE((((wAddr&0x07)<<3)+5) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 6 ] = VROMPAGE((((wAddr&0x07)<<3)+6) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 7 ] = VROMPAGE((((wAddr&0x07)<<3)+7) % (NesHeader.byVRomSize<<3));
+  PPUBANK[ 0 ] = VROMPAGE((((wAddr&0x07)<<3)+0) % VROM_1K_Banks);
+  PPUBANK[ 1 ] = VROMPAGE((((wAddr&0x07)<<3)+1) % VROM_1K_Banks);
+  PPUBANK[ 2 ] = VROMPAGE((((wAddr&0x07)<<3)+2) % VROM_1K_Banks);
+  PPUBANK[ 3 ] = VROMPAGE((((wAddr&0x07)<<3)+3) % VROM_1K_Banks);
+  PPUBANK[ 4 ] = VROMPAGE((((wAddr&0x07)<<3)+4) % VROM_1K_Banks);
+  PPUBANK[ 5 ] = VROMPAGE((((wAddr&0x07)<<3)+5) % VROM_1K_Banks);
+  PPUBANK[ 6 ] = VROMPAGE((((wAddr&0x07)<<3)+6) % VROM_1K_Banks);
+  PPUBANK[ 7 ] = VROMPAGE((((wAddr&0x07)<<3)+7) % VROM_1K_Banks);
   InfoNES_SetupChr();
   
   if( byData & 0x08 ) InfoNES_Mirroring( 0 );

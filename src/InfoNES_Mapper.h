@@ -14,6 +14,7 @@
 /*-------------------------------------------------------------------*/
 
 #include "InfoNES_Types.h"
+#include "InfoNES.h"
 
 /*-------------------------------------------------------------------*/
 /*  Constants                                                        */
@@ -32,12 +33,38 @@ extern BYTE DRAM[];
 /*  Macros                                                           */
 /*-------------------------------------------------------------------*/
 
+/* Cartridge sizes in bank units and the masks that wrap a bank number into
+   them. Set from the header by InfoNES_SetupBanks() at every reset, before
+   the mapper's Init. Never 0: a cartridge without VROM counts as its 8K of
+   CHR RAM ( PPURAM 0x0000-0x1fff ), which is where VROMPAGE() then points. */
+extern DWORD ROM_8K_Banks;    /* PRG ROM in 8K units */
+extern DWORD ROM_8K_Mask;     /* ( ROM_8K_Banks rounded up to a power of two ) - 1 */
+extern DWORD VROM_1K_Banks;   /* VROM ( or CHR RAM ) in 1K units */
+extern DWORD VROM_1K_Mask;    /* ( VROM_1K_Banks rounded up to a power of two ) - 1 */
+extern BYTE *VROM_Base;       /* VROM, or PPURAM when the cartridge has none */
+void InfoNES_SetupBanks();
+
+/* Any bank number, from a register a game wrote or from an Init that assumes
+   a bigger ROM, lands inside the ROM: no division, one compare. */
+static inline BYTE *InfoNES_RomPage( DWORD dwPage )
+{
+  dwPage &= ROM_8K_Mask;
+  if ( dwPage >= ROM_8K_Banks ) dwPage -= ROM_8K_Banks;
+  return &ROM[ dwPage << 13 ];
+}
+static inline BYTE *InfoNES_VromPage( DWORD dwPage )
+{
+  dwPage &= VROM_1K_Mask;
+  if ( dwPage >= VROM_1K_Banks ) dwPage -= VROM_1K_Banks;
+  return &VROM_Base[ dwPage << 10 ];
+}
+
 /* The address of 8Kbytes unit of the ROM */
-#define ROMPAGE(a)     &ROM[ (a) * 0x2000 ]
+#define ROMPAGE(a)     InfoNES_RomPage( (DWORD)(a) )
 /* From behind the ROM, the address of 8kbytes unit */
-#define ROMLASTPAGE(a) &ROM[ NesHeader.byRomSize * 0x4000 - ( (a) + 1 ) * 0x2000 ]
+#define ROMLASTPAGE(a) InfoNES_RomPage( ROM_8K_Banks - 1 - (DWORD)(a) )
 /* The address of 1Kbytes unit of the VROM */
-#define VROMPAGE(a)    &VROM[ (a) * 0x400 ]
+#define VROMPAGE(a)    InfoNES_VromPage( (DWORD)(a) )
 /* The address of 1Kbytes unit of the CRAM */
 #define CRAMPAGE(a)   &PPURAM[ 0x0000 + ((a)&0x1F) * 0x400 ]
 /* The address of 1Kbytes unit of the VRAM */

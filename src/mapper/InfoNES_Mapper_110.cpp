@@ -74,61 +74,61 @@ void Map110_Apu( WORD wAddr, BYTE byData )
   case	0x4101:
     switch( Map110_Reg1 ) {
     case	5:
-      ROMBANK0 = ROMPAGE( ((byData << 2) + 0) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ((byData << 2) + 1) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK2 = ROMPAGE( ((byData << 2) + 2) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK3 = ROMPAGE( ((byData << 2) + 3) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ((byData << 2) + 0) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ((byData << 2) + 1) % ROM_8K_Banks );
+      ROMBANK2 = ROMPAGE( ((byData << 2) + 2) % ROM_8K_Banks );
+      ROMBANK3 = ROMPAGE( ((byData << 2) + 3) % ROM_8K_Banks );
       break;
 
     case	0:
       Map110_Reg0 = byData & 0x01;
-      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % VROM_1K_Banks);
+      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % VROM_1K_Banks);
+      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % VROM_1K_Banks);
+      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % VROM_1K_Banks);
+      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % VROM_1K_Banks);
+      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % VROM_1K_Banks);
+      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % VROM_1K_Banks);
+      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
 
     case	2:
       Map110_Reg0 = byData;
-      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % VROM_1K_Banks);
+      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % VROM_1K_Banks);
+      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % VROM_1K_Banks);
+      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % VROM_1K_Banks);
+      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % VROM_1K_Banks);
+      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % VROM_1K_Banks);
+      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % VROM_1K_Banks);
+      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
 
     case	4:
       Map110_Reg0 = Map110_Reg0 | (byData<<1);
-      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % VROM_1K_Banks);
+      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % VROM_1K_Banks);
+      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % VROM_1K_Banks);
+      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % VROM_1K_Banks);
+      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % VROM_1K_Banks);
+      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % VROM_1K_Banks);
+      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % VROM_1K_Banks);
+      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
 
     case	6:
       Map110_Reg0 = Map110_Reg0 | (byData<<2);
-      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 0 ] = VROMPAGE(((Map110_Reg0 << 3) + 0) % VROM_1K_Banks);
+      PPUBANK[ 1 ] = VROMPAGE(((Map110_Reg0 << 3) + 1) % VROM_1K_Banks);
+      PPUBANK[ 2 ] = VROMPAGE(((Map110_Reg0 << 3) + 2) % VROM_1K_Banks);
+      PPUBANK[ 3 ] = VROMPAGE(((Map110_Reg0 << 3) + 3) % VROM_1K_Banks);
+      PPUBANK[ 4 ] = VROMPAGE(((Map110_Reg0 << 3) + 4) % VROM_1K_Banks);
+      PPUBANK[ 5 ] = VROMPAGE(((Map110_Reg0 << 3) + 5) % VROM_1K_Banks);
+      PPUBANK[ 6 ] = VROMPAGE(((Map110_Reg0 << 3) + 6) % VROM_1K_Banks);
+      PPUBANK[ 7 ] = VROMPAGE(((Map110_Reg0 << 3) + 7) % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
 

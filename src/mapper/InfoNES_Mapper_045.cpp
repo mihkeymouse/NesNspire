@@ -117,8 +117,8 @@ void Map45_Write( WORD wAddr, BYTE byData )
 			{
 				swap = Map45_Prg0; Map45_Prg0 = Map45_Prg2; Map45_Prg2 = swap;
 				swap = Map45_P[0]; Map45_P[0] = Map45_P[2]; Map45_P[2] = swap;
-        ROMBANK0 = ROMPAGE( Map45_P[0] % ( NesHeader.byRomSize << 1) );
-        ROMBANK2 = ROMPAGE( Map45_P[2] % ( NesHeader.byRomSize << 1) );
+        ROMBANK0 = ROMPAGE( Map45_P[0] % ROM_8K_Banks );
+        ROMBANK2 = ROMPAGE( Map45_P[2] % ROM_8K_Banks );
 			}
 			if (NesHeader.byRomSize > 0)
 			{
@@ -133,14 +133,14 @@ void Map45_Write( WORD wAddr, BYTE byData )
 					swap = Map45_C[6]; Map45_C[6] = Map45_C[2]; Map45_C[2] = swap;
 					swap = Map45_C[7]; Map45_C[7] = Map45_C[3]; Map45_C[3] = swap;
 					
-          PPUBANK[ 0 ] = VROMPAGE( Map45_C[0] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 1 ] = VROMPAGE( Map45_C[1] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 2 ] = VROMPAGE( Map45_C[2] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 3 ] = VROMPAGE( Map45_C[3] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 4 ] = VROMPAGE( Map45_C[4] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 5 ] = VROMPAGE( Map45_C[5] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 6 ] = VROMPAGE( Map45_C[6] % ( NesHeader.byVRomSize << 3 ) );
-          PPUBANK[ 7 ] = VROMPAGE( Map45_C[7] % ( NesHeader.byVRomSize << 3 ) );
+          PPUBANK[ 0 ] = VROMPAGE( Map45_C[0] % VROM_1K_Banks );
+          PPUBANK[ 1 ] = VROMPAGE( Map45_C[1] % VROM_1K_Banks );
+          PPUBANK[ 2 ] = VROMPAGE( Map45_C[2] % VROM_1K_Banks );
+          PPUBANK[ 3 ] = VROMPAGE( Map45_C[3] % VROM_1K_Banks );
+          PPUBANK[ 4 ] = VROMPAGE( Map45_C[4] % VROM_1K_Banks );
+          PPUBANK[ 5 ] = VROMPAGE( Map45_C[5] % VROM_1K_Banks );
+          PPUBANK[ 6 ] = VROMPAGE( Map45_C[6] % VROM_1K_Banks );
+          PPUBANK[ 7 ] = VROMPAGE( Map45_C[7] % VROM_1K_Banks );
           InfoNES_SetupChr();
 				}
 			}
@@ -263,7 +263,7 @@ void Map45_Set_CPU_Bank4(BYTE byData)
 	byData &= (Map45_Regs[3] & 0x3F) ^ 0xFF;
 	byData &= 0x3F;
 	byData |= Map45_Regs[1];
-  ROMBANK0 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+  ROMBANK0 = ROMPAGE( byData % ROM_8K_Banks );
 	Map45_P[0] = byData;
 }
 
@@ -272,7 +272,7 @@ void Map45_Set_CPU_Bank5(BYTE byData)
 	byData &= (Map45_Regs[3] & 0x3F) ^ 0xFF;
 	byData &= 0x3F;
 	byData |= Map45_Regs[1];
-  ROMBANK1 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+  ROMBANK1 = ROMPAGE( byData % ROM_8K_Banks );
 	Map45_P[1] = byData;
 }
 
@@ -281,7 +281,7 @@ void Map45_Set_CPU_Bank6(BYTE byData)
 	byData &= (Map45_Regs[3] & 0x3F) ^ 0xFF;
 	byData &= 0x3F;
 	byData |= Map45_Regs[1];
-  ROMBANK2 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+  ROMBANK2 = ROMPAGE( byData % ROM_8K_Banks );
 	Map45_P[2] = byData;
 }
 
@@ -290,7 +290,7 @@ void Map45_Set_CPU_Bank7(BYTE byData)
 	byData &= (Map45_Regs[3] & 0x3F) ^ 0xFF;
 	byData &= 0x3F;
 	byData |= Map45_Regs[1];
-  ROMBANK3 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+  ROMBANK3 = ROMPAGE( byData % ROM_8K_Banks );
 	Map45_P[3] = byData;
 }
 
@@ -320,26 +320,26 @@ void Map45_Set_PPU_Banks()
 	}
 	if(Map45_Regs[6] & 0x80)
 	{
-    PPUBANK[ 0 ] = VROMPAGE( Map45_C[4] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 1 ] = VROMPAGE( Map45_C[5] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 2 ] = VROMPAGE( Map45_C[6] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 3 ] = VROMPAGE( Map45_C[7] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 4 ] = VROMPAGE( Map45_C[0] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 5 ] = VROMPAGE( Map45_C[1] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 6 ] = VROMPAGE( Map45_C[2] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 7 ] = VROMPAGE( Map45_C[3] % ( NesHeader.byVRomSize << 3 ) );
+    PPUBANK[ 0 ] = VROMPAGE( Map45_C[4] % VROM_1K_Banks );
+    PPUBANK[ 1 ] = VROMPAGE( Map45_C[5] % VROM_1K_Banks );
+    PPUBANK[ 2 ] = VROMPAGE( Map45_C[6] % VROM_1K_Banks );
+    PPUBANK[ 3 ] = VROMPAGE( Map45_C[7] % VROM_1K_Banks );
+    PPUBANK[ 4 ] = VROMPAGE( Map45_C[0] % VROM_1K_Banks );
+    PPUBANK[ 5 ] = VROMPAGE( Map45_C[1] % VROM_1K_Banks );
+    PPUBANK[ 6 ] = VROMPAGE( Map45_C[2] % VROM_1K_Banks );
+    PPUBANK[ 7 ] = VROMPAGE( Map45_C[3] % VROM_1K_Banks );
     InfoNES_SetupChr();
 	}
 	else
 	{
-    PPUBANK[ 0 ] = VROMPAGE( Map45_C[0] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 1 ] = VROMPAGE( Map45_C[1] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 2 ] = VROMPAGE( Map45_C[2] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 3 ] = VROMPAGE( Map45_C[3] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 4 ] = VROMPAGE( Map45_C[4] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 5 ] = VROMPAGE( Map45_C[5] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 6 ] = VROMPAGE( Map45_C[6] % ( NesHeader.byVRomSize << 3 ) );
-    PPUBANK[ 7 ] = VROMPAGE( Map45_C[7] % ( NesHeader.byVRomSize << 3 ) );
+    PPUBANK[ 0 ] = VROMPAGE( Map45_C[0] % VROM_1K_Banks );
+    PPUBANK[ 1 ] = VROMPAGE( Map45_C[1] % VROM_1K_Banks );
+    PPUBANK[ 2 ] = VROMPAGE( Map45_C[2] % VROM_1K_Banks );
+    PPUBANK[ 3 ] = VROMPAGE( Map45_C[3] % VROM_1K_Banks );
+    PPUBANK[ 4 ] = VROMPAGE( Map45_C[4] % VROM_1K_Banks );
+    PPUBANK[ 5 ] = VROMPAGE( Map45_C[5] % VROM_1K_Banks );
+    PPUBANK[ 6 ] = VROMPAGE( Map45_C[6] % VROM_1K_Banks );
+    PPUBANK[ 7 ] = VROMPAGE( Map45_C[7] % VROM_1K_Banks );
     InfoNES_SetupChr();
 	}
 }

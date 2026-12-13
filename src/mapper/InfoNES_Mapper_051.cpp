@@ -88,35 +88,35 @@ void Map51_Set_CPU_Banks()
   switch(Map51_Mode) {
   case 0:
     InfoNES_Mirroring( 1 );
-    SRAMBANK = ROMPAGE((Map51_Bank|0x2c|3) % (NesHeader.byRomSize<<1));
-    ROMBANK0 = ROMPAGE((Map51_Bank|0x00|0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((Map51_Bank|0x00|1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((Map51_Bank|0x0c|2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((Map51_Bank|0x0c|3) % (NesHeader.byRomSize<<1));
+    SRAMBANK = ROMPAGE((Map51_Bank|0x2c|3) % ROM_8K_Banks);
+    ROMBANK0 = ROMPAGE((Map51_Bank|0x00|0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((Map51_Bank|0x00|1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((Map51_Bank|0x0c|2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((Map51_Bank|0x0c|3) % ROM_8K_Banks);
     break;
   case 1:
     InfoNES_Mirroring( 1 );
-    SRAMBANK = ROMPAGE((Map51_Bank|0x20|3) % (NesHeader.byRomSize<<1));
-    ROMBANK0 = ROMPAGE((Map51_Bank|0x00|0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((Map51_Bank|0x00|1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((Map51_Bank|0x00|2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((Map51_Bank|0x00|3) % (NesHeader.byRomSize<<1));
+    SRAMBANK = ROMPAGE((Map51_Bank|0x20|3) % ROM_8K_Banks);
+    ROMBANK0 = ROMPAGE((Map51_Bank|0x00|0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((Map51_Bank|0x00|1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((Map51_Bank|0x00|2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((Map51_Bank|0x00|3) % ROM_8K_Banks);
     break;
   case 2:
     InfoNES_Mirroring( 1 );
-    SRAMBANK = ROMPAGE((Map51_Bank|0x2e|3) % (NesHeader.byRomSize<<1));
-    ROMBANK0 = ROMPAGE((Map51_Bank|0x02|0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((Map51_Bank|0x02|1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((Map51_Bank|0x0e|2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((Map51_Bank|0x0e|3) % (NesHeader.byRomSize<<1));
+    SRAMBANK = ROMPAGE((Map51_Bank|0x2e|3) % ROM_8K_Banks);
+    ROMBANK0 = ROMPAGE((Map51_Bank|0x02|0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((Map51_Bank|0x02|1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((Map51_Bank|0x0e|2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((Map51_Bank|0x0e|3) % ROM_8K_Banks);
     break;
   case 3:
     InfoNES_Mirroring( 0 );
-    SRAMBANK = ROMPAGE((Map51_Bank|0x20|3) % (NesHeader.byRomSize<<1));
-    ROMBANK0 = ROMPAGE((Map51_Bank|0x00|0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((Map51_Bank|0x00|1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((Map51_Bank|0x00|2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((Map51_Bank|0x00|3) % (NesHeader.byRomSize<<1));
+    SRAMBANK = ROMPAGE((Map51_Bank|0x20|3) % ROM_8K_Banks);
+    ROMBANK0 = ROMPAGE((Map51_Bank|0x00|0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((Map51_Bank|0x00|1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((Map51_Bank|0x00|2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((Map51_Bank|0x00|3) % ROM_8K_Banks);
     break;
   }
 }

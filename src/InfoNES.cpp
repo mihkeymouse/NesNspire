@@ -443,6 +443,9 @@ int InfoNES_Reset()
   /*  Initialize Mapper                                                */
   /*-------------------------------------------------------------------*/
 
+  // Bank counts and masks for ROMPAGE() and VROMPAGE()
+  InfoNES_SetupBanks();
+
   // Get Mapper Table Index
   for ( nIdx = 0; MapperTable[ nIdx ].nMapperNo != -1; ++nIdx )
   {
