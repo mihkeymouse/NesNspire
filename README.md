@@ -34,6 +34,18 @@ Encrypted zips, zip64 zips and zips in several parts are not read.
 
 The games are listed from the folder the program is in.
 
+### Famicom Disk System
+A Disk System game is a `.fds` disk image, named as the other games are: `Game.fds.tns`, in a zip, or `Game.fds` on
+a USB drive. Images with or without the 16-byte `FDS` header and of one or more sides are read. No BIOS file is
+needed, and none is used: NesNspire has its own version of the Disk System's BIOS, written from what its routines
+are documented to do and compared with the real one's results on a PC. When a game asks for another side and
+only one side of the disk is the one asked for, that side goes in by itself; otherwise Settings > Disk in the menu
+puts the next side in, or takes the disk out (a game that waits for the disk to come out sees it come out). What a
+game writes to its disk is kept in `Game.fds.srm` beside it (beside the program for a game on a USB drive) and
+read back the next time; the `.fds` file itself is never changed. Save states keep the disk too. The Disk
+System's own sound channel is silent, as the cartridges' sound chips are (see Mappers). No commercial disk has
+been tried: the disk system has been checked with test disks made for it.
+
 ### USB flash drive
 With a USB flash drive plugged in (through an OTG adapter), the list has a "USB drive" row at the top: Enter opens
 the drive and its folders. A game on the drive keeps the name it has on a PC (`Game.nes`, `Game.zip`); `.tns`
@@ -69,11 +81,11 @@ NesNspire is a free, open-source project and is not affiliated with, nor endorse
 This software is provided "as-is." I cannot be held responsible for any copyright infringement committed by the end-user. It is the user's sole responsibility to ensure they have the legal right to use the ROM files they load into the software.
 
 ## Mappers
-239 of the iNES mapper numbers 0 to 255 are there. The ones that are not:
+240 of the iNES mapper numbers 0 to 255 are there. Number 20 is the Famicom Disk System: its games are `.fds`
+disk images (see Games), not `.nes` files. The ones that are not there:
 
 | Number | Why not |
 |---|---|
-| 20 | the Famicom Disk System: a disk drive, not a cartridge board |
 | 53, 124, 127 | no description of the board to build from |
 | 54, 84, 98, 102, 220, 239, 247 | no board behind the number (unused, withdrawn, or an emulator's own) |
 | 168 | Racermate Challenge II: needs its exercise bike |
