@@ -3,7 +3,8 @@
 #   tests/all.sh          the PC checks (some minutes)
 #   ARM=1 tests/all.sh    also the picture check on the calculator's CPU under qemu (tests/check_arm.sh: slow)
 # Needs the test games under $NES_ROMS (default ~/nspire/build/nes-testroms), which are not in the repository;
-# the unit tests alone (tests/unit/run.sh) need none.
+# the unit tests alone (tests/unit/run.sh) need none, nor does the USB drive's check (tests/drive.sh: it makes
+# its own images, and needs mkfs.vfat, mtools, the Ndless SDK and qemu-arm).
 set -u
 cd "$(dirname "$0")/.."
 failed=""
@@ -26,8 +27,10 @@ run loader_fuzz tests/loader_fuzz.sh
 run fds_check   tests/fds_check.sh
 run fds_diff    tests/fds_diff.sh
 run fds_fuzz    tests/fds_fuzz.sh
+run zip         tests/zip.sh
 run menu        tests/menu/run.sh
 run frontend    tests/frontend/run.sh
+run drive       tests/drive.sh
 [ "${ARM:-0}" = 1 ] && run check_arm tests/check_arm.sh
 if [ -n "$failed" ]; then echo "all: FAILED:$failed"; exit 1; fi
 echo "all: every check passed"

@@ -59,7 +59,7 @@ USBPAD_OBJ := $(TP)/nspire-usbpad/build/nspire/usbpad_nes.o
 # controllers and without AVRCP (gpSP's BT_LE=full BT_AVRCP=0): its own Makefile's NBT_NO_AVRCP=1.
 BT_LIB := $(TP)/nspire-bt/build/nspire/libnspirebt-noavrcp.a
 BUILD_ID := build/nes_build_id.h
-DEV_DEFS := -DNSPIRE_RUNTIME_AUDIO -DNSPIRE_NO_USBMS \
+DEV_DEFS := -DNSPIRE_RUNTIME_AUDIO \
             -DRING_FRAMES=16384 -DUA_NX=4 -DUA_NF=14 -DUA_START_ONE
 DEV_FLAGS := -marm -march=armv5te -mtune=arm926ej-s -std=gnu99 -msoft-float -funsigned-char -fno-common \
              -fomit-frame-pointer -ffast-math -ffunction-sections -D_GNU_SOURCE -Wall -Wno-format-truncation -MMD -MP \
@@ -70,6 +70,23 @@ $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O3))) $(DEV)/audio_pcm.o: DEV_OPT := -O
 $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O2))) $(DEV)/audio_os.o: DEV_OPT := -O2
 $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_OS))) $(DEV)/audio_uac.o: DEV_OPT := -Os -fdata-sections
 OBJS += $(DEV_OBJS)
+# ---- USB flash drive: the owner's nspire-usbms (its FatFs with it) under gpSP's nspire_drive.c, built as gpSP
+# builds them (its Makefile's DRIVE_OBJS and DRIVE_FLAGS, nspire_cold.mk): all of it for size (gpSP, 2026-11-17:
+# msc.c and usbms.c were 11.5 KB more at -O3, their retry loops inlined into every command, and each command
+# waits on the drive for milliseconds); usbms_nspire.c through gpSP's wrapper nspire_drive_os.c, whose attach
+# never returns an error to the OS after its match said yes (TI's OS then offers nothing more on that port).
+# dev_drive.c is what NesNspire's frontend asks of the drive. Games are read; the library's writing calls are
+# never called, and the linker leaves out what only they use.
+USBMS := $(TP)/nspire-usbms
+DRIVE_OBJS := $(addprefix $(DEV)/,nspire_drive.o dev_drive.o drive_msc.o drive_usbms.o drive_os.o drive_fs.o \
+                drive_unicode.o)
+$(DRIVE_OBJS): DEV_OPT := -Os -fdata-sections
+$(DEV)/drive_fs.o $(DEV)/drive_unicode.o: DEV_OPT := -Os
+$(DRIVE_OBJS): DEV_FLAGS += -I$(USBMS)
+OBJS += $(DRIVE_OBJS)
+# The drive's folders as the list's rows, its paths, and where a drive game's saves lie (the list's code: for size)
+OBJS += src/ndless/drive_list.o
+src/ndless/drive_list.o: CFLAGS := $(CFLAGS:-O3=-Os)
 # abort() and the exit's watchdog backstop: src/ndless/dev/dev_exit_wraps.c
 LDFLAGS += -Wl,--wrap=nspire_os_backstop_arm,--wrap=abort
 # No format in the program prints a floating point number (tools/check_formats.sh looks, at every build): the
@@ -85,6 +102,25 @@ COLD_OBJS := src/ndless/menu/nes_menu.o src/ndless/menu/nes_menu_screens.o src/n
              src/ndless/nes_platform.o src/ndless/tickrate.o src/ndless/rom_source.o src/NES_State.o
 $(COLD_OBJS): CFLAGS := $(CFLAGS:-O3=-Os)
 $(COLD_OBJS): CXXFLAGS := $(CXXFLAGS:-O3=-Os)
+
+# ---- Games in zip files: src/ndless/rom_zip.c (for size, like the rest of what runs once a game) and zlib's
+# inflate, built here from the SDK's own zlib sources.
+# The SDK's libz.a, which its linker adds by itself, is whole files compiled -O3: inflate with its gzip half and
+# every function nothing calls, and crc32's 8 KB of tables, 33 KB in all, 21 KB of the compressed NesNspire.tns.
+# Here: for size, function by function (--gc-sections drops what nothing calls), NO_GZIP (a zip's deflate has no
+# gzip header), and the CRC's one table made when it is first asked for (DYNAMIC_CRC_TABLE, NOBYFOUR: 1 KB of
+# bss): 11 KB, 6 KB of NesNspire.tns. An SDK without the sources links its libz.a.
+ZLIB_DIR := $(shell dirname "$$(command -v $(GCC))")/../thirdparty/zlib
+ZLIB_OBJS := $(if $(wildcard $(ZLIB_DIR)/inflate.c),$(addprefix build/zlib/,inflate.o inffast.o inftrees.o zutil.o adler32.o crc32.o))
+ZLIB_FLAGS := -Os -marm -DNO_GZIP -DDYNAMIC_CRC_TABLE -DNOBYFOUR -DHAVE_HIDDEN -ffunction-sections -fdata-sections
+OBJS += src/ndless/rom_zip.o $(ZLIB_OBJS)
+ifeq ($(ZLIB_OBJS),)
+$(info zlib: no sources in the SDK ($(ZLIB_DIR)): its libz.a is linked, and NesNspire.tns is 15 KB bigger for it)
+endif
+src/ndless/rom_zip.o: CFLAGS := $(CFLAGS:-O3=-Os)
+build/zlib/%.o: $(ZLIB_DIR)/%.c
+	@mkdir -p build/zlib
+	$(GCC) $(ZLIB_FLAGS) -c $< -o $@
 
 .PHONY: all clean FORCE
 all: $(TARGET).tns
@@ -117,6 +153,17 @@ $(DEV)/audio_uac.o: $(TP)/nspire-usbaudio/src/uac.c
 	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
 # ua_os.c through gpSP's wrapper: it leaves the PlayStation pads' audio interfaces to the pad driver
 $(DEV)/audio_os.o: $(DEV)/nspire_audio_os.c $(TP)/nspire-usbaudio/src/ua_os.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+
+$(DEV)/drive_msc.o: $(USBMS)/msc.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+$(DEV)/drive_usbms.o: $(USBMS)/usbms.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+$(DEV)/drive_fs.o: $(USBMS)/fatfs/ff.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+$(DEV)/drive_unicode.o: $(USBMS)/fatfs/ffunicode.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+$(DEV)/drive_os.o: $(DEV)/nspire_drive_os.c $(USBMS)/usbms_nspire.c
 	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
 
 # The pad library by its own Makefile (it says when it is out of date), with this tree's shim.

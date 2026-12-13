@@ -1,6 +1,6 @@
 # src/ndless/dev: gpSP's USB device layer, vendored for NesNspire
 
-USB sound, USB controllers and Bluetooth for NesNspire are the owner's gpSP device layer (the code that ran on his calculators), not a rewrite.
+USB sound, USB controllers, Bluetooth and the USB flash drive for NesNspire are the owner's gpSP device layer (the code that ran on his calculators), not a rewrite.
 The frontend sees none of it: it calls `src/ndless/nes_devices.h`, implemented here by
 `devices_nspire.c` and on the PC by `tests/frontend/fake_devices.c`.
 
@@ -10,7 +10,8 @@ The frontend sees none of it: it calls `src/ndless/nes_devices.h`, implemented h
 ~/nspire/build/r19/gpsp; check with `cmp`):
 nspire_os.c/.h, nspire_exit.c/.h, nspire_usbport.c/.h, nspire_usbcycle.c, nspire_arbiter.c/.h,
 nspire_padstatus.c/.h, nspire_padlog.c/.h, nspire_usbquiet.c/.h, nspire_usbpad_glue.c/.h, nspire_bt_glue.c/.h,
-nspire_bluetooth.h, nspire_bt_page.c, nspire_audio.h, nspire_audio_mix.h, nspire_audio_os.c.
+nspire_bluetooth.h, nspire_bt_page.c, nspire_audio.h, nspire_audio_mix.h, nspire_audio_os.c,
+nspire_drive.c/.h, nspire_drive_os.c (the USB flash drive: below).
 
 **gpSP's with one marked change**: nspire_audio.c. Its `#define FRAME_Q8` (the GBA's frame in timer ticks, for
 the rate control) is wrapped in `#ifndef FRAME_Q8`; dev_compat.h gives the NES's frame (545.24 ticks).
@@ -34,6 +35,52 @@ the cable); dev_log.c with NesNspire's file names, build text and two sentences 
   (`../menu/nes_menu.h`), and the two names gpSP's menu file gave the glue. The page itself is
   `../menu/nes_menu.c` bluetooth_page (gpSP's nspire_bluetooth_page as a list on the NES menu's kit).
 
+- `dev_drive.c`: the USB flash drive for the frontend (nes_devices.h's `devices_drive_*`) over gpSP's
+  nspire_drive.c: a path on the drive, the drive's state, a folder's entries, a file's stream.
+- `../drive_list.c/.h`: the drive's folder as the list's rows, the paths on it, and where a drive game's battery
+  save and save states lie. It is the list's, not the layer's: it calls nes_devices.h only.
+
+## The USB flash drive
+
+Games are read from a FAT16, FAT32 or exFAT flash drive in the OTG adapter or on a hub: gpSP's nspire_drive.c
+over the owner's nspire-usbms and its FatFs (third_party/nspire-usbms), built as gpSP builds them (the top
+Makefile's DRIVE_OBJS). nspire_drive_os.c is gpSP's wrapper around the library's OS layer (usbms_nspire.c): its
+attach never returns an error to the OS after its match said yes, because TI's OS then offers that port nothing
+more.
+
+- The driver is started with the others (devices_nspire.c, gpSP's order: after the pad driver, before the sound)
+  and stopped with them at the exit, after the pad driver's stop and inside the same time limit; also after an
+  abort; nspire_drive.c's own exit handler is the backstop.
+- A key read and a frame look at one word (nspire_drive_poll, nspire_drive_frame). The drive gets a command only
+  from the list (a drive that came is opened; a folder is listed; a picked game's first bytes are read) and from
+  the loader (the game's file, whole, into memory; then closed). A running game has no file open.
+- A path on the drive starts with `usb:/` (gpSP's DRIVE_PREFIX). `../rom_source.c` routes such a path to the
+  drive's stream inside its raw_* functions and nowhere else.
+- A drive pulled out: in the list, the drive's line instead of its rows; in a load, the load fails with gpSP's
+  words and the list comes back; in a game, the game goes on ("USB drive removed; game is in memory", once).
+- Nothing is written to a drive. A drive game's battery save and save states are files beside the program on the
+  calculator, named as its copy there would be (`../drive_list.h` game_files_path); the settings are in the
+  program's own file as ever. gpSP's "Saves on: USB drive" (nspire_drive_saves.c, its states and backups written
+  to the drive) is not brought over: it is built on gpSP's own state files. The library's writing calls are
+  compiled and never called; the linker drops them.
+- gpSP's nspire_drive_page.c (its drive page) is gpSP's menu and is not taken: the drive's folders are rows of
+  NesNspire's own list (`../InfoNES_System_Ndless.cpp` choose_from_drive). nspire_drive_list knows only the GBA's
+  file names, so dev_drive.c reads a folder with the library's own calls and the same exclusions.
+- A device that is on the port before the program starts is never offered to the drivers by the OS (as with
+  the pads): the drive's line then asks for it to be plugged in again.
+
+The PC's checks: `tests/unit/drive_*_test.c` and `rom_source_test.c` (NesNspire's rules over a drive made of
+memory, with nspire_drive.c the real file), `tests/drive.sh` (gpSP's own test of nspire_drive_os.c,
+`tests/drive/drive_os_tests.c`, a plain copy of its tests/host/drive_os_tests.c; the whole stack on FAT16, FAT32
+and exFAT images, `tests/drive/stack_test.c`; the calculator build's own objects of that stack under qemu's
+ARM926 with the SDK's C library on the same images, `tests/drive/arm_test.c`; the library's own tests on the
+vendored copy), `tests/frontend/run.sh` (the list on a pretend drive).
+
+The run under qemu is there for the C library: the drive's file is a newlib fopencookie stream on the calculator
+and a glibc one on the PC, and they differ. The stream refuses a place past the file's end; glibc's fseek then
+says -1, newlib's says 0 and leaves the place where it was. `../rom_source.c` raw_seek therefore asks the place
+back after every seek.
+
 ## Bluetooth
 
 Controllers and headphones through a USB Bluetooth dongle: nspire_bt_glue.c and nspire_bt_page.c over
@@ -55,7 +102,7 @@ and the buffer have no place in NesNspire's menu: they stay at gpSP's defaults.
   (nspire_frameskip_run_ahead, _hold, _behind, _spare) are left undefined, which nspire_audio.c tests for. A file
   call is bracketed the r18 way (nspire_audio_serve_ahead, nspire_audio_os_call_begin/end): a call longer than the
   ring and the queue (about 100 ms) is a short silence, faded out and in.
-- The USB drive, the link cable, any raising of the CPU clock.
+- Saves and states on the USB drive (above), the link cable, any raising of the CPU clock.
 
 ## The rules the frontend keeps (nes_devices.h says them again)
 
@@ -78,3 +125,15 @@ compiles and links: dev_bt.c and the menu's page ran on the PC over made-up devi
 dev_log.c and dev_link_stub.c are PocketSNES's and have run only in its PC and ARM models. dev_host.c,
 devices_nspire.c, dev_exit_wraps.c and the platform's changes compile and are read through; the PC tests run the
 frontend's side against a stand-in.
+
+The USB flash drive: nothing of NesNspire's use of it has run on a calculator. gpSP's own document
+(docs/usb-drive.txt at 6ad8116) says that no drive has been read or written on a calculator yet, and that
+physical enumeration, loading throughput, writing, and unplugging and the exit with a drive in still need
+hardware testing. Its notes (DEVNOTES.md): until nspire-usbms 309908f the drive driver never attached on a
+calculator; logs of the CX II from 2026-11-18 and 2026-11-21 show a SanDisk drive on a hub taken by the driver;
+the one quit recorded with that drive attached froze (2026-11-21, gpSP e4d92fa, "r19-usb, after e4d92fa: the CX
+II's quit froze"; cause not determined; the exit's trail and the bounded wait before the drive's stop, which this
+tree has, came after it), and nothing read here says a later quit with a drive in was tried. On the PC, nspire_drive.c, the library and
+FatFs run for real over a pretend drive (image files behind the mass storage commands); the library's OS layer
+(usbms_nspire.c, with gpSP's wrapper) runs over a fake of the OS's USB calls on the PC and under qemu's ARM926.
+No transfer has gone through TI's USB stack from this program.

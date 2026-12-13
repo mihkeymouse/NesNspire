@@ -17,6 +17,7 @@
 #include "nes_platform.h"
 #include "nes_devices.h"
 #include "rom_source.h"
+#include "drive_list.h"
 #include "menu/nes_menu.h"
 #include "menu/menu_port.h"
 extern "C" {
@@ -118,7 +119,7 @@ struct RomBrowserEntry {
 };
 
 // ROM browser — up to 128 entries
-static RomBrowserEntry rom_browser_entries[128];
+static RomBrowserEntry rom_browser_entries[128 + 1];   // (+ the USB drive's row)
 static int rom_browser_count = 0;
 static RomBrowserEntry selected_rom_entry;
 static bool selected_rom_entry_valid = false;
@@ -157,7 +158,19 @@ static void build_log_path(void) {
   snprintf(log_path, sizeof(log_path), "%s/InfoNES.log", program_dir);
 }
 
+// The path a game's own files (its battery save, its save states) are named after: the game's own; for a game on
+// the USB drive, the name its copy beside the program would have (drive_list.h: nothing is written to a drive).
+// (A program folder so deep that no name fits beside it leaves the drive's path: such a game's files are not
+// written, there is no such folder on the calculator.)
+static const char *game_files_base(const char *rom_path) {
+  static char on_calculator[256];
+  if (!devices_drive_path(rom_path) || !game_files_path(on_calculator, sizeof(on_calculator), program_dir, rom_path))
+    return rom_path;
+  return on_calculator;
+}
+
 static void build_save_path(const char *rom_path) {
+  rom_path = game_files_base(rom_path);
   strncpy(save_name, rom_path, sizeof(save_name) - 1);
   save_name[sizeof(save_name) - 1] = '\0';
   char *ext = strrchr(save_name, '.');
@@ -166,6 +179,7 @@ static void build_save_path(const char *rom_path) {
 }
 
 static void build_related_path(char *dest, size_t dest_size, const char *rom_path, const char *ext_name) {
+  rom_path = game_files_base(rom_path);
   strncpy(dest, rom_path, dest_size - 1);
   dest[dest_size - 1] = '\0';
   char *ext = strrchr(dest, '.');
@@ -488,6 +502,43 @@ static void browser_ellipsize(char *dest, size_t dest_size, const char *text, in
   snprintf(dest, dest_size, "%.*s...", max_chars - 3, text);
 }
 
+// ---- The USB flash drive in the list (nes_devices.h, drive_list.h). The calculator's list has one row for it,
+// the first, whenever the drive's driver runs; enter there opens the drive's folders (choose_from_drive). ----
+static bool is_drive_row(const RomBrowserEntry *entry) {
+  return strcmp(entry->path, DEVICES_DRIVE_ROOT) == 0;
+}
+
+static int browser_game_count(void) {   // the list's rows that are games
+  return rom_browser_count - ((rom_browser_count > 0 && is_drive_row(&rom_browser_entries[0])) ? 1 : 0);
+}
+
+static void add_drive_row(void) {
+  if (devices_drive_state() == DEVICES_DRIVE_OFF)
+    return;
+  memmove(&rom_browser_entries[1], &rom_browser_entries[0], rom_browser_count * sizeof(rom_browser_entries[0]));
+  RomBrowserEntry *row = &rom_browser_entries[0];
+  memset(row, 0, sizeof(*row));
+  strcpy(row->path, DEVICES_DRIVE_ROOT);
+  strcpy(row->title, "USB drive");
+  ++rom_browser_count;
+}
+
+// Words in the list's lower panel (the drive's line: longer than the panel is wide), broken at spaces
+static void browser_draw_words(int x, int y, const char *text, uint16_t color) {
+  const int width = 43;
+  for (int line = 0; line < 3 && *text; ++line) {
+    int n = (int)strlen(text);
+    if (n > width) {
+      n = width;
+      while (n > 0 && text[n] != ' ') --n;
+      if (n == 0) n = width;
+    }
+    browser_draw_text(x, y + line * 13, text, color, 1, n);
+    text += n;
+    while (*text == ' ') ++text;
+  }
+}
+
 static void render_rom_browser_screen(int selected_index) {
   const int row_height = 16;
   const int list_top = 34;
@@ -509,7 +560,7 @@ static void render_rom_browser_screen(int selected_index) {
   browser_draw_hline(0, 176, 320, BrowserBorder);
 
   char header[32];
-  snprintf(header, sizeof(header), "%d ROMs", rom_browser_count);
+  snprintf(header, sizeof(header), "%d ROMs", browser_game_count());
   browser_draw_text(10, 8, "NESNSPIRE ROM BROWSER", BrowserHighlightText, 1, -1);
   browser_draw_text(320 - ((int)strlen(header) * 7) - 10, 8, header, BrowserHighlightText, 1, -1);
 
@@ -545,6 +596,13 @@ static void render_rom_browser_screen(int selected_index) {
 
   browser_draw_text(10, 180, title, BrowserAccent, 1, -1);
   browser_draw_text(10, 167, "UP/DOWN SCROLL  LEFT/RIGHT PAGE  ENTER BOOT  ESC EXIT", BrowserFontDim, 1, -1);
+  if (is_drive_row(selected)) {   // the USB drive's row: the drive's line where a game's details are
+    // (a drive that came is opened when its list is: nothing asks it anything from this list)
+    browser_draw_words(10, 197, devices_drive_state() == DEVICES_DRIVE_OPENING ? "A USB drive is in: enter opens it" :
+                                devices_drive_status(), BrowserFontFg);
+    plat_present_screen(screen_buf);
+    return;
+  }
   browser_draw_label_value(10, 195, "Region: ", selected->region);
   browser_draw_label_value(116, 195, "Mapper: ", mapper);
   browser_draw_label_value(218, 195, "Format: ", selected->format);
@@ -1104,6 +1162,7 @@ static void scan_rom_directory(void) {
   closedir(dir);
   qsort(rom_browser_entries, rom_browser_count, sizeof(rom_browser_entries[0]), compare_rom_browser_entries);
   log_message("ROM browser found %d ROM(s) in %s", rom_browser_count, program_dir);
+  add_drive_row();
 }
 
 // D-pad helpers - can use the Nspire DPAD or 8/2/4/6
@@ -1125,9 +1184,256 @@ static void dialog_close(void) {
   plat_resume();
 }
 
+// ---- The USB drive's folders in the list: its folders and games as rows, the list's look and keys. Enter opens
+// a folder or starts a game, esc (a controller's B) goes up a folder and from the drive's top back to the
+// calculator's list, menu reads the folder again. A drive that is pulled out leaves the drive's line here, and one
+// plugged in is opened and listed from its top. The drive is asked something only at these points: when a drive
+// comes (opened), when a folder is entered (listed), and when a game has stayed picked for a moment (its first
+// bytes, for the details). ----
+static char drive_folder[256] = DEVICES_DRIVE_ROOT;   // the folder the list is in
+static unsigned drive_folder_epoch;                   // ... of the drive opened then (devices_drive_epoch)
+static bool drive_list_open = false;                  // a game was started from the drive's list: the list comes back there
+
+static void render_drive_screen(int selected_index, const char *note, const char *row_note,
+                                const RomBrowserEntry *details) {
+  const int row_height = 16;
+  const int list_top = 34;
+  const int list_bottom = 170;
+  const int visible_rows = (list_bottom - list_top) / row_height;
+  int total = note ? 0 : drive_list_count();
+  int start = selected_index - (visible_rows / 2);
+  if (start > total - visible_rows)
+    start = total - visible_rows;
+  if (start < 0)
+    start = 0;
+
+  // (the calculator's list: render_rom_browser_screen)
+  browser_fill_rect(0, 0, 320, 240, BrowserBg);
+  browser_fill_rect(0, 0, 320, 26, BrowserAccent);
+  browser_fill_rect(6, 32, 308, 136, BrowserPanel);
+  browser_fill_rect(0, 176, 320, 64, BrowserPanel);
+  browser_draw_frame(6, 32, 308, 136, BrowserBorder);
+  browser_draw_hline(0, 176, 320, BrowserBorder);
+
+  // the folder at the top, its end when it is long, and how many games it has
+  char header[32], where[320], shown[300];
+  snprintf(header, sizeof(header), "%d ROMs", note ? 0 : drive_list_games());
+  drive_name_shown(shown, sizeof(shown), drive_folder + 4);
+  int room = (320 - 20 - (int)strlen(header) * 7 - 14) / 7 - 10;   // (after "USB DRIVE ")
+  int len = (int)strlen(shown);
+  if (len > room)
+    snprintf(where, sizeof(where), "USB DRIVE ...%s", shown + len - (room - 3));
+  else
+    snprintf(where, sizeof(where), "USB DRIVE %s", shown);
+  browser_draw_text(10, 8, where, BrowserHighlightText, 1, -1);
+  browser_draw_text(320 - ((int)strlen(header) * 7) - 10, 8, header, BrowserHighlightText, 1, -1);
+
+  for (int row = 0; row < visible_rows; ++row) {
+    int index = start + row;
+    int y = list_top + row * row_height;
+    const drive_row *entry = index < total ? drive_list_row(index) : NULL;
+    if (!entry)
+      break;
+    if (index == selected_index)
+      browser_fill_rect(10, y - 1, 300, row_height - 2, BrowserHighlight);
+    char name[300], title[40];
+    drive_row_shown(name, sizeof(name), entry);
+    browser_ellipsize(title, sizeof(title), name, 31);
+    browser_draw_text(16, y + 3, title, index == selected_index ? BrowserHighlightText : BrowserFontFg, 1, -1);
+  }
+  browser_draw_text(10, 167, "UP/DOWN SCROLL  LEFT/RIGHT PAGE  ENTER OPEN  ESC BACK", BrowserFontDim, 1, -1);
+
+  const drive_row *selected = total ? drive_list_row(selected_index) : NULL;
+  if (note || !selected) {
+    browser_draw_words(10, 197, note ? note : "", BrowserFontFg);
+  } else {
+    char name[300], title[48];
+    drive_row_shown(name, sizeof(name), selected);
+    browser_ellipsize(title, sizeof(title), name, 42);
+    browser_draw_text(10, 180, title, BrowserAccent, 1, -1);
+    if (row_note) {
+      browser_draw_words(10, 197, row_note, BrowserFontFg);
+    } else if (selected->is_dir) {
+      browser_draw_text(10, 195, "Folder", BrowserFontDim, 1, -1);
+    } else if (details) {
+      char mapper[16], prg[16], chr[16], save[32];
+      snprintf(mapper, sizeof(mapper), "%d", details->mapper);
+      snprintf(prg, sizeof(prg), "%d KB", details->prg_kb);
+      snprintf(chr, sizeof(chr), "%d KB", details->chr_kb);
+      snprintf(save, sizeof(save), "%s%s%s", details->battery ? "BAT" : "NONE", details->has_sram ? " SRAM" : "",
+               details->has_state ? " STA" : "");
+      browser_draw_label_value(10, 195, "Region: ", details->region);
+      browser_draw_label_value(116, 195, "Mapper: ", mapper);
+      browser_draw_label_value(218, 195, "Format: ", details->format);
+      browser_draw_label_value(10, 210, "PRG: ", prg);
+      browser_draw_label_value(88, 210, "CHR: ", chr);
+      browser_draw_label_value(160, 210, "Mirror: ", details->mirroring);
+      browser_draw_label_value(10, 225, "Console: ", details->console);
+      browser_draw_label_value(176, 225, "Save: ", save);
+    }
+  }
+  plat_present_screen(screen_buf);
+}
+
+// A game of the drive's list as the calculator's games are known: its path, and its details from its first bytes
+// (read from the drive) and from its files on the calculator. False when its path is longer than a path here.
+static bool drive_game_entry(RomBrowserEntry *entry, const drive_row *row) {
+  char path[256], name[300];
+  if (!drive_path_join(path, sizeof(path), drive_folder, row->name))
+    return false;
+  // (the name with ".tns", as fill_rom_browser_entry's title and region are made from a calculator file's)
+  snprintf(name, sizeof(name), "%s%s", row->name, rom_source_title_len(row->name) ? "" : ".tns");
+  fill_rom_browser_entry(entry, path, name);
+  drive_row_shown(entry->title, sizeof(entry->title), row);
+  return true;
+}
+
+// 1: a game was picked (rom_name, selected_rom_entry); 0: back to the calculator's list
+static int choose_from_drive(void) {
+  static RomBrowserEntry details;
+  int index = 0, details_row = -1;
+  bool listed = false;
+  const char *note = NULL, *row_note = NULL;
+  char stand_on[256] = "";   // the row to stand on once the folder is listed (the folder just left)
+  int picked_for = 0;        // the passes (5 ms or more each) the picked row has stayed picked
+  bool opening_shown = false;
+  // a key still down from the list before is not a press
+  bool up_prev = true, down_prev = true, left_prev = true, right_prev = true, enter_prev = true, back_prev = true;
+  bool menu_prev_local = true;
+
+  drive_list_open = true;
+  for (;;) {
+    menu_pad_poll();
+    // a drive that came is opened by this look (its first commands, seconds for one that spins up): on the pass
+    // after the one that put "Opening USB drive..." on the screen
+    if (devices_drive_state() != DEVICES_DRIVE_OPENING || opening_shown)
+      devices_drive_look();
+    int state = devices_drive_state();
+    opening_shown = state == DEVICES_DRIVE_OPENING;
+    if (state != DEVICES_DRIVE_READY) {
+      if (listed)
+        drive_list_free();
+      listed = false;
+      note = devices_drive_status();
+      row_note = NULL;
+      index = 0;
+      details_row = -1;
+    } else {
+      if (devices_drive_epoch() != drive_folder_epoch) {   // not the drive the folder was noted on: its top
+        strcpy(drive_folder, DEVICES_DRIVE_ROOT);
+        drive_folder_epoch = devices_drive_epoch();
+        stand_on[0] = '\0';
+        listed = false;
+      }
+      if (!listed) {
+        note = drive_list_read(drive_folder);
+        if (!note && drive_list_count() == 0)
+          note = "No games and no folders here";
+        listed = true;
+        index = stand_on[0] ? drive_list_find(stand_on) : 0;
+        if (index < 0)
+          index = 0;
+        stand_on[0] = '\0';
+        row_note = NULL;
+        details_row = -1;
+        picked_for = 0;
+      }
+    }
+    int total = note ? 0 : drive_list_count();
+    const drive_row *row = total ? drive_list_row(index) : NULL;
+    // a game that has stayed picked for a sixth of a second: its details (a short read of the drive)
+    if (row && !row->is_dir && details_row != index && ++picked_for >= 32) {
+      row_note = drive_game_entry(&details, row) ? NULL : "This game's path is too long to open";
+      details_row = index;
+    }
+    render_drive_screen(index, note, row_note, (details_row == index && !row_note) ? &details : NULL);
+    plat_wait_until(plat_ticks() + 164);   // 5 ms: the OS's time while a device wants it
+
+    bool up_now = is_up_pressed() || (menu_pad_now & DEVICES_PAD_UP);
+    bool down_now = is_down_pressed() || (menu_pad_now & DEVICES_PAD_DOWN);
+    bool left_now = is_left_pressed() || (menu_pad_now & DEVICES_PAD_LEFT);
+    bool right_now = is_right_pressed() || (menu_pad_now & DEVICES_PAD_RIGHT);
+    bool enter_now = isKeyPressed(KEY_NSPIRE_ENTER) || (menu_pad_now & (DEVICES_PAD_EAST | DEVICES_PAD_START));
+    bool back_now = isKeyPressed(KEY_NSPIRE_ESC) || isKeyPressed(KEY_NSPIRE_HOME) || on_key_pressed() ||
+                    (menu_pad_now & DEVICES_PAD_SOUTH);
+    bool menu_now = isKeyPressed(KEY_NSPIRE_MENU);
+    int was = index;
+
+    if (up_now && !up_prev && index > 0)
+      --index;
+    else if (down_now && !down_prev && index + 1 < total)
+      ++index;
+    else if (left_now && !left_prev) {
+      index -= 10;
+      if (index < 0)
+        index = 0;
+    } else if (right_now && !right_prev) {
+      index += 10;
+      if (index >= total)
+        index = total ? total - 1 : 0;
+    } else if (menu_now && !menu_prev_local) {
+      if (row)
+        snprintf(stand_on, sizeof(stand_on), "%s", row->name);
+      listed = false;
+    } else if (enter_now && !enter_prev) {
+      if (state == DEVICES_DRIVE_ERROR) {
+        devices_drive_retry();   // a drive that could not be opened: once more, without pulling it out
+      } else if (row && row->is_dir) {
+        char next[256];
+        if (drive_path_join(next, sizeof(next), drive_folder, row->name)) {
+          strcpy(drive_folder, next);
+          listed = false;
+        } else {
+          row_note = "This folder's path is too long to open";
+        }
+      } else if (row) {
+        if (details_row != index) {
+          row_note = drive_game_entry(&details, row) ? NULL : "This game's path is too long to open";
+          details_row = index;
+        }
+        if (!row_note) {
+          strncpy(rom_name, details.path, sizeof(rom_name) - 1);
+          rom_name[sizeof(rom_name) - 1] = '\0';
+          selected_rom_entry = details;
+          selected_rom_entry_valid = true;
+          drive_list_free();
+          log_message("ROM selected: %s", rom_name);
+          return 1;
+        }
+      }
+    } else if (back_now && !back_prev) {
+      char left[256];
+      snprintf(left, sizeof(left), "%s", drive_path_name(drive_folder));
+      if (state == DEVICES_DRIVE_READY && drive_path_up(drive_folder)) {
+        snprintf(stand_on, sizeof(stand_on), "%s", left);
+        listed = false;
+      } else {
+        drive_list_free();
+        drive_list_open = false;
+        return 0;
+      }
+    }
+    if (index != was) {
+      picked_for = 0;
+      row_note = NULL;
+    }
+
+    up_prev = up_now;
+    down_prev = down_now;
+    left_prev = left_now;
+    right_prev = right_now;
+    enter_prev = enter_now;
+    back_prev = back_now;
+    menu_prev_local = menu_now;
+  }
+}
+
 // ROM choosing menu — returns 1 if a ROM was chosen, 0 if cancelled
 static int choose_rom_from_browser(void) {
   scan_rom_directory();
+  // back from a game of the USB drive: the drive's list where it was left (the calculator's list behind it)
+  if (drive_list_open && choose_from_drive())
+    return 1;
   if (rom_browser_count == 0) {
     dialog_open();
     show_msgbox("NesNspire", "No ROM Files found");
@@ -1137,6 +1443,8 @@ static int choose_rom_from_browser(void) {
 
   // A key still down from before the list (the one that started the program, the menu's GAMES) is not a press
   int index = 0;
+  if (rom_browser_count > 1 && is_drive_row(&rom_browser_entries[0]))
+    index = 1;   // the first game, with the USB drive's row above it
   bool up_prev = is_up_pressed();
   bool down_prev = is_down_pressed();
   bool left_prev = is_left_pressed();
@@ -1182,6 +1490,12 @@ static int choose_rom_from_browser(void) {
       }
       if (index >= rom_browser_count)
         index = rom_browser_count - 1;
+    } else if (enter_now && !enter_prev && is_drive_row(&rom_browser_entries[index])) {
+      if (choose_from_drive())
+        return 1;
+      // back from the drive's list: the key that left it is still down
+      up_prev = down_prev = left_prev = right_prev = enter_prev = esc_prev = menu_prev_local = true;
+      continue;
     } else if (enter_now && !enter_prev) {
       strncpy(rom_name, rom_browser_entries[index].path, sizeof(rom_name) - 1);
       rom_name[sizeof(rom_name) - 1] = '\0';
@@ -1259,6 +1573,10 @@ static void save_sram(void) {
   devices_write_end();
   log_message(fp ? "SRAM saved" : "Failed to write SRAM file");
 }
+
+// why the last game did not load (rom_source.h's or the core's words), for the box that says it did not
+static const char *rom_load_reason = NULL;
+
 
 // What the device layer asks of the frontend (nes_devices.h)
 static void host_message(const char *text) { say(text); }
@@ -1371,7 +1689,10 @@ int main(int argc, char *argv[]) {
     pacer_init(&pacer, 0);
     // the colours first: the cassette's reset already uses them
     apply_nes_palette(settings.palette ? NtscNesPalette : DefaultNesPalette);
-    if (InfoNES_Load(rom_name) == 0) {
+    devices_drive_game_begin(rom_name);   // (the device layer notes whether the game comes from the USB drive)
+    int load_failed = InfoNES_Load(rom_name);
+    devices_drive_game_end(load_failed == 0);
+    if (load_failed == 0) {
       log_message("ROM loaded");
       apply_settings();
       osd_forget();
@@ -1386,7 +1707,17 @@ int main(int argc, char *argv[]) {
       save_settings_if_changed();
     } else {
       log_message("ROM load failed");
-      InfoNES_MessageBox("Failed to load ROM:\n%s", rom_name);
+      // a game on the USB drive: the drive's own reason when it has one (pulled out meanwhile), and back to the list
+      if (!rom_on_argv && devices_drive_path(rom_name)) {
+        const char *why = devices_drive_load_error();
+        log_message("USB drive: %s", why ? why : devices_drive_status());
+        if (why)
+          InfoNES_MessageBox("%s", why);
+        else
+          InfoNES_MessageBox("Failed to load ROM:\n%s\n%s", rom_name, rom_load_reason ? rom_load_reason : "");
+        continue;
+      }
+      InfoNES_MessageBox("Failed to load ROM:\n%s\n%s", rom_name, rom_load_reason ? rom_load_reason : "");
       rc = 1;
     }
 
@@ -1424,6 +1755,7 @@ int InfoNES_ReadRom(const char *filename) {
   else
     InfoNES_ReadRomImage(NULL, 0);   // nothing of the game before is left
   free(image);
+  rom_load_reason = error;
   if (error) {
     log_message("%s: %s", error, filename);
     return -1;

@@ -25,6 +25,22 @@ Copy the generated nesnspire.tns file over to your calculator, and place your RO
 Alternatively, head on over to [RELEASES](https://github.com/mihkeymouse/NesNspire/releases/) and download the latest build.
 Simply copy over nesnspire.tns to your calculator, and place your ROMS in the same directory as the emulator. Enjoy!
 
+## Games
+A game is a `.nes` file with `.tns` added to its name (`Game.nes.tns`), or the `.zip` it was downloaded in, renamed
+the same way (`Game.zip.tns`): the first `.nes` file in the zip is the game. A zip's battery save and save states
+are its own files (`Game.zip.srm`, `Game.zip.st1.tns` ...), apart from those of an unzipped `Game.nes.tns`
+(`Game.nes.srm`, `Game.nes.st1.tns` ...): to go on with a save after zipping or unzipping a game, rename it.
+Encrypted zips, zip64 zips and zips in several parts are not read.
+
+The games are listed from the folder the program is in.
+
+### USB flash drive
+With a USB flash drive plugged in (through an OTG adapter), the list has a "USB drive" row at the top: Enter opens
+the drive and its folders. A game on the drive keeps the name it has on a PC (`Game.nes`, `Game.zip`); `.tns`
+names are read too. FAT12/16/32 and exFAT drives are read, never written: a drive game's battery save and states go
+beside the program, on the calculator. The drive can be pulled out while a game runs (the game is in memory).
+Folders of more than 4096 files are not listed, and letters outside ASCII show as `?`.
+
 ## Controls
 
 | Calculator Key | NES Button |
@@ -34,17 +50,19 @@ Simply copy over nesnspire.tns to your calculator, and place your ROMS in the sa
 | Shift | B |
 | Enter | Start |
 | Esc | Select |
-| Home / ON | Quit |
+| Home | Quit |
+
+A USB controller, or a Bluetooth one through a USB Bluetooth adapter, plays player 1 together with the keypad;
+a second one plays player 2. Sound plays through a USB audio adapter or USB headphones.
 
 ### Hotkeys
-| Calculator Key | Action |
+| Key | Action |
 |---|---|
-| Doc + 1 | Frameskip − |
-| Doc + 3 | Frameskip + |
-| Menu | Toggle screen edge clipping |
-|  S   | Save State                  |
-|  L   | Load State                  |
-|  P   | Toggle Palette - NTSC or Default|
+| Menu (controller: Home) | The menu: resume, save and load states, settings, quit |
+| S (controller: R1) | Save state into slot 1 |
+| L (controller: L1) | Load the newest state |
+| P | Palette: NTSC or default |
+| Tab (held) | Fast forward |
 
 > [!CAUTION]
 NesNspire is a free, open-source project and is not affiliated with, nor endorsed by, Nintendo. All trademarks are the property of their respective owners.
@@ -74,4 +92,5 @@ This project is still a work-in-progress, as such, expect bugs to popup from tim
 ## Credits
 [Jay Kumogata](https://github.com/jay-kumogata/InfoNES) — original InfoNES emulator   
 The [Ndless team](https://github.com/Ndless-Nspire) - for the fantastic jailbreak and SDK   
+[zlib](https://zlib.net) (Jean-loup Gailly, Mark Adler) - unpacks zipped games   
 My aunt - for gifting me my Nspire.
