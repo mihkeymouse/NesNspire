@@ -27,6 +27,16 @@ int main(void) {
   CHECK_EQ(rom_source_title_len("NesNspire.tns"), 0);
   CHECK_EQ(rom_source_title_len("nes.tns"), 0);
   CHECK_EQ(rom_source_title_len(""), 0);
+  /* A Disk System disk is NAME.fds.tns. */
+  CHECK_EQ(rom_source_title_len("Zelda.fds.tns"), 5);
+  CHECK_EQ(rom_source_title_len("ZELDA.FDS.TNS"), 5);
+  CHECK_EQ(rom_source_title_len("a.nes.fds.tns"), 5);      /* the last ending counts */
+  CHECK_EQ(rom_source_title_len("a.fds.nes.tns"), 5);
+  CHECK_EQ(rom_source_title_len(".fds.tns"), 0);
+  CHECK_EQ(rom_source_title_len("Zelda.fds"), 0);
+  CHECK_EQ(rom_source_title_len("Zelda.fds.srm"), 0);      /* what the game wrote to its disk is not a game */
+  CHECK_EQ(rom_source_title_len("Zelda.fds.st1.tns"), 0);
+  CHECK_EQ(rom_source_title_len("fds.tns"), 0);
   {
     char longname[400];
     memset(longname, 'x', sizeof longname);

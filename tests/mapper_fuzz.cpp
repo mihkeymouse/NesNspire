@@ -71,6 +71,19 @@ int main(int argc, char **argv) {
   NesHeader.byVRomSize = (BYTE)chr;
   NesHeader.byInfo1 = (BYTE)((mapper & 15) << 4) | (rnd() & 0x0b);   // mirroring, SRAM, 4-screen at random
   NesHeader.byInfo2 = (BYTE)(mapper & 0xf0);
+  if (mapper == 20) {
+    // The Disk System is no cartridge: a disk of random bytes with one to four sides, as InfoNES_RomFile.h
+    // hands a .fds file to the core (NES_Disk.h); its hooks are the RAM adapter's registers and the drive
+    int sides = 1 + prg % 4;
+    prg = (2 * sides * 65500 + 0x3fff) / 0x4000 + 1;
+    chr = 0;
+    memcpy(NesHeader.byID, "FDS\x1a", 4);
+    NesHeader.byRomSize = (BYTE)prg;
+    NesHeader.byVRomSize = 0;
+    NesHeader.byInfo1 = 0x40;
+    NesHeader.byInfo2 = 0x10;
+    NesHeader.byReserve[0] = (BYTE)sides;
+  }
   ROM = (BYTE *)malloc(prg * 0x4000);
   for (int i = 0; i < prg * 0x4000; ++i) ROM[i] = (BYTE)rnd();
   if (chr) { VROM = (BYTE *)malloc(chr * 0x2000); for (int i = 0; i < chr * 0x2000; ++i) VROM[i] = (BYTE)rnd(); }

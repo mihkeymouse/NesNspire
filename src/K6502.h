@@ -60,6 +60,12 @@ void K6502_Reset();
 void K6502_Set_Int_Wiring( BYTE byNMI_Wiring, BYTE byIRQ_Wiring );
 void K6502_Step( register WORD wClocks );
 
+// The memory as a program reads and writes it, registers and all, for
+// code that runs in a program's place ( the Disk System's BIOS routines,
+// src/mapper/InfoNES_Mapper_020_Bios.cpp )
+BYTE K6502_BusRead( WORD wAddr );
+void K6502_BusWrite( WORD wAddr, BYTE byData );
+
 // I/O Operation (User definition)
 static inline BYTE K6502_Read( WORD wAddr);
 static inline WORD K6502_ReadW( WORD wAddr );

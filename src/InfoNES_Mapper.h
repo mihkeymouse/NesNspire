@@ -225,6 +225,13 @@ void Map19_Apu( WORD wAddr, BYTE byData );
 BYTE Map19_ReadApu( WORD wAddr );
 void Map19_HSync();
 
+void Map20_Init();
+void Map20_Write( WORD wAddr, BYTE byData );
+void Map20_Apu( WORD wAddr, BYTE byData );
+BYTE Map20_ReadApu( WORD wAddr );
+void Map20_HSync();
+void Map20_VSync();
+
 void Map21_Init();
 void Map21_Write( WORD wAddr, BYTE byData );
 void Map21_HSync();

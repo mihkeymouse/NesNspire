@@ -207,6 +207,26 @@ static void build_rom_title(char *dest, size_t dest_size, const char *file_name)
   }
 }
 
+// A Disk System disk ( a .fds file ) in the list: that it is one, and how many sides it has
+static bool fill_disk_entry(RomBrowserEntry *entry, const char *full_path, const char *file_name) {
+  size_t len = strlen(file_name);
+  uint8_t first[16];
+  if (len < 8 || strcasecmp(file_name + len - 8, ".fds.tns") != 0)
+    return false;
+  int sides = NesDisk_PeekSides(first, rom_source_peek(full_path, first, sizeof(first)));
+  if (sides == 0)
+    return false;
+  entry->valid_header = true;
+  entry->mapper = 20;
+  strcpy(entry->console, "Disk System");
+  strcpy(entry->mirroring, "The game's");
+  if (sides > 0)
+    snprintf(entry->format, sizeof(entry->format), "Disk, %d side%s", sides, sides == 1 ? "" : "s");
+  else
+    strcpy(entry->format, "Disk");
+  return true;
+}
+
 static void fill_rom_browser_entry(RomBrowserEntry *entry, const char *full_path, const char *file_name) {
   memset(entry, 0, sizeof(*entry));
   strncpy(entry->path, full_path, sizeof(entry->path) - 1);
@@ -229,6 +249,9 @@ static void fill_rom_browser_entry(RomBrowserEntry *entry, const char *full_path
     build_related_path(temp_path, sizeof(temp_path), full_path, ext);
     entry->has_state = file_exists(temp_path);
   }
+
+  if (fill_disk_entry(entry, full_path, file_name))
+    return;
 
   struct NesHeader_tag header;
   if (rom_source_peek(full_path, (uint8_t *)&header, sizeof(header)) != sizeof(header) ||

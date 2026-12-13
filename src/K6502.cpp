@@ -299,6 +299,16 @@ NES_HOT_IN( far ) void K6502_AsmWrite( unsigned wAddr, unsigned byData, unsigned
 
 }  /* extern "C" */
 
+BYTE K6502_BusRead( WORD wAddr )
+{
+  return (BYTE)K6502_AsmRead( wAddr, g_wPassedClocks );
+}
+
+void K6502_BusWrite( WORD wAddr, BYTE byData )
+{
+  K6502_AsmWrite( wAddr, byData, g_wPassedClocks );
+}
+
 #else  /* !K6502_ASM */
 
 /* The registers, the mapper: everything that is not RAM or ROM */
@@ -310,6 +320,16 @@ static __attribute__((noinline)) unsigned K6502_ReadFar( unsigned wAddr )
 static __attribute__((noinline)) void K6502_WriteFar( unsigned wAddr, unsigned byData )
 {
   K6502_Write( wAddr, byData );
+}
+
+BYTE K6502_BusRead( WORD wAddr )
+{
+  return (BYTE)K6502_ReadFar( wAddr );
+}
+
+void K6502_BusWrite( WORD wAddr, BYTE byData )
+{
+  K6502_WriteFar( wAddr, byData );
 }
 
 // Clock Op.

@@ -1,0 +1,7 @@
+# The Disk System scenes: name | disk (made by tests/fds/mkdisk.py into build/fds) | first timed frame | last frame | input | harness options
+# The emulator's own BIOS runs them. Input as in tests/scenes.txt; the options are tests/host_main.cpp's
+# ( -A: a side asked for is not put in by itself, -D FRAME:SIDE: it is put in by hand ).
+fds-boot       | boot.fds | 0   | 120 | 0:-
+fds-demo       | demo.fds | 0   | 240 | 0:-
+fds-demo-hand  | demo.fds | 0   | 420 | 0:-       | -A -D 150:1
+fds-demo-anim  | demo.fds | 300 | 600 | 60:T,70:-

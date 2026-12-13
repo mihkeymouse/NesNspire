@@ -11,6 +11,7 @@
 #include "InfoNES_Mapper.h"
 #include "K6502.h"
 #include "NES_State.h"
+#include "NES_Disk.h"
 
 /* 6502 registers ( K6502.cpp ) */
 extern WORD PC;
@@ -294,6 +295,157 @@ static void Unpack( Unpacker *u, void *pData, size_t nBytes )
 }
 
 /*-------------------------------------------------------------------*/
+/*  A Disk System game's disk, as the difference between what it is  */
+/*  now and the .fds file ( NES_Disk.h ): what a game wrote is a few */
+/*  hundred bytes among 65500 a side that did not change, and those  */
+/*  pack to almost nothing. A state has it after everything else; a  */
+/*  file of its own has it for the next time the game is played.     */
+/*-------------------------------------------------------------------*/
+
+static void PackDisk( Packer *p )
+{
+  const BYTE *pbyNow = NesDisk_Data( 0 ), *pbyOrig = NesDisk_Original( 0 );
+  size_t nBytes = (size_t)NesDisk_Sides() * DISK_SIDE_BYTES;
+  BYTE abyDiff[ 256 ];
+
+  for ( size_t nAt = 0; nAt < nBytes; )
+  {
+    size_t n = 0;
+    for ( ; n < sizeof abyDiff && nAt < nBytes; ++n, ++nAt )
+      abyDiff[ n ] = pbyNow[ nAt ] ^ pbyOrig[ nAt ];
+    Pack( p, abyDiff, n );
+  }
+}
+
+static void UnpackDisk( Unpacker *u )
+{
+  BYTE *pbyNow = NesDisk_Data( 0 );
+  const BYTE *pbyOrig = NesDisk_Original( 0 );
+  size_t nBytes = (size_t)NesDisk_Sides() * DISK_SIDE_BYTES;
+  BYTE abyDiff[ 256 ];
+
+  for ( size_t nAt = 0; nAt < nBytes && !u->failed; )
+  {
+    size_t nPart = nBytes - nAt < sizeof abyDiff ? nBytes - nAt : sizeof abyDiff;
+    Unpack( u, abyDiff, nPart );
+    if ( u->failed )
+      break;
+    for ( size_t n = 0; n < nPart; ++n, ++nAt )
+      pbyNow[ nAt ] = pbyOrig[ nAt ] ^ abyDiff[ n ];
+  }
+}
+
+#define DISK_MAGIC    "NESNDISK"
+#define DISK_VERSION  1
+
+struct DiskHeader
+{
+  char magic[ 8 ];
+  uint32_t version;
+  uint32_t sides;
+  uint32_t disk_sum;        // of the .fds file's sides: the changes are this disk's
+  uint32_t packed_bytes;
+  uint32_t packed_sum;
+  uint32_t reserved[ 3 ];
+};
+
+static uint32_t DiskSum()
+{
+  return Sum( 2166136261u, NesDisk_Original( 0 ), (size_t)NesDisk_Sides() * DISK_SIDE_BYTES );
+}
+
+int NesDisk_SaveChanges( const char *pszPath )
+{
+  static Packer packer;
+  DiskHeader header;
+  FILE *fp;
+  size_t nBytes = (size_t)NesDisk_Sides() * DISK_SIDE_BYTES;
+
+  if ( nBytes == 0 )
+    return -1;
+  if ( memcmp( NesDisk_Data( 0 ), NesDisk_Original( 0 ), nBytes ) == 0 )
+  {
+    // As the .fds file: no file of changes
+    remove( pszPath );
+    NesDisk_SetChanged( 0 );
+    return 0;
+  }
+  fp = fopen( pszPath, "wb" );
+  if ( fp == NULL )
+    return -1;
+
+  memset( &header, 0, sizeof header );
+  memset( &packer, 0, sizeof packer );
+  packer.fp = fp;
+  packer.run_byte = -1;
+  packer.sum = 2166136261u;
+  int bOk = fwrite( &header, sizeof header, 1, fp ) == 1;
+  PackDisk( &packer );
+  PackEnd( &packer );
+  bOk = bOk && !packer.failed;
+
+  memcpy( header.magic, DISK_MAGIC, 8 );
+  header.version = DISK_VERSION;
+  header.sides = (uint32_t)NesDisk_Sides();
+  header.disk_sum = DiskSum();
+  header.packed_bytes = packer.bytes;
+  header.packed_sum = packer.sum;
+  bOk = bOk && fseek( fp, 0, SEEK_SET ) == 0 && fwrite( &header, sizeof header, 1, fp ) == 1;
+  if ( fclose( fp ) != 0 )
+    bOk = 0;
+  if ( !bOk )
+  {
+    remove( pszPath );
+    return -1;
+  }
+  NesDisk_SetChanged( 0 );
+  return 0;
+}
+
+int NesDisk_LoadChanges( const char *pszPath )
+{
+  static Unpacker unpacker;
+  static BYTE abyBuf[ 1024 ];
+  DiskHeader header;
+  FILE *fp;
+  int nRet = -1;
+
+  if ( NesDisk_Sides() == 0 || ( fp = fopen( pszPath, "rb" ) ) == NULL )
+    return -1;
+  if ( fread( &header, sizeof header, 1, fp ) == 1 &&
+       memcmp( header.magic, DISK_MAGIC, 8 ) == 0 && header.version == DISK_VERSION &&
+       header.sides == (uint32_t)NesDisk_Sides() && header.disk_sum == DiskSum() )
+  {
+    // Whole? Nothing of the disk is touched before that is known
+    uint32_t dwLeft = header.packed_bytes, dwSum = 2166136261u;
+    while ( dwLeft )
+    {
+      size_t n = dwLeft < sizeof abyBuf ? dwLeft : sizeof abyBuf;
+      if ( fread( abyBuf, 1, n, fp ) != n )
+        break;
+      dwSum = Sum( dwSum, abyBuf, n );
+      dwLeft -= (uint32_t)n;
+    }
+    if ( dwLeft == 0 && dwSum == header.packed_sum && fseek( fp, (long)sizeof header, SEEK_SET ) == 0 )
+    {
+      memset( &unpacker, 0, sizeof unpacker );
+      unpacker.fp = fp;
+      unpacker.left = header.packed_bytes;
+      unpacker.run_byte = -1;
+      UnpackDisk( &unpacker );
+      if ( unpacker.failed )
+        // ( the sum was right and the sizes were not: not a file this wrote )
+        memcpy( NesDisk_Data( 0 ), NesDisk_Original( 0 ), (size_t)NesDisk_Sides() * DISK_SIDE_BYTES );
+      else
+        nRet = 0;
+      NesDisk_SetChanged( 0 );
+    }
+  }
+  fclose( fp );
+  return nRet;
+}
+
+/*-------------------------------------------------------------------*/
 
 #define THUMB_BYTES ( NES_STATE_THUMB_W * NES_STATE_THUMB_H * 2 )
 
@@ -362,6 +514,8 @@ int NesState_Save( const char *pszPath, const uint16_t *pwThumb, uint32_t dwTime
   Pack( &packer, SPRRAM, SPRRAM_SIZE );
   Pack( &packer, APU_Reg, 0x18 );
   Pack( &packer, MapperStateBegin, MapperBytes() );
+  if ( NesDisk_Sides() )
+    PackDisk( &packer );
   PackEnd( &packer );
   bOk = bOk && !packer.failed;
 
@@ -479,6 +633,13 @@ int NesState_Load( const char *pszPath )
   Unpack( &unpacker, SPRRAM, SPRRAM_SIZE );
   Unpack( &unpacker, APU_Reg, 0x18 );
   Unpack( &unpacker, MapperStateBegin, MapperBytes() );
+  if ( NesDisk_Sides() )
+  {
+    // The disk as it was then; whether that is what the file of its
+    // changes has is not known any more
+    UnpackDisk( &unpacker );
+    NesDisk_SetChanged( 1 );
+  }
   fclose( fp );
 
   PC = core.PC; SP = core.SP; F = core.F; A = core.A; X = core.X; Y = core.Y;

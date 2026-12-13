@@ -23,6 +23,9 @@ run cpu_diff    tests/cpu_diff.sh
 run rowcache    tests/rowcache.sh
 run mapper_fuzz tests/mapper_fuzz.sh
 run loader_fuzz tests/loader_fuzz.sh
+run fds_check   tests/fds_check.sh
+run fds_diff    tests/fds_diff.sh
+run fds_fuzz    tests/fds_fuzz.sh
 run menu        tests/menu/run.sh
 run frontend    tests/frontend/run.sh
 [ "${ARM:-0}" = 1 ] && run check_arm tests/check_arm.sh

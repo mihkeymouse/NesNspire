@@ -1,0 +1,4 @@
+fds-boot disk 67ea7c73 side 0 changed 0 frames 120 video 3053fbc5 audio 101c7a05 samples 88200
+fds-demo-anim disk a6c126bb side 1 changed 1 frames 600 video 22b71030 audio 847339bd samples 441000
+fds-demo disk a6c126bb side 1 changed 1 frames 240 video cb68d90b audio fe337645 samples 176400
+fds-demo-hand disk a6c126bb side 1 changed 1 frames 420 video d62fd717 audio 700507a5 samples 308700

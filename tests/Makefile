@@ -37,6 +37,18 @@ build/asan/mapper-fuzz: $(DEPS) tests/mapper_fuzz.cpp
 	@mkdir -p build/asan
 	g++ -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1 -Isrc -Itests -w -o $@ tests/mapper_fuzz.cpp $(CORE)
 
+# The Disk System's BIOS routines against a real BIOS ( tests/fds_diff.sh runs it; tests/fds_diff.cpp says what
+# it compares ). The core is compiled with tests/fds/rw_log.h in front, which lists the writes to registers.
+FDS_DEPS := $(DEPS) $(wildcard tests/fds/*.h)
+build/host/fds-diff: $(FDS_DEPS) tests/fds_diff.cpp
+	@mkdir -p build/host
+	g++ -O2 -g -Isrc -Itests -w -include tests/fds/rw_log.h -o $@ tests/fds_diff.cpp $(CORE)
+
+# Random calls into the BIOS' 8K with the sanitizers ( tests/fds_fuzz.sh runs it )
+build/asan/fds-fuzz: $(FDS_DEPS) tests/fds_fuzz.cpp
+	@mkdir -p build/asan
+	g++ -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1 -Isrc -Itests -w -include tests/fds/rw_log.h -o $@ tests/fds_fuzz.cpp $(CORE)
+
 # The ARM harness has the calculator's CPU core, src/K6502_arm.S ( -DK6502_ASM ); nes-arm-c is the same with the
 # C++ core of src/K6502.cpp, to compare the two
 build/speed/nes-arm: CPU := -DK6502_ASM src/K6502_arm.S

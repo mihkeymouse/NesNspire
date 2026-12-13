@@ -21,6 +21,8 @@
 #include "../src/NES_Video.h"
 #include "../src/NES_State.h"
 #include "../src/InfoNES_RomFile.h"
+#include "../src/NES_Disk.h"
+#include "../src/K6502.h"
 
 #ifndef HOST_NO_PALETTE
 WORD NesPalette[64] = {
@@ -295,6 +297,48 @@ static void write_ppm(const char *path) {
   fclose(fp);
 }
 
+// Disk System games (.fds). The emulator's own BIOS runs them.
+//   -D FRAME:SIDE   at that frame put that side of the disk in (0: the first; -1: take the disk out); up to 16
+//   -A              a game's request for another side does not put it in by itself
+//   -C FILE         the disk's save file: what the game wrote to the disk before is taken from it at the start
+//                   (if it is there and this disk's), and what it has written is put there at the end
+//   -W FILE         at the end, the disk as the game left it to a file (its sides, no header)
+//   -B FILE         a real BIOS' 8K to run in the place of the emulator's own (tests/fds_diff.sh compares the two;
+//                   such a file is not in the repository)
+static int disk_frame[16], disk_side[16], disk_events, disk_no_auto;
+static long pad_fixed = -1;   // for tests: the two pads' buttons (the second one's times 256), whatever the frame
+static const char *disk_out, *disk_changes, *disk_bios;
+
+static int fds_reference_bios(void) {
+  if (!disk_bios || !NesDisk_Sides()) return 0;
+  FILE *fp = fopen(disk_bios, "rb");
+  if (!fp || fread(NesDisk_Bios(), 1, 0x2000, fp) != 0x2000) { fprintf(stderr, "-B: %s is not a BIOS' 8K\n", disk_bios); return -1; }
+  fclose(fp);
+  K6502_Reset();   // from the vector that is there now
+  return 0;
+}
+
+static void fds_frame(int frame) {
+  for (int i = 0; i < disk_events; ++i)
+    if (disk_frame[i] == frame) NesDisk_Insert(disk_side[i]);
+}
+
+static void fds_end(void) {
+  unsigned at = 0, calls = NesDisk_UnknownCalls(&at);
+  if (!rom_path || !NesDisk_Sides()) return;   // (a test that has this file as its harness has no rom_path)
+  if (calls) fprintf(stderr, "fds: %u calls to BIOS addresses that are no routine, the last at $%04X\n", calls, at);
+  if (NesDisk_BootError()) fprintf(stderr, "fds: the disk did not start: error $%02X\n", NesDisk_BootError());
+  uint32_t h = 2166136261u;
+  const BYTE *disk = NesDisk_Data(0);
+  for (size_t i = 0; i < (size_t)NesDisk_Sides() * DISK_SIDE_BYTES; ++i) h = (h ^ disk[i]) * 16777619u;
+  printf("disk %08x side %d changed %d\n", (unsigned)h, NesDisk_Side(), NesDisk_Changed());
+  if (disk_changes && NesDisk_Changed() && NesDisk_SaveChanges(disk_changes) != 0) fprintf(stderr, "fds: the save file was not written\n");
+  if (disk_out) {
+    FILE *fp = fopen(disk_out, "wb");
+    if (fp) { fwrite(disk, 1, (size_t)NesDisk_Sides() * DISK_SIDE_BYTES, fp); fclose(fp); }
+  }
+}
+
 int main(int argc, char **argv) {
   int skip = 0, sound = 0;
   for (int i = 1; i < argc; ++i) {
@@ -316,12 +360,20 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-I") && i + 1 < argc) input_from = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-E")) hash_each = 1;
     else if (!strcmp(argv[i], "-T")) test_rom = 1;
+    else if (!strcmp(argv[i], "-D") && i + 1 < argc && disk_events < 16) { disk_frame[disk_events] = atoi(argv[++i]); disk_side[disk_events++] = atoi(strchr(argv[i], ':') + 1); }
+    else if (!strcmp(argv[i], "-A")) disk_no_auto = 1;
+    else if (!strcmp(argv[i], "-W") && i + 1 < argc) disk_out = argv[++i];
+    else if (!strcmp(argv[i], "-C") && i + 1 < argc) disk_changes = argv[++i];
+    else if (!strcmp(argv[i], "-B") && i + 1 < argc) disk_bios = argv[++i];
     else rom_path = argv[i];
   }
   if (!rom_path) { fprintf(stderr, "usage: nes-host ROM [-f frames] [-i input] [-p out.ppm] [-e every] [-w out.raw] [-s] [-k skip] [-m frame] [-r seed]\n"); return 2; }
   if (wav_path) wav_fp = fopen(wav_path, "wb");
   APU_Mute = sound ? 0 : 1;
   if (InfoNES_Load(rom_path) != 0) { fprintf(stderr, "load failed: %s\n", rom_path); return 1; }
+  if (fds_reference_bios() != 0) return 1;
+  if (disk_changes) NesDisk_LoadChanges(disk_changes);
+  if (disk_no_auto) NesDisk_AutoSide(0);
   FrameSkip = (WORD)skip;
   InfoNES_Main();
   if (ppm_path) write_ppm(ppm_path);
@@ -346,6 +398,7 @@ int InfoNES_ReadRom(const char *filename) {
 }
 
 void InfoNES_ReleaseRom() {
+  fds_end();
   free(ROM); ROM = NULL;
   free(VROM); VROM = NULL;
 }
@@ -373,6 +426,8 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   *pad1 = frame_no >= input_from ? held : 0;
   *pad2 = 0;
   *system = 0;
+  if (pad_fixed >= 0) { *pad1 = (DWORD)(pad_fixed & 0xff); *pad2 = (DWORD)(pad_fixed >> 8); }
+  fds_frame(frame_no);
   if (frame_no == save_frame && NesState_Save(save_path, NULL, 0) != 0) { fprintf(stderr, "state: save failed\n"); exit(4); }
   if (frame_no == load_frame && NesState_Load(load_path) != 0) { fprintf(stderr, "state: load failed\n"); exit(4); }
   if (frame_no == hash_from) { video_hash = audio_hash = 2166136261u; audio_samples = 0; }

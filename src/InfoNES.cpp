@@ -40,6 +40,7 @@
 #include "InfoNES_Mapper.h"
 #include "InfoNES_pAPU.h"
 #include "K6502.h"
+#include "NES_Disk.h"
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -532,7 +533,8 @@ int InfoNES_Reset()
       break;
   }
 
-  if ( MapperTable[ nIdx ].nMapperNo == -1 )
+  // ( 20 is the Disk System: a .fds file's, not a cartridge's )
+  if ( MapperTable[ nIdx ].nMapperNo == -1 || ( MapperNo == 20 && NesDisk_Sides() == 0 ) )
   {
     // Non support mapper
     InfoNES_MessageBox( "Mapper #%d is unsupported.\n", MapperNo );

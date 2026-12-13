@@ -10,8 +10,8 @@
  * again of pictures) and its header and trainer. */
 #define ROM_IMAGE_MAX (8u * 1024 * 1024 + 1024)
 
-/* What a game's image is called: the file's name ends in one of these and ".tns". */
-static const char *const game_ends[] = { ".nes" };
+/* What a game's image is called: the file's name ends in one of these and ".tns" ( .fds: a Disk System disk ). */
+static const char *const game_ends[] = { ".nes", ".fds" };
 #define GAME_ENDS (sizeof game_ends / sizeof game_ends[0])
 
 /* ---- A file's bytes, wherever the file lies (the calculator's own file system today). Everything below reads

@@ -1,7 +1,7 @@
 /*===================================================================*/
 /*                                                                   */
-/*  InfoNES_RomFile.h : taking a .nes file in, for the frontends'    */
-/*                      InfoNES_ReadRom()                            */
+/*  InfoNES_RomFile.h : taking a .nes or .fds file in, for the       */
+/*                      frontends' InfoNES_ReadRom()                 */
 /*                                                                   */
 /*===================================================================*/
 
@@ -12,11 +12,58 @@
 #include <stdlib.h>
 #include <string.h>
 #include "InfoNES.h"
+#include "NES_Disk.h"
+
+/*
+ *  Takes a .fds file's contents in: a Disk System disk, with or without
+ *  the 16 bytes "FDS\x1a" + number of sides before its sides of 65500
+ *  bytes. NesHeader and ROM become what NES_Disk.h describes; the BIOS'
+ *  8K are left empty for the mapper to fill.
+ */
+__attribute__(( unused )) static const char *InfoNES_ReadDiskImage( const BYTE *pbyImage, size_t nSize )
+{
+  size_t nSides = 0, nHave, nRom;
+
+  if ( memcmp( pbyImage, "FDS\x1a", 4 ) == 0 )
+  {
+    if ( nSize < 16 )
+      return "Disk image is cut short";
+    nSides = pbyImage[ 4 ];
+    pbyImage += 16;
+    nSize -= 16;
+  }
+  nHave = nSize / DISK_SIDE_BYTES;
+  if ( nSides == 0 )
+    nSides = nHave;
+  if ( nHave == 0 || nSides > nHave )
+    return "Disk image is cut short";
+  if ( nSides > DISK_MAX_SIDES )
+    return "Disk image has too many sides";
+  if ( memcmp( pbyImage, "\x01*NINTENDO-HVC*", 15 ) != 0 )
+    return "Not a Disk System disk";
+
+  nRom = ( 2 * nSides * DISK_SIDE_BYTES + 0x3fff ) / 0x4000 + 1;
+  ROM = (BYTE *)calloc( nRom, 0x4000 );
+  if ( !ROM )
+    return "Not enough memory for the disk";
+  memcpy( ROM, pbyImage, nSides * DISK_SIDE_BYTES );
+  memcpy( ROM + nSides * DISK_SIDE_BYTES, pbyImage, nSides * DISK_SIDE_BYTES );
+
+  memcpy( NesHeader.byID, "FDS\x1a", 4 );
+  NesHeader.byRomSize = (BYTE)nRom;
+  NesHeader.byInfo1 = 0x40;     /* mapper 20 */
+  NesHeader.byInfo2 = 0x10;
+  NesHeader.byReserve[ 0 ] = (BYTE)nSides;
+  return NULL;
+}
 
 /*
  *  Takes a .nes file's contents ( all of the file, in memory ) into
  *  NesHeader, SRAM ( cleared; the trainer, if there is one, at 0x1000 ),
  *  ROM and VROM, which are copies: the image is the caller's to free.
+ *
+ *  A Disk System disk ( .fds ) is taken in by InfoNES_ReadDiskImage()
+ *  above, with the same return values.
  *
  *  Return values
  *     0    : Normally
@@ -34,6 +81,12 @@ __attribute__(( unused )) static const char *InfoNES_ReadRomImage( const BYTE *p
   free( VROM ); VROM = NULL;
   memset( SRAM, 0, SRAM_SIZE );
   memset( &NesHeader, 0, sizeof NesHeader );
+
+  /* A disk: by its first bytes, with the .fds header or without */
+  if ( pbyImage != NULL &&
+       ( ( nSize >= 4 && memcmp( pbyImage, "FDS\x1a", 4 ) == 0 ) ||
+         ( nSize >= 15 && memcmp( pbyImage, "\x01*NINTENDO-HVC*", 15 ) == 0 ) ) )
+    return InfoNES_ReadDiskImage( pbyImage, nSize );
 
   if ( pbyImage == NULL || nSize < sizeof NesHeader || memcmp( pbyImage, "NES\x1a", 4 ) != 0 )
     pszError = "Not a .nes file";
