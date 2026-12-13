@@ -226,6 +226,18 @@ check "RESET GAME asks; keep playing (picked first) goes back to the tile" \
 check "RESET GAME; reset" "shot question_reset_picked dialog:1;result RESET;$D" \
     "${GAME[@]}" menu "$S down down right enter right shot:question_reset_picked enter"
 
+# ---- a Disk System game: DISK is the first tile (the side in the drive); enter puts the next side in, after the
+# last none, then the first again. The other tiles are one place on.
+check "DISK: side A, enter: side B, enter: no disk, enter: side A again" \
+    "shot settings_disk Settings:0;host disk 1;shot settings_disk_b Settings:0;host disk -1;shot settings_disk_out Settings:0;host disk 0;at Settings:0;result RESUME;$D" \
+    "${GAME[@]}" --disk 2:0 menu "$S shot:settings_disk enter shot:settings_disk_b enter shot:settings_disk_out enter ? esc esc"
+check "DISK on four sides (two disks): disk 2 side A after disk 1 side B" \
+    "host disk 2;shot settings_disk_2a Settings:0;host disk 3;host disk -1;result RESUME;$D" \
+    "${GAME[@]}" --disk 4:1 menu "$S enter shot:settings_disk_2a enter enter esc esc"
+check "DISK on one side; VOLUME is the second tile, ABOUT the tenth" \
+    "host disk -1;at Settings:1;host changed 15,2,0,0,0,0;at Settings:9;at About:0;result RESUME;settings 15,2,0,0,0,0;" \
+    "${GAME[@]}" --disk 1:0 menu "$S enter right ? enter right enter left left ? enter ? esc esc esc"
+
 # ---- names that don't fit
 check "a game's name too long for the band is cut" "shot saves_long_title saves:0;result RESUME;$D" \
     "${GAME[@]}" --title "Kirby's Adventure and a Subtitle Much Too Long for One Line of the Band" menu "shot:saves_long_title esc"

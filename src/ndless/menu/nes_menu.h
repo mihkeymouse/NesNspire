@@ -78,6 +78,10 @@ typedef struct {
   const char *(*keys_status)(void);                                /* optional: the KEYS tile's help line ("Controller 1: Xbox 360 pad") */
   const char *(*sound_status)(void);                               /* optional: the Volume tile's help line ("USB audio connected: 48000 Hz"); NULL or returning NULL: "Needs a USB sound adapter" */
   int fast_screen;                                                 /* 1: the calculator has the fast screen: Settings gets a Screen mode tile */
+  /* optional, a Disk System game's: Settings gets a Disk tile first (the side in the drive; enter puts the next in) */
+  int disk_sides;                                                  /* the disk's sides; 0: not a disk game, no tile */
+  int  (*disk_side)(void);                                         /* the side in the drive, from 0; -1: none */
+  void (*disk_insert)(int side);                                   /* puts that side in; -1 takes the disk out */
 } nes_menu_host;
 enum { NES_MENU_RESUME, NES_MENU_LOADED, NES_MENU_GAMES, NES_MENU_RESET, NES_MENU_QUIT };
 int nes_menu_run(const nes_menu_host *host);

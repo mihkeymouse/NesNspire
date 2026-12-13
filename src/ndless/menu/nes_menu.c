@@ -436,14 +436,15 @@ static int saves_key(int a)
  * four): enter puts the value between < >, left / right change it (stopping at the ends), enter keeps it, esc
  * puts it back. A tile that only opens something is its name alone. */
 
-enum { SET_VOLUME, SET_SCREEN, SET_FRAMESKIP, SET_FPS, SET_PALETTE, SET_EDGES, SET_KEYS, SET_RESET, SET_ABOUT,
-       SET_BLUETOOTH, SET_MODE, SETS };
-/* (the Bluetooth tile only with a host that has Bluetooth, the Screen mode tile only on a calculator with the
- * fast screen: nine tiles without either, three rows. A tile's place among those shown is not its number:
- * set_at gives the number.) */
+enum { SET_DISK, SET_VOLUME, SET_SCREEN, SET_FRAMESKIP, SET_FPS, SET_PALETTE, SET_EDGES, SET_KEYS, SET_RESET,
+       SET_ABOUT, SET_BLUETOOTH, SET_MODE, SETS };
+/* (the Disk tile only for a Disk System game, the Bluetooth tile only with a host that has Bluetooth, the Screen
+ * mode tile only on a calculator with the fast screen: nine tiles without any, three rows. A tile's place among
+ * those shown is not its number: set_at gives the number.) */
 static int set_shown(int i)
 {
-  return i == SET_BLUETOOTH ? host && host->bluetooth != NULL : i == SET_MODE ? host && host->fast_screen : 1;
+  return i == SET_DISK ? host && host->disk_sides > 0 && host->disk_side && host->disk_insert :
+         i == SET_BLUETOOTH ? host && host->bluetooth != NULL : i == SET_MODE ? host && host->fast_screen : 1;
 }
 static int set_count(void)
 {
@@ -468,7 +469,7 @@ static const struct
   const char *name;
   uint8_t values;         /* how many values it has; 0: it opens something */
 } sets[SETS] = {
-  { "Volume", 21 }, { "Screen size", 3 }, { "Frameskip", 5 }, { "FPS counter", 2 }, { "Palette", 2 },
+  { "Disk", 0 }, { "Volume", 21 }, { "Screen size", 3 }, { "Frameskip", 5 }, { "FPS counter", 2 }, { "Palette", 2 },
   { "Edges", 2 }, { "Keys", 0 }, { "Reset game", 0 }, { "About", 0 }, { "Bluetooth", 0 }, { "Screen mode", 2 },
 };
 
@@ -493,6 +494,18 @@ static uint8_t *set_value(int i)
 
 static const char *bt_summary(void);
 
+/* The Disk tile's value: the side in the drive, "Side A" or "Side B"; a game on more than two sides (more than one
+ * disk, two sides each) "Disk 2 side A"; "No disk" when the drive is empty. */
+static void disk_text(int side, char *out, size_t size)
+{
+  if (side < 0)
+    snprintf(out, size, "No disk");
+  else if (host->disk_sides <= 2)
+    snprintf(out, size, "Side %c", 'A' + side);
+  else
+    snprintf(out, size, "Disk %d side %c", side / 2 + 1, 'A' + side % 2);
+}
+
 static void set_text(int i, char *out, size_t size)
 {
   static const char *const screen[3] = { "Original", "Fit", "Stretch" };
@@ -502,6 +515,8 @@ static void set_text(int i, char *out, size_t size)
   out[0] = 0;
   if (i == SET_BLUETOOTH)
     snprintf(out, size, "%s", bt_summary());   /* (it opens its page, and says how things stand) */
+  if (i == SET_DISK)
+    disk_text(host->disk_side(), out, size);
   if (!p)
     return;
   if (v >= sets[i].values)
@@ -543,6 +558,7 @@ static const char *set_help(int i)
     case SET_EDGES: return v ? "Hides the top and bottom 8 lines, as a TV did." : "All 240 lines, the top and bottom 8 too.";
     case SET_KEYS: return host && host->keys_status ? host->keys_status() : NULL;
     case SET_RESET: return "Starts the game again from its first screen.";
+    case SET_DISK: return "Enter: next side. Auto when the game asks.";
     case SET_BLUETOOTH: return "Controllers and headphones by a USB dongle.";
     case SET_MODE: return v ? "The picture as the menu is drawn. Slower." : "The screen's 8-bit mode. Faster.";
     default: return NULL;
@@ -997,7 +1013,20 @@ static int settings_key(int a)
       break;
 
     case A_SELECT:
-      if (set_at(set_picked) == SET_KEYS)
+      if (set_at(set_picked) == SET_DISK)
+      {
+        /* the next side, after the last none (for a game that waits for the disk to be taken out), then the
+         * first again */
+        char text[24];
+        int side = host->disk_side(), next = side < 0 ? 0 : side + 1 < host->disk_sides ? side + 1 : -1;
+        host->disk_insert(next);
+        disk_text(next, text, sizeof(text));
+        if (next < 0)
+          snprintf(status, sizeof(status), "The disk is out.");
+        else
+          snprintf(status, sizeof(status), "%s is in.", text);
+      }
+      else if (set_at(set_picked) == SET_KEYS)
         keys_page();
       else if (set_at(set_picked) == SET_ABOUT)
         about_page();

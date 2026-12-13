@@ -15,6 +15,7 @@
  *           --fail save|load|delete   the host's call fails
  *           --held KEY           KEY is down when the menu opens, and for the first 12 frames
  *           --set v,s,f,c,p,e    the settings the menu starts with (else the defaults)
+ *           --disk N:S           a Disk System game on N sides, side S in the drive (from 0; -1: none)
  *
  * SCRIPT: words separated by spaces. A key's name (up down left right enter esc menu s d del shift) is a tap:
  * down for 2 frames, up for 3. KEY*N: held for N frames. +KEY: down from here on, under the keys that follow;
@@ -296,6 +297,20 @@ static void host_settings_changed(const nes_settings *s)
   settings_print("host changed", s);
 }
 
+/* the drive of a disk game (--disk) */
+static int disk_sides, disk_in = -1;
+
+static int host_disk_side(void)
+{
+  return disk_in;
+}
+
+static void host_disk_insert(int side)
+{
+  printf("host disk %d\n", side);
+  disk_in = side;
+}
+
 /* ---- the three runs ---- */
 
 static const char *const results[] = { "RESUME", "LOADED", "GAMES", "RESET", "QUIT" };
@@ -317,6 +332,9 @@ static int run_menu(const char *title, const char *script, int held)
   host.slot_load = host_slot_load;
   host.slot_delete = host_slot_delete;
   host.settings_changed = host_settings_changed;
+  host.disk_sides = disk_sides;
+  host.disk_side = host_disk_side;
+  host.disk_insert = host_disk_insert;
   nes_menu_credits(credits, 3);
   script_read(script, held);
   r = nes_menu_run(&host);
@@ -488,6 +506,8 @@ int main(int argc, char **argv)
       fail_load |= !strcmp(what, "load");
       fail_delete |= !strcmp(what, "delete");
     }
+    else if (!strcmp(argv[i], "--disk") && i + 1 < argc)
+      sscanf(argv[++i], "%d:%d", &disk_sides, &disk_in);
     else if (!strcmp(argv[i], "--set") && i + 1 < argc)
     {
       int v[6] = { 0 };
