@@ -25,6 +25,14 @@ uint32_t plat_ticks(void);
 void     plat_wait_until(uint32_t tick);
 int      plat_timer_runs(void);
 uint32_t plat_time(void);            /* seconds since 1970 */
+/* For the device layer (dev/dev_host.c): the timer as the OS had it (its raised interrupt cleared), once: after it
+ * the ticks move only by waiting; the timer's kind and words as a line for the logs; six words of its block
+ * (read only); the real-time clock's seconds; any key, the touchpad or On down right now. */
+void     plat_timer_hand_back(void);
+void     plat_timer_text(char *text, unsigned size);
+void     plat_timer_words(uint32_t w[6]);
+uint32_t plat_rtc_seconds(void);
+int      plat_keys_raw(void);
 uint32_t plat_cpu_mhz(void);         /* from the clock registers; 0 if not known */
 
 /* ---- the keys: sampled by plat_poll, numbered 1 + the bit over the four keypad words at 0x900E0010 (the CX

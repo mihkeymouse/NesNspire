@@ -107,6 +107,25 @@ int ui_tiles_place(const u8 *flags, int count, int cols, u8 *row, u8 *col, u8 *s
  * flags[i] the tiles' UI_TILE_* (count of them, in cols columns). */
 int ui_tile_step(const u8 *flags, int count, int cols, int picked, int dx, int dy);
 
+/* ---- Settings > Bluetooth: a list (gpSP's page as a list alone): the switch, Search, PAIRED and its devices,
+ * FOUND and its devices; a name at the left (one too long scrolls while picked), what it is or does at the right;
+ * the band: what is going on, else the picked line's keys ---- */
+struct ui_bt_line
+{
+  char name[52];
+  char value[28];
+  u8 heading;             /* a section's name: never picked */
+};
+struct ui_bt_view
+{
+  struct ui_bt_line lines[UI_LINES];
+  int count, picked;
+  const char *band;             /* what is going on, or NULL */
+  const char *const *keys;      /* the picked line's keys, pairs, NULL-ended */
+  unsigned picked_ms;
+};
+void ui_bt_draw(const struct ui_bt_view *v);
+
 /* ---- Settings > About: a label's worth each ---- */
 #define UI_ABOUT_LINES UI_LINES
 void ui_about_draw(const char *(*lines)[2], int count);

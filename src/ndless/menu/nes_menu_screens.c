@@ -351,6 +351,26 @@ void ui_settings_draw(const struct ui_settings_view *v)
   ui_present();
 }
 
+/* ---- Settings > Bluetooth ---- */
+
+void ui_bt_draw(const struct ui_bt_view *v)
+{
+  int i, n = 0;
+
+  ui_begin();
+  ui_menu_scrolls = 0;
+  ui_fill(UI_BG);
+  ui_header_from("Settings", "Bluetooth", NULL);
+  for (i = 0; i < v->count && i < UI_LINES; i++)
+    ui_menu_scrolls |= ui_list_line(LINE_Y(i), v->lines[i].name, v->lines[i].value, i == v->picked,
+                                    v->lines[i].heading, v->picked_ms);
+  while (v->keys && v->keys[2 * n])
+    n++;
+  ui_band(v->band ? v->band : "", v->keys, v->band && v->band[0] ? 0 : n);
+  snprintf(ui_shown, sizeof(ui_shown), "Bluetooth:%d", v->picked);
+  ui_present();
+}
+
 /* ---- Settings > About ---- */
 
 /* a label's worth each: what it is, which build, whose it is, who to thank. (The second column ten characters

@@ -22,8 +22,38 @@ typedef struct {
   uint8_t fps_counter;   /* 0 off, 1 on */
   uint8_t palette;       /* 0 default, 1 NTSC */
   uint8_t hide_edges;    /* 0 shown, 1 hidden */
-  uint8_t reserved[10];
+  uint8_t bluetooth;     /* 0 off, 1 on (the Bluetooth page's switch) */
+  uint8_t reserved[9];
 } nes_settings;
+
+/* Bluetooth, for Settings > Bluetooth (gpSP's page: its nspire_bluetooth.h, said again here so that the menu needs
+ * nothing of the device layer): what is paired and what a search heard, and what the page can ask. */
+enum { NES_BT_FOUND, NES_BT_PAIRING, NES_BT_PAIRED, NES_BT_CONNECTING, NES_BT_CONNECTED };
+typedef struct nes_bt_device {
+  char name[48];          /* "" until its name is heard (the address shows) */
+  char address[18];       /* "5C:F3:70:9A:21:0B" */
+  char what[12];          /* "Controller", "Headphones", "Phone"..., "" when nothing says */
+  uint8_t state;          /* NES_BT_*: FOUND is not paired */
+  uint8_t usable;         /* a controller or headphones (the others are listed after them) */
+  uint8_t weak;           /* its signal is weak (said beside it) */
+  int8_t rssi;            /* dBm, 0 not known: the stronger first */
+  uint8_t reconnecting;   /* the last headphones are being reconnected in the background */
+} nes_bt_device;
+typedef struct nes_bt_ops {
+  int (*present)(void);                           /* 1: a dongle is in */
+  int (*on)(void);
+  void (*set_on)(int on);
+  int (*searching)(void);
+  void (*search)(int start);                      /* 1 the player's, 2 the page's own again, 3 as it opens; 0 stop */
+  int (*devices)(nes_bt_device *out, int max);    /* everything paired or heard, any order */
+  int (*pair)(const char *address);
+  int (*connect)(const char *address, int on);    /* a paired one: connect (1) or disconnect (0) */
+  int (*forget)(const char *address);
+  const char *(*status)(void);                    /* what it is doing now ("Pairing Pro Controller..."), or NULL */
+  int (*stop)(const char *address);               /* a pairing or a connect under way */
+  const char *(*why_not)(const char *address);    /* why this one can't be connected here, or NULL */
+  int (*switching)(void);                         /* 1 asked on and still starting, 2 asked off and stopping */
+} nes_bt_ops;
 void nes_settings_defaults(nes_settings *s);          /* volume 14, stretch, auto, off, default, shown */
 /* settings kept inside the program file (the selfstore scheme, its own marker "NESNSETS"); 0 = ok */
 int  nes_settings_load(const char *program_path, nes_settings *s);
@@ -43,6 +73,9 @@ typedef struct {
   int  (*slot_load)(int slot);                                     /* 0 ok */
   int  (*slot_delete)(int slot);                                   /* 0 ok */
   void (*settings_changed)(const nes_settings *s);                 /* called on every change, to apply it live */
+  const nes_bt_ops *bluetooth;                                     /* optional: Settings gets a Bluetooth tile and its page; NULL: neither */
+  const char *(*keys_status)(void);                                /* optional: the KEYS tile's help line ("Controller 1: Xbox 360 pad") */
+  const char *(*sound_status)(void);                               /* optional: the Volume tile's help line ("USB audio connected: 48000 Hz"); NULL or returning NULL: "Needs a USB sound adapter" */
 } nes_menu_host;
 enum { NES_MENU_RESUME, NES_MENU_LOADED, NES_MENU_GAMES, NES_MENU_RESET, NES_MENU_QUIT };
 int nes_menu_run(const nes_menu_host *host);

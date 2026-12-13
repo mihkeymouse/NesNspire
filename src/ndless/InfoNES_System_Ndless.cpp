@@ -15,6 +15,7 @@
 #include "../NES_Video.h"
 #include "../NES_State.h"
 #include "nes_platform.h"
+#include "nes_devices.h"
 #include "menu/nes_menu.h"
 #include "menu/menu_port.h"
 extern "C" {
@@ -125,14 +126,17 @@ static void log_message(const char *fmt, ...) {
     log_fp = fopen(log_path, "a");
     if (!log_fp)
       return;
-    setvbuf(log_fp, NULL, _IOLBF, 0);
+    setvbuf(log_fp, NULL, _IOFBF, 4096);
   }
   va_list args;
   va_start(args, fmt);
   vfprintf(log_fp, fmt, args);
   va_end(args);
   fputc('\n', log_fp);
-  fflush(log_fp);
+  // written now unless a USB device streams or is being set up (no file write then: nes_devices.h); those lines
+  // stay in the stream's buffer until a later line finds the port quiet, or the exit
+  if (devices_write_quiet())
+    fflush(log_fp);
 }
 
 // Extract the directory part from argv[0]
@@ -602,6 +606,8 @@ static void apply_settings(void) {
   PPU_UpDown_Clip = settings.hide_edges ? 1 : 0;
   // 0 auto, 1 off, 2..4: one picture in 2..4
   pacer.manual = settings.frameskip > 4 ? 0 : settings.frameskip;
+  devices_sound_volume(settings.volume);
+  devices_bluetooth_set(settings.bluetooth);
   ++frame_look;
 }
 
@@ -701,7 +707,10 @@ void InfoNES_LoadFrame() {
   if (!game_frame)
     return;
   draw_osd();
+  // (around the flip: two of the points where the OS's tick is taken as it comes while a USB device wants it)
+  devices_os_point(DEVICES_OSP_PRESENT);
   plat_frame_present();
+  devices_os_point(DEVICES_OSP_FLIP);
   game_frame = NULL;
   frame_drawn = true;
   if (capturing) {
@@ -713,7 +722,26 @@ void InfoNES_LoadFrame() {
 // The menu's port (menu/menu_port.h)
 uint16_t *menu_port_screen(void) { return screen_buf; }
 void menu_port_present(void) { plat_present_screen(screen_buf); }
-void menu_port_poll(void) { plat_poll(); }
+// A controller in the menus and the list (either player's): the D-pad or the left stick moves, the right face
+// button (the NES's A) or Start accepts, the bottom one (B) goes back, Home leaves the menu: gpSP's way
+static uint32_t menu_pad_now, menu_pad_old;
+static const uint32_t menu_pad[MK_COUNT] = {
+  DEVICES_PAD_UP, DEVICES_PAD_DOWN, DEVICES_PAD_LEFT, DEVICES_PAD_RIGHT, DEVICES_PAD_EAST | DEVICES_PAD_START,
+  DEVICES_PAD_SOUTH, DEVICES_PAD_HOME, 0, 0, 0, 0,
+};
+
+static void menu_pad_poll(void) {
+  devices_poll(0);
+  devices_menu_tick();
+  menu_pad_old = menu_pad_now;
+  menu_pad_now = devices_pad(0) | devices_pad(1);
+}
+
+void menu_port_poll(void) {
+  plat_poll();
+  // the USB side of a menu's key read: the drivers' polls, the port's come-up (it may give the OS its time)
+  menu_pad_poll();
+}
 uint32_t menu_port_ticks(void) { return plat_ticks(); }
 void menu_port_wait_until(uint32_t tick) { plat_wait_until(tick); }
 uint32_t menu_port_time(void) { return plat_time(); }
@@ -729,13 +757,13 @@ int menu_port_down(int key) {
   if (key < 0 || key >= MK_COUNT) return 0;
   for (int i = 0; i < 3; ++i)
     if (menu_keys[key][i] && plat_key_down(menu_keys[key][i])) return 1;
-  return 0;
+  return (menu_pad_now & menu_pad[key]) != 0;
 }
 int menu_port_pressed(int key) {
   if (key < 0 || key >= MK_COUNT) return 0;
   for (int i = 0; i < 3; ++i)
     if (menu_keys[key][i] && plat_key_pressed(menu_keys[key][i])) return 1;
-  return 0;
+  return (menu_pad_now & ~menu_pad_old & menu_pad[key]) != 0;
 }
 
 // The menu's host: the states
@@ -759,7 +787,10 @@ static int host_slot_info(int slot, nes_slot_info *out) {
 static int host_slot_save(int slot, const uint16_t *thumb) {
   char path[280], text[32];
   state_path(slot, path, sizeof(path));
-  if (NesState_Save(path, thumb, plat_time()) != 0) {
+  devices_write_begin("a save state");
+  int failed = NesState_Save(path, thumb, plat_time()) != 0;
+  devices_write_end();
+  if (failed) {
     log_message("State save failed: %s", path);
     return -1;
   }
@@ -771,7 +802,12 @@ static int host_slot_save(int slot, const uint16_t *thumb) {
 static int host_slot_load(int slot) {
   char path[280], text[32];
   state_path(slot, path, sizeof(path));
-  if (NesState_Load(path) != 0) {
+  // (a read, but as long an OS call as a write: the sound's queue is served through it the same way)
+  devices_write_begin("a save state");
+  int failed = NesState_Load(path) != 0;
+  devices_write_end();
+  devices_sound_restart();
+  if (failed) {
     log_message("State load failed: %s", path);
     return -1;
   }
@@ -783,7 +819,10 @@ static int host_slot_load(int slot) {
 static int host_slot_delete(int slot) {
   char path[280];
   state_path(slot, path, sizeof(path));
-  return remove(path) == 0 ? 0 : -1;
+  devices_write_begin("a save state");
+  int gone = remove(path) == 0;
+  devices_write_end();
+  return gone ? 0 : -1;
 }
 
 static void host_settings_changed(const nes_settings *s) {
@@ -794,7 +833,10 @@ static void host_settings_changed(const nes_settings *s) {
 
 static void save_settings_if_changed(void) {
   if (settings_dirty && program_path[0]) {
-    if (nes_settings_save(program_path, &settings) != 0)
+    devices_write_begin("the settings");
+    int failed = nes_settings_save(program_path, &settings) != 0;
+    devices_write_end();
+    if (failed)
       log_message("Settings not saved");
     settings_dirty = false;
   }
@@ -804,7 +846,11 @@ static void save_settings_if_changed(void) {
 static bool run_menu(void) {
   nes_menu_host host;
   bool leave = false;
+  devices_pause();   // the game stands still: its sound stops (the adapter plays silence)
   memset(&host, 0, sizeof(host));
+  host.sound_status = devices_sound_status;
+  host.keys_status = devices_pad_status;
+  host.bluetooth = devices_bluetooth();
   host.title = selected_rom_entry_valid ? selected_rom_entry.title : rom_name;
   host.version = NESNSPIRE_VERSION;
   host.picture = picture;
@@ -819,6 +865,7 @@ static bool run_menu(void) {
     case NES_MENU_RESET:
       InfoNES_Reset();
       apply_settings();
+      devices_sound_restart();
       break;
     case NES_MENU_GAMES:
       back_to_list = true;
@@ -862,12 +909,40 @@ static void quick_load(void) {
     say("That save can't be loaded");
 }
 
+// A controller's buttons as a NES pad's (bit 7 right, 6 left, 5 down, 4 up, 3 Start, 2 Select, 1 B, 0 A). By the
+// buttons' places: the bottom and the left face buttons are B, the right and the top ones A (a NES pad's B is
+// left of its A). Left with right, or up with down (a stick against the D-pad), is neither: a NES pad can't.
+static DWORD nes_pad_of(uint32_t b) {
+  DWORD v = 0;
+  if (b & DEVICES_PAD_RIGHT) v |= 1 << 7;
+  if (b & DEVICES_PAD_LEFT)  v |= 1 << 6;
+  if (b & DEVICES_PAD_DOWN)  v |= 1 << 5;
+  if (b & DEVICES_PAD_UP)    v |= 1 << 4;
+  if (b & DEVICES_PAD_START)  v |= 1 << 3;
+  if (b & DEVICES_PAD_SELECT) v |= 1 << 2;
+  if (b & (DEVICES_PAD_SOUTH | DEVICES_PAD_WEST)) v |= 1 << 1;
+  if (b & (DEVICES_PAD_EAST | DEVICES_PAD_NORTH)) v |= 1 << 0;
+  if ((v & 0xC0) == 0xC0) v &= ~(DWORD)0xC0;
+  if ((v & 0x30) == 0x30) v &= ~(DWORD)0x30;
+  return v;
+}
+
 // Once a frame, at the vertical blank: the keys, what was asked for, and the wait for the frame's time
 void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
+  static uint32_t pads_old;
   DWORD pad1_val = 0, system_val = 0;
   bool leave = false;
 
+  // the frame's sound (InfoNES_SoundOutput put it into the mixer's ring just before) on to the USB adapter;
+  // every frame, sound or not
+  devices_frame_end();
   plat_poll();
+  devices_poll(1);
+  // the controllers: player 1's with the keypad, player 2's alone. On either: Home is the menu key, L1 loads the
+  // newest state, R1 saves into slot 1 (a controller without Home: the calculator's menu key)
+  uint32_t pad_p1 = devices_pad(0), pad_p2 = devices_pad(1), pads = pad_p1 | pad_p2, pads_new = pads & ~pads_old;
+  pads_old = pads;
+  bool pad_menu = (pads_new & DEVICES_PAD_HOME) != 0;
 
   // the picture that was asked for is there
   if (captured) {
@@ -879,15 +954,20 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
     else if (what == WANT_SAVE)
       quick_save();
     plat_poll();
+    devices_poll(0);
+    // (a button still down from the menu is not a press in the game)
+    pad_p1 = devices_pad(0);
+    pad_p2 = devices_pad(1);
+    pads_old = pad_p1 | pad_p2;
     pacer_resync(&pacer, plat_ticks());
   } else if (want == WANT_NOTHING) {
-    if (plat_key_pressed(PK_MENU)) {
+    if (plat_key_pressed(PK_MENU) || pad_menu) {
       want = WANT_MENU;
       capturing = true;
-    } else if (plat_key_pressed(PK_S)) {
+    } else if (plat_key_pressed(PK_S) || (pads_new & DEVICES_PAD_R1)) {
       want = WANT_SAVE;
       capturing = true;
-    } else if (plat_key_pressed(PK_L)) {
+    } else if (plat_key_pressed(PK_L) || (pads_new & DEVICES_PAD_L1)) {
       quick_load();
       pacer_resync(&pacer, plat_ticks());
     } else if (plat_key_pressed(PK_P)) {
@@ -913,6 +993,7 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   if (plat_key_down(PK_ESC))   pad1_val |= (1 << 2);   // Select
   if (plat_key_down(PK_SHIFT)) pad1_val |= (1 << 1);   // B
   if (plat_key_down(PK_CTRL))  pad1_val |= (1 << 0);   // A
+  pad1_val |= nes_pad_of(pad_p1);
 
   if (plat_key_down(PK_HOME))
     leave = true;
@@ -921,15 +1002,26 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
     quit_requested = true;
   }
 
+  // USB: the drivers' messages, the port's care, and the sound's start or stop for the frame to come (0: the game
+  // is being left; 2: fast forward, where the sound goes on at the game's speed: the layer's own handling). The
+  // sound chip's samples are made only while an output takes them; switched here, between two frames.
+  devices_frame(leave ? 0 : fast_forward ? 2 : 1);
+  APU_Mute = devices_sound_wanted() ? 0 : 1;
+  pacer.sound = devices_sound_playing();
+
   // the frame's time, and whether the next one is drawn
   uint32_t target = pacer_frame(&pacer, frame_drawn ? 1 : 0, plat_ticks());
   frame_drawn = false;
+  // a USB device's time in the OS first (nothing with none plugged in), then the wait, which sleeps in the OS
+  // while a device wants it and spins as before otherwise
+  devices_os_time(target, fast_forward ? 0 : 1);
   plat_wait_until(target);
+  devices_os_point(DEVICES_OSP_START);
   FrameSkip = 1;
   FrameCnt = (pacer_draw_next(&pacer) || capturing) ? 0 : 1;
 
   *pad1   = pad1_val;
-  *pad2   = 0;
+  *pad2   = nes_pad_of(pad_p2);
   *system = system_val;
 }
 
@@ -965,13 +1057,26 @@ static int is_down_pressed(void);
 static int is_left_pressed(void);
 static int is_right_pressed(void);
 
+// An OS dialog (show_msgbox): the LCD as the OS has it, and the OS's keypad interrupt, which the device layer
+// keeps off while the program runs, back for as long as the box is up
+static void dialog_open(void) {
+  devices_pause();
+  plat_suspend();
+  devices_os_dialog(1);
+}
+
+static void dialog_close(void) {
+  devices_os_dialog(0);
+  plat_resume();
+}
+
 // ROM choosing menu — returns 1 if a ROM was chosen, 0 if cancelled
 static int choose_rom_from_browser(void) {
   scan_rom_directory();
   if (rom_browser_count == 0) {
-    plat_suspend();
+    dialog_open();
     show_msgbox("NesNspire", "No ROM Files found");
-    plat_resume();
+    dialog_close();
     return 0; 
   }
 
@@ -987,12 +1092,16 @@ static int choose_rom_from_browser(void) {
 
   while (1) {
     render_rom_browser_screen(index);
+    // the USB side of the list's key read (a sound adapter or a controller plugged in here is set up here); a
+    // controller moves through the list and starts a game (it doesn't leave the program: the calculator's esc)
+    menu_pad_poll();
+    plat_wait_until(plat_ticks() + 164);   // 5 ms: the OS's time while a device wants it
 
-    bool up_now = is_up_pressed();
-    bool down_now = is_down_pressed();
-    bool left_now = is_left_pressed();
-    bool right_now = is_right_pressed();
-    bool enter_now = isKeyPressed(KEY_NSPIRE_ENTER);
+    bool up_now = is_up_pressed() || (menu_pad_now & DEVICES_PAD_UP);
+    bool down_now = is_down_pressed() || (menu_pad_now & DEVICES_PAD_DOWN);
+    bool left_now = is_left_pressed() || (menu_pad_now & DEVICES_PAD_LEFT);
+    bool right_now = is_right_pressed() || (menu_pad_now & DEVICES_PAD_RIGHT);
+    bool enter_now = isKeyPressed(KEY_NSPIRE_ENTER) || (menu_pad_now & (DEVICES_PAD_EAST | DEVICES_PAD_START));
     bool esc_now = isKeyPressed(KEY_NSPIRE_ESC) || isKeyPressed(KEY_NSPIRE_HOME) || on_key_pressed();
     bool menu_now = isKeyPressed(KEY_NSPIRE_MENU);
 
@@ -1011,9 +1120,9 @@ static int choose_rom_from_browser(void) {
     } else if (menu_now && !menu_prev_local) {
       scan_rom_directory();
       if (rom_browser_count == 0) {
-        plat_suspend();
+        dialog_open();
         show_msgbox("NESNspire", "No ROM Files found");
-        plat_resume();
+        dialog_close();
         return 0;
       }
       if (index >= rom_browser_count)
@@ -1042,11 +1151,11 @@ static int choose_rom_from_browser(void) {
 
 // OS dialogs need the LCD back as the OS has it
 static void suspend_lcd_for_ui(void) {
-  plat_suspend();
+  dialog_open();
 }
 
 static void resume_lcd_after_ui(void) {
-  plat_resume();
+  dialog_close();
   plat_present_screen(screen_buf);
 }
 
@@ -1086,21 +1195,30 @@ static void load_sram(void) {
 
 static void save_sram(void) {
   if (!ROM_SRAM) return;
+  devices_write_begin("the game's save");
   FILE *fp = fopen(save_name, "wb");
-  if (!fp) {
-    log_message("Failed to write SRAM file");
-    return;
+  if (fp) {
+    fwrite(SRAM, 1, SRAM_SIZE, fp);
+    fclose(fp);
   }
-  fwrite(SRAM, 1, SRAM_SIZE, fp);
-  fclose(fp);
-  log_message("SRAM saved");
+  devices_write_end();
+  log_message(fp ? "SRAM saved" : "Failed to write SRAM file");
 }
+
+// What the device layer asks of the frontend (nes_devices.h)
+static void host_message(const char *text) { say(text); }
+static void host_timing_reset(void) { pacer_resync(&pacer, plat_ticks()); }
+static void host_save_now(void) { save_sram(); }
+static void host_screen_back(void) { plat_shutdown(); }
 
 int main(int argc, char *argv[]) {
   int rc = 0;
 
   assert_ndless_rev(2004);
   enable_relative_paths(argv);
+  // before anything else of ours: the OS's keypad interrupt off until the exit, the hand-back registered to run
+  // last of all (the device layer: nes_devices.h)
+  devices_first();
 
   build_program_dir((argc > 0) ? argv[0] : ".");
   build_log_path();
@@ -1121,7 +1239,9 @@ int main(int argc, char *argv[]) {
 
   if (!plat_init()) {
     log_message("LCD init failed");
+    devices_os_dialog(1);
     show_msgbox("NesNspire", "LCD init failed");
+    devices_os_dialog(0);
     return 1;
   }
   log_message("Screen: %s; timer %s; CPU %u MHz", plat_output_name(), plat_timer_runs() ? "runs" : "does not run",
@@ -1129,6 +1249,20 @@ int main(int argc, char *argv[]) {
 
   memset(screen_buf, 0, sizeof(screen_buf));
   plat_present_screen(screen_buf);
+
+  // USB sound: the drivers are registered with the OS from here to devices_quit
+  static struct devices_host dev_host_calls;
+  dev_host_calls.folder = program_dir;
+  dev_host_calls.version = NESNSPIRE_VERSION;
+  dev_host_calls.message = host_message;
+  dev_host_calls.timing_reset = host_timing_reset;
+  dev_host_calls.save_now = host_save_now;
+  dev_host_calls.screen_back = host_screen_back;
+  devices_bluetooth_set(settings.bluetooth);   // (off: Bluetooth doesn't start with the other USB drivers)
+  const char *last_run = devices_start(&dev_host_calls);
+  if (last_run)
+    log_message("USB: %s", last_run);
+  devices_sound_volume(settings.volume);
 
   bool rom_on_argv = (argc >= 2);
   for (;;) {
@@ -1157,8 +1291,8 @@ int main(int argc, char *argv[]) {
     game_frame     = NULL;
     frame_drawn    = false;
 
-    // The sound chip is emulated but has nowhere to play (no speaker; USB sound is not in yet): its
-    // registers are kept, its samples are not made
+    // The sound chip's samples are made only while an output takes them (a USB sound adapter: nes_devices.h);
+    // until then its registers are kept and nothing else. InfoNES_PadState switches it between two frames.
     APU_Mute = 1;
 
     build_save_path(rom_name);
@@ -1186,6 +1320,7 @@ int main(int argc, char *argv[]) {
       //Main Hoon Na!
       InfoNES_Main();
 
+      devices_pause();
       save_sram();
       save_settings_if_changed();
     } else {
@@ -1198,6 +1333,10 @@ int main(int argc, char *argv[]) {
       break;
   }
 
+  // every file of the game is written: the USB drivers stopped (bounded; a stop that doesn't end restarts the
+  // calculator rather than leave code the OS can still call), then the screen back; main's return runs the
+  // layer's exit handlers, the hand-back of the timer and the OS's keypad last
+  devices_quit();
   plat_shutdown();
   log_message("Shutdown rc=%d", rc);
   if (log_fp) {
@@ -1245,12 +1384,18 @@ void *InfoNES_MemorySet(void *dest, int c, int count)            { memset(dest, 
 void InfoNES_DebugPrint(char *message) { (void)message; }
 void InfoNES_Wait() {}
 
-// Like I said, no speaker on the nspire
+// No speaker on the nspire: a USB sound adapter (nes_devices.h). A frame's samples of the five channels go into
+// the device layer's mixer ring, which resamples them to the adapter's rate at the frame's end (devices_frame_end).
+// Called only while APU_Mute is 0.
 void InfoNES_SoundInit(void) {}
-int  InfoNES_SoundOpen(int s, int r) { log_message("SoundOpen %d %d (stubbed)", s, r); return 0; }
+int  InfoNES_SoundOpen(int s, int r) {
+  log_message("SoundOpen %d %d", s, r);
+  devices_sound_open(s);
+  return 0;
+}
 void InfoNES_SoundClose(void) {}
 void InfoNES_SoundOutput(int s, BYTE *w1, BYTE *w2, BYTE *w3, BYTE *w4, BYTE *w5) {
-  (void)s; (void)w1; (void)w2; (void)w3; (void)w4; (void)w5;
+  devices_sound_samples(s, w1, w2, w3, w4, w5);
 }
 
 void InfoNES_MessageBox(char *message, ...) {
