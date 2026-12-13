@@ -228,6 +228,23 @@ void Map26_Init();
 void Map26_Write( WORD wAddr, BYTE byData );
 void Map26_HSync();
 
+void Map28_Init();
+void Map28_Write( WORD wAddr, BYTE byData );
+void Map28_Apu( WORD wAddr, BYTE byData );
+void Map28_Sync();
+void Map28_Prg16K( int nSlot, DWORD dwBank );
+void Map28_Cram8K( DWORD dwBank );
+
+void Map29_Init();
+void Map29_Write( WORD wAddr, BYTE byData );
+
+void Map30_Init();
+void Map30_Write( WORD wAddr, BYTE byData );
+
+void Map31_Init();
+void Map31_Apu( WORD wAddr, BYTE byData );
+void Map31_Set_Bank( int nSlot, BYTE byBank );
+
 void Map32_Init();
 void Map32_Write( WORD wAddr, BYTE byData );
 
@@ -477,6 +494,9 @@ void Map109_Set_PPU_Banks();
 
 void Map110_Init();
 void Map110_Apu( WORD wAddr, BYTE byData );
+
+void Map111_Init();
+void Map111_Apu( WORD wAddr, BYTE byData );
 
 void Map112_Init();
 void Map112_Write( WORD wAddr, BYTE byData );
