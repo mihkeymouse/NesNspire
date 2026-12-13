@@ -177,8 +177,26 @@ BYTE *ChrCache;
 DWORD ChrCacheSize;
 static BYTE *pbyPrevBank[ 8 ];
 
+/* Whole sets of pattern banks under a key ( InfoNES_UseChrSet ) */
+static struct
+{
+  DWORD adwKey[ 3 ];
+  int bValid;
+  BYTE *apbyPpu[ 8 ];
+  BYTE *apbyChr[ 8 ];
+} ChrSets[ 2 ];
+
 /* Update flag for ChrBuf */
 BYTE ChrBufUpdate;
+
+/* Pattern RAM, developed: a page ( 1K, 64 tiles ) of the cartridge's or the
+   PPU's own pattern RAM keeps its pixels here for as long as no other page
+   needs the place ( the place is the page's address / 1K, modulo the number
+   of places: the pages of one RAM never share one unless it has more ).
+   Switching such a page into a bank is then a change of pointer, and a
+   write to it develops the tile written to, not the page. */
+struct ChrRamPage_tag ChrRamPage[ CHR_RAM_PAGES ];
+static BYTE ChrRamPix[ CHR_RAM_PAGES ][ 64 * 64 ] __attribute__((aligned(8)));
 
 /* The PPU's palette in the frontend's pixels ( NesPalette's ): what a
    line's pixels index. [ PIX_BLACK ] is black. */
@@ -458,6 +476,8 @@ int InfoNES_Reset()
 
   // Reset update flag of ChrBuf
   ChrBufUpdate = 0xff;
+  InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
+  ChrSets[ 0 ].bValid = ChrSets[ 1 ].bValid = 0;
   for ( nIdx = 0; nIdx < 8; ++nIdx )
   {
     pbyPrevBank[ nIdx ] = NULL;
@@ -606,6 +626,11 @@ void InfoNES_Mirroring( int nType )
  *        5 : Special for Mapper #233
  */
 
+  // A cartridge with its own RAM for four name tables has them wired:
+  // nothing the mapper's mirroring register says changes that
+  if ( ROM_FourScr )
+    nType = 4;
+
   PPUBANK[ NAME_TABLE0 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 0 ] * 0x400 ];
   PPUBANK[ NAME_TABLE1 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 1 ] * 0x400 ];
   PPUBANK[ NAME_TABLE2 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 2 ] * 0x400 ];
@@ -683,9 +708,8 @@ void InfoNES_Cycle()
       if ( ( PPU_R1 & R1_SHOW_SP ) && ( PPU_R1 & R1_SHOW_SCR ) )
         PPU_R2 |= R2_HIT_SP;
 
-      // NMI is required if there is necessity
-      if ( ( PPU_R0 & R0_NMI_SP ) && ( PPU_R1 & R1_SHOW_SP ) )
-        NMI_REQ;
+      // ( No NMI here: $2000 bit 6 is the PPU's master/slave pin switch,
+      //   not "NMI on sprite #0 hit". The PPU has no such interrupt. )
 
       // Execute instructions
       PPU_SliceClock = nStep;
@@ -980,7 +1004,7 @@ static const uint32_t AttrWord[ 4 ] = { 0x00000000, 0x04040404, 0x08080808, 0x0c
      16-31  sprite
      PIX_BLACK  black ( a clipped column or line, the screen switched off ) */
 #define LINE_PAD 8
-static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
+static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 + 16 ] __attribute__((aligned(8)));
 
 /* A line is drawn into the one the line before was not: the frontend may
    keep a line's pixels until the one after the next is drawn */
@@ -989,7 +1013,12 @@ static BYTE LineBufs[ 2 ][ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
 /* The line's sprites before they go over the background: 0 where there
    is none, else colour (bits 0-3) and 0x80 for one in front of the
    background. Kept all zero between lines. */
-static BYTE SprBuf[ NES_DISP_WIDTH + 8 ];
+/* The line's sprite pixels before they go over the background: all 0
+   between lines. Used from the offset the line has in a word, so that a
+   pixel of the line and its sprite pixel are at the same place in a word;
+   in blocks of 8 from there ( SPR_BLOCKS of them hold any sprite ). */
+#define SPR_BLOCKS 34
+static BYTE SprBuf[ SPR_BLOCKS * 8 ] __attribute__((aligned(8)));
 
 /* The sprites on each scanline, a bit a sprite ( sprite 0: bit 0 of
    [ 0 ] ). Made again from SPRRAM when it or the sprites' height has
@@ -1171,7 +1200,9 @@ void InfoNES_DrawLine()
     /*-------------------------------------------------------------------*/
     if ( !( PPU_R1 & R1_CLIP_BG ) )
     {
-      InfoNES_MemorySet( pLine, PIX_BLACK, 8 );
+      // ( the line starts at an even address )
+      ( (uint16_t *)pLine )[ 0 ] = ( (uint16_t *)pLine )[ 1 ] = ( (uint16_t *)pLine )[ 2 ] = ( (uint16_t *)pLine )[ 3 ] =
+        PIX_BLACK | ( PIX_BLACK << 8 );
     }
 
     /*-------------------------------------------------------------------*/
@@ -1194,9 +1225,13 @@ void InfoNES_DrawLine()
   if ( PPU_R1 & R1_SHOW_SP )
   {
     int nSprCnt = 0;
-    int nMinX = NES_DISP_WIDTH;
-    int nMaxX = 0;
     int nHeight = PPU_SP_Height;
+
+    // The line from a word boundary, the sprite buffer to match, and the
+    // blocks of 8 pixels from there that a sprite is in
+    const unsigned nLineOff = (unsigned)( (uintptr_t)pLine & 7 );
+    BYTE *const pSprBase = SprBuf + nLineOff;
+    uint32_t dwBlocksLo = 0, dwBlocksHi = 0;
     int nScanline = PPU_Scanline;
 
     // Reset Scanline Sprite Count
@@ -1256,10 +1291,21 @@ void InfoNES_DrawLine()
       nAttr ^= SPR_ATTR_PRI;
       BYTE bySprCol = ( nAttr & ( SPR_ATTR_COLOR | SPR_ATTR_PRI ) ) << 2;
       int nX = pSPRRAM[ SPR_X ];
-      BYTE *pSpr = &SprBuf[ nX ];
+      BYTE *pSpr = pSprBase + nX;
 
-      if ( nX < nMinX ) nMinX = nX;
-      if ( nX > nMaxX ) nMaxX = nX;
+      // Its block, and the next unless it starts on one
+      {
+        const unsigned nAt = nX + nLineOff;
+        const unsigned nBlock = nAt >> 3;
+        const uint32_t dwTwo = ( nAt & 7 ) ? 3 : 1;
+        if ( nBlock < 32 )
+        {
+          dwBlocksLo |= dwTwo << nBlock;
+          if ( nBlock == 31 ) dwBlocksHi |= dwTwo >> 1;
+        }
+        else
+          dwBlocksHi |= dwTwo << ( nBlock - 32 );
+      }
 
       if ( nAttr & SPR_ATTR_H_FLIP )
       {
@@ -1287,20 +1333,43 @@ void InfoNES_DrawLine()
       }
     }
 
-    // Rendering sprite: over the pixels the line's sprites cover
+    // Rendering sprite: the blocks with sprites in them over the line, four
+    // pixels at a time. A sprite pixel ( never 0 in its low two bits ) goes
+    // over the background if it is in front ( bit 7 ) or the background's
+    // pixel is colour 0; it becomes palette entry 16 + its low four bits.
+    // The sprite buffer is cleared on the way.
     if ( nSprCnt )
     {
-      int nEnd = nMaxX + 8;
-      if ( nEnd > NES_DISP_WIDTH ) nEnd = NES_DISP_WIDTH;
-      for ( int nX = nMinX; nX < nEnd; ++nX )
+      PIXWORD *const pLineWords = (PIXWORD *)( pLine - nLineOff );
+      PIXWORD *const pSprWords = (PIXWORD *)SprBuf;
+      uint32_t dwBlocks = dwBlocksLo;
+      int nBase = 0;
+
+      for ( ;; )
       {
-        int nSprData = SprBuf[ nX ];
-        if ( nSprData && ( ( nSprData & 0x80 ) || !( pLine[ nX ] & 3 ) ) )
+        while ( dwBlocks )
         {
-          pLine[ nX ] = ( nSprData & 0xf ) | 0x10;
+          const int nWord = ( nBase + __builtin_ctz( dwBlocks ) ) << 1;
+          dwBlocks &= dwBlocks - 1;
+          for ( int nIdx = nWord; nIdx < nWord + 2; ++nIdx )
+          {
+            const uint32_t dwSpr = pSprWords[ nIdx ];
+            if ( dwSpr )
+            {
+              const uint32_t dwBg = pLineWords[ nIdx ];
+              const uint32_t dwTake = ( ( dwSpr | ( dwSpr >> 1 ) ) & 0x01010101 ) &
+                                      ( ( dwSpr >> 7 ) | ~( dwBg | ( dwBg >> 1 ) ) );
+              const uint32_t dwMask = ( dwTake << 8 ) - dwTake;   // 0xff in the bytes taken
+              pLineWords[ nIdx ] = ( dwBg & ~dwMask ) | ( ( ( dwSpr & 0x0f0f0f0f ) | 0x10101010 ) & dwMask );
+              pSprWords[ nIdx ] = 0;
+            }
+          }
         }
+        if ( nBase || !dwBlocksHi )
+          break;
+        dwBlocks = dwBlocksHi & 3;
+        nBase = 32;
       }
-      InfoNES_MemorySet( &SprBuf[ nMinX ], 0, nMaxX + 8 - nMinX );
     }
 
     /*-------------------------------------------------------------------*/
@@ -1308,7 +1377,9 @@ void InfoNES_DrawLine()
     /*-------------------------------------------------------------------*/
     if ( !( PPU_R1 & R1_CLIP_SP ) )
     {
-      InfoNES_MemorySet( pLine, PIX_BLACK, 8 );
+      // ( the line starts at an even address )
+      ( (uint16_t *)pLine )[ 0 ] = ( (uint16_t *)pLine )[ 1 ] = ( (uint16_t *)pLine )[ 2 ] = ( (uint16_t *)pLine )[ 3 ] =
+        PIX_BLACK | ( PIX_BLACK << 8 );
     }
 
     if ( nSprCnt >= 8 )
@@ -1330,6 +1401,10 @@ void InfoNES_GetSprHitY()
  * Get a position of scanline hits sprite #0
  *
  */
+
+  // No hit, unless a row of the sprite has a pixel ( a sprite #0 with
+  // an empty tile kept the scanline of the frame before )
+  SpriteJustHit = SCAN_UNKNOWN_START + 1;
 
   if ( ( SPRRAM[ SPR_Y ] + 1 <= SCAN_UNKNOWN_START ) && ( SPRRAM[SPR_Y] > 0 ) )
   {
@@ -1375,27 +1450,61 @@ void InfoNES_GetSprHitY()
 /*===================================================================*/
 
 /* One 1 KB bank of pattern data ( 64 tiles ) as a byte a pixel */
+/* One tile: 16 bytes of pattern data into 64 pixels */
+static inline void InfoNES_DecodeTile( const BYTE *pbySrc, BYTE *pbyDst )
+{
+  for ( int nY = 0; nY < 8; ++nY )
+  {
+    const BYTE *pbyBGData = pbySrc + nY;
+    BYTE byData1 = ( ( pbyBGData[ 0 ] >> 1 ) & 0x55 ) | ( pbyBGData[ 8 ] & 0xAA );
+    BYTE byData2 = ( pbyBGData[ 0 ] & 0x55 ) | ( ( pbyBGData[ 8 ] << 1 ) & 0xAA );
+
+    pbyDst[ 0 ] = ( byData1 >> 6 ) & 3;
+    pbyDst[ 1 ] = ( byData2 >> 6 ) & 3;
+    pbyDst[ 2 ] = ( byData1 >> 4 ) & 3;
+    pbyDst[ 3 ] = ( byData2 >> 4 ) & 3;
+    pbyDst[ 4 ] = ( byData1 >> 2 ) & 3;
+    pbyDst[ 5 ] = ( byData2 >> 2 ) & 3;
+    pbyDst[ 6 ] = byData1 & 3;
+    pbyDst[ 7 ] = byData2 & 3;
+    pbyDst += 8;
+  }
+}
+
+/* A 1K bank: its 64 tiles */
 static void InfoNES_DecodeChr( const BYTE *pbySrc, BYTE *pbyDst )
 {
   for ( int nIdx = 0; nIdx < 64; ++nIdx )
-  {
-    for ( int nY = 0; nY < 8; ++nY )
-    {
-      const BYTE *pbyBGData = pbySrc + ( nIdx << 4 ) + nY;
-      BYTE byData1 = ( ( pbyBGData[ 0 ] >> 1 ) & 0x55 ) | ( pbyBGData[ 8 ] & 0xAA );
-      BYTE byData2 = ( pbyBGData[ 0 ] & 0x55 ) | ( ( pbyBGData[ 8 ] << 1 ) & 0xAA );
+    InfoNES_DecodeTile( pbySrc + ( nIdx << 4 ), pbyDst + ( nIdx << 6 ) );
+}
 
-      pbyDst[ 0 ] = ( byData1 >> 6 ) & 3;
-      pbyDst[ 1 ] = ( byData2 >> 6 ) & 3;
-      pbyDst[ 2 ] = ( byData1 >> 4 ) & 3;
-      pbyDst[ 3 ] = ( byData2 >> 4 ) & 3;
-      pbyDst[ 4 ] = ( byData1 >> 2 ) & 3;
-      pbyDst[ 5 ] = ( byData2 >> 2 ) & 3;
-      pbyDst[ 6 ] = byData1 & 3;
-      pbyDst[ 7 ] = byData2 & 3;
-      pbyDst += 8;
+/* A page of pattern RAM in its place: all of it if the place held another
+   page, else the tiles that were written to. Returns its pixels. */
+static BYTE *InfoNES_ChrRamPage( BYTE *pbySrc )
+{
+  const unsigned uPlace = CHR_RAM_PLACE( pbySrc );
+  struct ChrRamPage_tag *pPage = &ChrRamPage[ uPlace ];
+  BYTE *pbyDst = ChrRamPix[ uPlace ];
+
+  if ( pPage->pbySrc != pbySrc )
+  {
+    pPage->pbySrc = pbySrc;
+    pPage->dwDirty[ 0 ] = pPage->dwDirty[ 1 ] = 0;
+    InfoNES_DecodeChr( pbySrc, pbyDst );
+    return pbyDst;
+  }
+  for ( int nHalf = 0; nHalf < 2; ++nHalf )
+  {
+    DWORD dwBits = pPage->dwDirty[ nHalf ];
+    pPage->dwDirty[ nHalf ] = 0;
+    while ( dwBits )
+    {
+      int nIdx = ( nHalf << 5 ) + __builtin_ctz( dwBits );
+      dwBits &= dwBits - 1;
+      InfoNES_DecodeTile( pbySrc + ( nIdx << 4 ), pbyDst + ( nIdx << 6 ) );
     }
   }
+  return pbyDst;
 }
 
 /* The whole VROM developed once, when the cassette is loaded: a bank
@@ -1413,6 +1522,8 @@ void InfoNES_SetupChrCache()
     ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
   }
   ChrBufUpdate = 0xff;
+  InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
+  ChrSets[ 0 ].bValid = ChrSets[ 1 ].bValid = 0;
 
   if ( VROM == NULL || NesHeader.byVRomSize == 0 )
     return;
@@ -1445,14 +1556,10 @@ void InfoNES_SetupChr()
     BYTE *pbyBank = PPUBANK[ nBank ];
     int bDirty = ( uUpdate >> nBank ) & 1;
 
-    if ( pbyPrevBank[ nBank ] == pbyBank && !bDirty )
+    // Nothing to do for a bank that is the one it was, unless pattern
+    // memory was written to ( a written page may be in other banks too )
+    if ( pbyPrevBank[ nBank ] == pbyBank && !uUpdate )
       continue;  // Next bank
-
-    /*-------------------------------------------------------------------*/
-    /*  An address is different from the last time                       */
-    /*    or                                                             */
-    /*  An update flag is being set                                      */
-    /*-------------------------------------------------------------------*/
 
     // Keep this address
     pbyPrevBank[ nBank ] = pbyBank;
@@ -1467,13 +1574,66 @@ void InfoNES_SetupChr()
     }
     else
     {
-      ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
-      InfoNES_DecodeChr( pbyBank, ChrBuf + ( nBank << 12 ) );
+      // Pattern RAM ( or VROM without the memory to develop it all )
+      ChrBank[ nBank ] = InfoNES_ChrRamPage( pbyBank );
     }
   }
 
   // Reset update flag
   ChrBufUpdate = 0;
+}
+
+/*===================================================================*/
+/*                                                                   */
+/*  InfoNES_UseChrSet(), InfoNES_KeepChrSet() : whole sets of        */
+/*                                    pattern banks under a key      */
+/*                                                                   */
+/*===================================================================*/
+
+/* For a mapper that switches all eight pattern banks in mid-screen ( MMC5:
+   one set for the background, one for the sprites, on every scanline ).
+   A set is kept only when all of it is developed VROM, whose pixels stay
+   where they are for as long as the cassette is in. */
+
+int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey )
+{
+/*
+ *  The banks from set nSet, if it was kept under this key
+ *
+ *  Return values
+ *    1 : PPUBANK[ 0-7 ] and their pixels are the set's
+ *    0 : Not kept ( or pattern memory was written to ): the caller sets
+ *        the banks, calls InfoNES_SetupChr() and then InfoNES_KeepChrSet()
+ */
+  if ( !ChrSets[ nSet ].bValid || ChrBufUpdate ||
+       ChrSets[ nSet ].adwKey[ 0 ] != pdwKey[ 0 ] || ChrSets[ nSet ].adwKey[ 1 ] != pdwKey[ 1 ] ||
+       ChrSets[ nSet ].adwKey[ 2 ] != pdwKey[ 2 ] )
+    return 0;
+
+  for ( int nBank = 0; nBank < 8; ++nBank )
+  {
+    PPUBANK[ nBank ] = pbyPrevBank[ nBank ] = ChrSets[ nSet ].apbyPpu[ nBank ];
+    ChrBank[ nBank ] = ChrSets[ nSet ].apbyChr[ nBank ];
+  }
+  return 1;
+}
+
+void InfoNES_KeepChrSet( int nSet, const DWORD *pdwKey )
+{
+  ChrSets[ nSet ].bValid = 0;
+  if ( ChrCache == NULL )
+    return;
+  for ( int nBank = 0; nBank < 8; ++nBank )
+  {
+    if ( ChrBank[ nBank ] < ChrCache || ChrBank[ nBank ] >= ChrCache + ChrCacheSize * 4 )
+      return;
+    ChrSets[ nSet ].apbyPpu[ nBank ] = PPUBANK[ nBank ];
+    ChrSets[ nSet ].apbyChr[ nBank ] = ChrBank[ nBank ];
+  }
+  ChrSets[ nSet ].adwKey[ 0 ] = pdwKey[ 0 ];
+  ChrSets[ nSet ].adwKey[ 1 ] = pdwKey[ 1 ];
+  ChrSets[ nSet ].adwKey[ 2 ] = pdwKey[ 2 ];
+  ChrSets[ nSet ].bValid = 1;
 }
 
 /*===================================================================*/
@@ -1494,6 +1654,8 @@ void InfoNES_StateLoaded()
     ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
   }
   ChrBufUpdate = 0xff;
+  InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
+  ChrSets[ 0 ].bValid = ChrSets[ 1 ].bValid = 0;
   InfoNES_SetupChr();
   InfoNES_SetupPalette();
   SprDirty = 1;

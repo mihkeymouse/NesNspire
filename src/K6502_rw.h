@@ -98,10 +98,10 @@ static inline BYTE K6502_Read( WORD wAddr )
         // Set return value
         byRet = PPU_R2;
 
-#if 0
-        // Reset a V-Blank flag
+        // Reading resets the V-Blank flag ( a program that waits for the
+        // next V-Blank in a loop on this bit waits for the next one, not
+        // for the rest of this one )
         PPU_R2 &= ~R2_IN_VBLANK;
-#endif
 
         // Reset address latch
         PPU_Latch_Flag = 0;
@@ -123,7 +123,11 @@ static inline BYTE K6502_Read( WORD wAddr )
       if ( wAddr == 0x4015 )
       {
         // APU control
-        byRet = APU_Reg[ 0x15 ];
+        // Bits 0-4: which channels still play ( not what was last
+        // written here: a program that waits for the end of a DPCM
+        // sample on bit 4 waited for ever ), bit 6: frame IRQ
+        byRet = APU_Reg[ 0x15 ] & 0x40;
+	if ( ApuC5DmaLength > 0 ) byRet |= (1<<4);
 	if ( ApuC1Atl > 0 ) byRet |= (1<<0);
 	if ( ApuC2Atl > 0 ) byRet |= (1<<1);
 	if (  !ApuC3Holdnote ) {
@@ -133,8 +137,13 @@ static inline BYTE K6502_Read( WORD wAddr )
 	}
 	if ( ApuC4Atl > 0 ) byRet |= (1<<3);
 
-	// FrameIRQ
-        APU_Reg[ 0x15 ] &= ~0x40;
+	// Reading acknowledges the frame IRQ: it is not waiting for a CLI
+	// any more
+        if ( APU_Reg[ 0x15 ] & 0x40 )
+        {
+          APU_Reg[ 0x15 ] &= ~0x40;
+          IRQ_State = IRQ_Wiring;
+        }
         return byRet;
       }
       else
@@ -222,6 +231,11 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
       switch ( wAddr & 0x7 )
       {
         case 0:    /* 0x2000 */
+          // NMI switched on while the V-Blank flag is still set: the NMI
+          // comes now ( at the next scanline's start in this emulation )
+          if ( ( byData & R0_NMI_VB ) && !( PPU_R0 & R0_NMI_VB ) && ( PPU_R2 & R2_IN_VBLANK ) )
+            NMI_REQ;
+
           PPU_R0 = byData;
           PPU_Increment = ( PPU_R0 & R0_INC_ADDR ) ? 32 : 1;
           // The horizontal name table bit counts from the next scanline
@@ -333,11 +347,21 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             addr &= 0x3fff;
 
             // Write to PPU Memory
-            if ( addr < 0x2000 && byVramWriteEnable )
+            if ( addr < 0x2000 )
             {
-              // Pattern Data
-              ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
-              PPUBANK[ addr >> 10 ][ addr & 0x3ff ] = byData;
+              // Pattern Data, if the cartridge has RAM there. ( A write
+              // to CHR ROM does nothing; it used to fall into the name
+              // table case below and change the ROM image in memory, in
+              // this page and in the one $1000 away. )
+              if ( byVramWriteEnable )
+              {
+                BYTE *pbyPage = PPUBANK[ addr >> 10 ];
+                struct ChrRamPage_tag *pPage = &ChrRamPage[ CHR_RAM_PLACE( pbyPage ) ];
+                ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
+                if ( pPage->pbySrc == pbyPage )
+                  pPage->dwDirty[ ( addr >> 9 ) & 1 ] |= 1u << ( ( addr >> 4 ) & 31 );
+                pbyPage[ addr & 0x3ff ] = byData;
+              }
             }
             else
             if ( addr < 0x3f00 )  /* 0x2000 - 0x3eff */
@@ -441,13 +465,9 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
         case 0x15:  /* 0x4015 */
           if ( !APU_Mute )
             InfoNES_pAPUWriteControl( wAddr, byData );
-#if 0
-          /* Unknown */
-          if ( byData & 0x10 ) 
-          {
-	    byData &= ~0x80;
-	  }
-#endif
+          // APU_Reg[ 0x15 ] bit 6 is the frame IRQ flag: a write does
+          // not touch it
+          byData = ( byData & ~0x40 ) | ( APU_Reg[ 0x15 ] & 0x40 );
           break;
 
         case 0x16:  /* 0x4016 */
@@ -469,6 +489,14 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             FrameIRQ_Enable = 1;
           } else {
             FrameIRQ_Enable = 0;
+          }
+          // Bit 6 also takes a frame IRQ back that was not served yet
+          // ( the program had interrupts off ): without this it came at
+          // the first CLI, however much later
+          if ( ( byData & 0x40 ) && ( APU_Reg[ 0x15 ] & 0x40 ) )
+          {
+            APU_Reg[ 0x15 ] &= ~0x40;
+            IRQ_State = IRQ_Wiring;
           }
           break;
       }

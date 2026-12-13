@@ -13,6 +13,7 @@
 /*  Include files                                                    */
 /*-------------------------------------------------------------------*/
 
+#include <stdint.h>
 #include "InfoNES_Types.h"
 
 /*-------------------------------------------------------------------*/
@@ -208,6 +209,16 @@ extern DWORD PalDirty;
 
 extern BYTE ChrBufUpdate;
 
+/* Developed pages of pattern RAM ( see InfoNES.cpp ) */
+#define CHR_RAM_PAGES 32
+#define CHR_RAM_PLACE(p) ( (unsigned)( (uintptr_t)(p) >> 10 ) & ( CHR_RAM_PAGES - 1 ) )
+struct ChrRamPage_tag
+{
+  BYTE *pbySrc;        /* the page developed in this place, NULL: none */
+  DWORD dwDirty[ 2 ];  /* its tiles written to since */
+};
+extern struct ChrRamPage_tag ChrRamPage[];
+
 extern WORD PalTable[];
 
 /*-------------------------------------------------------------------*/
@@ -329,6 +340,10 @@ void InfoNES_SetupChrCache();
 
 /* PalTable again from the palette the PPU holds ( after NesPalette changed, or a state was loaded ) */
 void InfoNES_SetupPalette();
+
+/* Whole sets of the eight pattern banks kept under a key ( see InfoNES.cpp ) */
+int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey );
+void InfoNES_KeepChrSet( int nSet, const DWORD *pdwKey );
 
 /* After RAM, registers and banks were replaced ( a state was loaded ) */
 void InfoNES_StateLoaded();

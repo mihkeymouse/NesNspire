@@ -831,8 +831,12 @@ void InfoNES_pAPUInit(void)
   /*-------------------------------------------------------------------*/
   ApuC5Reg[0] = ApuC5Reg[1] = ApuC5Reg[2] = ApuC5Reg[3] = 0;
   ApuC5Enable = ApuC5Looping = ApuC5CurByte = ApuC5DpcmValue = 0;
-  ApuC5Freq = ApuC5Phaseacc;
-  ApuC5Address = ApuC5CacheAddr = 0;
+  /* As the chip powers on: slowest rate, samples start at $C000. ( The
+     rate used to be whatever the phase counter of the game before had
+     been left at, and an unset address read the sample from $0000. ) */
+  ApuC5Phaseacc = 0;
+  ApuC5Freq = ApuDpcmCycles[ 0 ] << 16;
+  ApuC5Address = ApuC5CacheAddr = 0xC000;
   ApuC5DmaLength = ApuC5CacheDmaLength = 0;
 
   /*-------------------------------------------------------------------*/

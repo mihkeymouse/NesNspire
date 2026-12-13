@@ -226,13 +226,18 @@ static __attribute__((noinline)) void K6502_WriteFar( unsigned wAddr, unsigned b
 #define GETPC()  ( (unsigned)( (uintptr_t)pc - pcOff ) & 0xffff )
 #define SETPC(a) pc = (const BYTE *)( pcOff + (uintptr_t)( a ) )
 
-// Memory: a far one may switch banks, the pointer is then found again
+// Memory: a far write may switch banks, the pointer is then found again; of
+// the reads only a mapper's own ( $4018-$5FFF ) could. The cartridge's RAM
+// is read here as K6502_Read() reads it.
 #define RD(a)    ( { unsigned _ra = (a); \
                      LIKELY( _ra < 0x2000 ) ? RAM[ _ra & 0x7ff ] : \
                      ( _ra & 0x8000 ) ? ROMBANK[ ( _ra >> 13 ) & 3 ][ _ra & 0x1fff ] : \
+                     ( _ra >= 0x6000 ) ? ( ROM_SRAM ? SRAM : SRAMBANK )[ _ra & 0x1fff ] : \
+                     ( _ra < 0x4000 ) ? ( g_wPassedClocks = CLKNOW, K6502_ReadFar( _ra ) ) : \
                      ( g_wPassedClocks = CLKNOW, pcLen = 0, K6502_ReadFar( _ra ) ); } )
 #define WR(a,d)  { unsigned _wa = (a); \
                    if ( LIKELY( _wa < 0x2000 ) ) RAM[ _wa & 0x7ff ] = (d); \
+                   else if ( ( _wa >> 13 ) == 3 && ROM_SRAM ) SRAM[ _wa & 0x1fff ] = (d); /* battery RAM: as K6502_Write() */ \
                    else { g_wPassedClocks = CLKNOW; pcLen = 0; K6502_WriteFar( _wa, (d) ); } }
 #define ZPW(a)   ( { unsigned _za = (a); RAM[ _za ] | ( RAM[ ( _za + 1 ) & 0xff ] << 8 ); } )
 

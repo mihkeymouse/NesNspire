@@ -376,6 +376,8 @@ void Map5_HSync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 5 Rendering Screen Function                               */
 /*-------------------------------------------------------------------*/
+static void Map5_SetChrBanks( BYTE byMode );
+
 /* A page number into the VROM: its remainder by the number of pages, without
    a division when that is a power of two ( this runs twice a scanline ) */
 static inline DWORD Map5_VromWrap( DWORD dwPage )
@@ -386,6 +388,29 @@ static inline DWORD Map5_VromWrap( DWORD dwPage )
 }
 
 void Map5_RenderScreen( BYTE byMode )
+{
+/*
+ *  The pattern banks of the background ( byMode 1 ) or of the sprites ( 0 ):
+ *  called for both on every scanline. The banks a set of register values
+ *  gives are kept by the core under those values, so that the second and
+ *  every later time is a copy of pointers.
+ */
+  const DWORD adwKey[ 3 ] =
+  {
+    (DWORD)Map5_Chr_Reg[0][byMode] | ( (DWORD)Map5_Chr_Reg[1][byMode] << 8 ) |
+      ( (DWORD)Map5_Chr_Reg[2][byMode] << 16 ) | ( (DWORD)Map5_Chr_Reg[3][byMode] << 24 ),
+    (DWORD)Map5_Chr_Reg[4][byMode] | ( (DWORD)Map5_Chr_Reg[5][byMode] << 8 ) |
+      ( (DWORD)Map5_Chr_Reg[6][byMode] << 16 ) | ( (DWORD)Map5_Chr_Reg[7][byMode] << 24 ),
+    Map5_Chr_Size
+  };
+
+  if ( InfoNES_UseChrSet( byMode & 1, adwKey ) )
+    return;
+  Map5_SetChrBanks( byMode );
+  InfoNES_KeepChrSet( byMode & 1, adwKey );
+}
+
+static void Map5_SetChrBanks( BYTE byMode )
 {
   DWORD dwPage[ 8 ];
 
