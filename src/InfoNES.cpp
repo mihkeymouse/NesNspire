@@ -180,6 +180,15 @@ static BYTE *pbyPrevBank[ 8 ];
 /* Update flag for ChrBuf */
 BYTE ChrBufUpdate;
 
+/* Pattern RAM, developed: a page ( 1K, 64 tiles ) of the cartridge's or the
+   PPU's own pattern RAM keeps its pixels here for as long as no other page
+   needs the place ( the place is the page's address / 1K, modulo the number
+   of places: the pages of one RAM never share one unless it has more ).
+   Switching such a page into a bank is then a change of pointer, and a
+   write to it develops the tile written to, not the page. */
+struct ChrRamPage_tag ChrRamPage[ CHR_RAM_PAGES ];
+static BYTE ChrRamPix[ CHR_RAM_PAGES ][ 64 * 64 ] __attribute__((aligned(8)));
+
 /* The PPU's palette in the frontend's pixels ( NesPalette's ): what a
    line's pixels index. [ PIX_BLACK ] is black. */
 WORD PalTable[ 64 ];
@@ -458,6 +467,7 @@ int InfoNES_Reset()
 
   // Reset update flag of ChrBuf
   ChrBufUpdate = 0xff;
+  InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
   for ( nIdx = 0; nIdx < 8; ++nIdx )
   {
     pbyPrevBank[ nIdx ] = NULL;
@@ -1375,27 +1385,61 @@ void InfoNES_GetSprHitY()
 /*===================================================================*/
 
 /* One 1 KB bank of pattern data ( 64 tiles ) as a byte a pixel */
+/* One tile: 16 bytes of pattern data into 64 pixels */
+static inline void InfoNES_DecodeTile( const BYTE *pbySrc, BYTE *pbyDst )
+{
+  for ( int nY = 0; nY < 8; ++nY )
+  {
+    const BYTE *pbyBGData = pbySrc + nY;
+    BYTE byData1 = ( ( pbyBGData[ 0 ] >> 1 ) & 0x55 ) | ( pbyBGData[ 8 ] & 0xAA );
+    BYTE byData2 = ( pbyBGData[ 0 ] & 0x55 ) | ( ( pbyBGData[ 8 ] << 1 ) & 0xAA );
+
+    pbyDst[ 0 ] = ( byData1 >> 6 ) & 3;
+    pbyDst[ 1 ] = ( byData2 >> 6 ) & 3;
+    pbyDst[ 2 ] = ( byData1 >> 4 ) & 3;
+    pbyDst[ 3 ] = ( byData2 >> 4 ) & 3;
+    pbyDst[ 4 ] = ( byData1 >> 2 ) & 3;
+    pbyDst[ 5 ] = ( byData2 >> 2 ) & 3;
+    pbyDst[ 6 ] = byData1 & 3;
+    pbyDst[ 7 ] = byData2 & 3;
+    pbyDst += 8;
+  }
+}
+
+/* A 1K bank: its 64 tiles */
 static void InfoNES_DecodeChr( const BYTE *pbySrc, BYTE *pbyDst )
 {
   for ( int nIdx = 0; nIdx < 64; ++nIdx )
-  {
-    for ( int nY = 0; nY < 8; ++nY )
-    {
-      const BYTE *pbyBGData = pbySrc + ( nIdx << 4 ) + nY;
-      BYTE byData1 = ( ( pbyBGData[ 0 ] >> 1 ) & 0x55 ) | ( pbyBGData[ 8 ] & 0xAA );
-      BYTE byData2 = ( pbyBGData[ 0 ] & 0x55 ) | ( ( pbyBGData[ 8 ] << 1 ) & 0xAA );
+    InfoNES_DecodeTile( pbySrc + ( nIdx << 4 ), pbyDst + ( nIdx << 6 ) );
+}
 
-      pbyDst[ 0 ] = ( byData1 >> 6 ) & 3;
-      pbyDst[ 1 ] = ( byData2 >> 6 ) & 3;
-      pbyDst[ 2 ] = ( byData1 >> 4 ) & 3;
-      pbyDst[ 3 ] = ( byData2 >> 4 ) & 3;
-      pbyDst[ 4 ] = ( byData1 >> 2 ) & 3;
-      pbyDst[ 5 ] = ( byData2 >> 2 ) & 3;
-      pbyDst[ 6 ] = byData1 & 3;
-      pbyDst[ 7 ] = byData2 & 3;
-      pbyDst += 8;
+/* A page of pattern RAM in its place: all of it if the place held another
+   page, else the tiles that were written to. Returns its pixels. */
+static BYTE *InfoNES_ChrRamPage( BYTE *pbySrc )
+{
+  const unsigned uPlace = CHR_RAM_PLACE( pbySrc );
+  struct ChrRamPage_tag *pPage = &ChrRamPage[ uPlace ];
+  BYTE *pbyDst = ChrRamPix[ uPlace ];
+
+  if ( pPage->pbySrc != pbySrc )
+  {
+    pPage->pbySrc = pbySrc;
+    pPage->dwDirty[ 0 ] = pPage->dwDirty[ 1 ] = 0;
+    InfoNES_DecodeChr( pbySrc, pbyDst );
+    return pbyDst;
+  }
+  for ( int nHalf = 0; nHalf < 2; ++nHalf )
+  {
+    DWORD dwBits = pPage->dwDirty[ nHalf ];
+    pPage->dwDirty[ nHalf ] = 0;
+    while ( dwBits )
+    {
+      int nIdx = ( nHalf << 5 ) + __builtin_ctz( dwBits );
+      dwBits &= dwBits - 1;
+      InfoNES_DecodeTile( pbySrc + ( nIdx << 4 ), pbyDst + ( nIdx << 6 ) );
     }
   }
+  return pbyDst;
 }
 
 /* The whole VROM developed once, when the cassette is loaded: a bank
@@ -1413,6 +1457,7 @@ void InfoNES_SetupChrCache()
     ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
   }
   ChrBufUpdate = 0xff;
+  InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
 
   if ( VROM == NULL || NesHeader.byVRomSize == 0 )
     return;
@@ -1445,14 +1490,10 @@ void InfoNES_SetupChr()
     BYTE *pbyBank = PPUBANK[ nBank ];
     int bDirty = ( uUpdate >> nBank ) & 1;
 
-    if ( pbyPrevBank[ nBank ] == pbyBank && !bDirty )
+    // Nothing to do for a bank that is the one it was, unless pattern
+    // memory was written to ( a written page may be in other banks too )
+    if ( pbyPrevBank[ nBank ] == pbyBank && !uUpdate )
       continue;  // Next bank
-
-    /*-------------------------------------------------------------------*/
-    /*  An address is different from the last time                       */
-    /*    or                                                             */
-    /*  An update flag is being set                                      */
-    /*-------------------------------------------------------------------*/
 
     // Keep this address
     pbyPrevBank[ nBank ] = pbyBank;
@@ -1467,8 +1508,8 @@ void InfoNES_SetupChr()
     }
     else
     {
-      ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
-      InfoNES_DecodeChr( pbyBank, ChrBuf + ( nBank << 12 ) );
+      // Pattern RAM ( or VROM without the memory to develop it all )
+      ChrBank[ nBank ] = InfoNES_ChrRamPage( pbyBank );
     }
   }
 
@@ -1494,6 +1535,7 @@ void InfoNES_StateLoaded()
     ChrBank[ nBank ] = ChrBuf + ( nBank << 12 );
   }
   ChrBufUpdate = 0xff;
+  InfoNES_MemorySet( ChrRamPage, 0, sizeof ChrRamPage );
   InfoNES_SetupChr();
   InfoNES_SetupPalette();
   SprDirty = 1;

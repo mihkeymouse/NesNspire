@@ -13,6 +13,7 @@
 /*  Include files                                                    */
 /*-------------------------------------------------------------------*/
 
+#include <stdint.h>
 #include "InfoNES_Types.h"
 
 /*-------------------------------------------------------------------*/
@@ -207,6 +208,16 @@ extern DWORD PalDirty;
 #define PIX_BLACK 32
 
 extern BYTE ChrBufUpdate;
+
+/* Developed pages of pattern RAM ( see InfoNES.cpp ) */
+#define CHR_RAM_PAGES 32
+#define CHR_RAM_PLACE(p) ( (unsigned)( (uintptr_t)(p) >> 10 ) & ( CHR_RAM_PAGES - 1 ) )
+struct ChrRamPage_tag
+{
+  BYTE *pbySrc;        /* the page developed in this place, NULL: none */
+  DWORD dwDirty[ 2 ];  /* its tiles written to since */
+};
+extern struct ChrRamPage_tag ChrRamPage[];
 
 extern WORD PalTable[];
 

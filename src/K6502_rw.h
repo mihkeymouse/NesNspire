@@ -336,8 +336,12 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             if ( addr < 0x2000 && byVramWriteEnable )
             {
               // Pattern Data
+              BYTE *pbyPage = PPUBANK[ addr >> 10 ];
+              struct ChrRamPage_tag *pPage = &ChrRamPage[ CHR_RAM_PLACE( pbyPage ) ];
               ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
-              PPUBANK[ addr >> 10 ][ addr & 0x3ff ] = byData;
+              if ( pPage->pbySrc == pbyPage )
+                pPage->dwDirty[ ( addr >> 9 ) & 1 ] |= 1u << ( ( addr >> 4 ) & 31 );
+              pbyPage[ addr & 0x3ff ] = byData;
             }
             else
             if ( addr < 0x3f00 )  /* 0x2000 - 0x3eff */
