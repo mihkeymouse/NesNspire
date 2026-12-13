@@ -180,9 +180,11 @@ struct MapperTable_tag MapperTable[] =
   { 155, Map1_Init   },   /* MMC1A: the RAM at $6000 cannot be switched off, which Map1 never does anyway */
   { 156, Map156_Init },
   { 157, Map157_Init },
+  { 158, Map158_Init },
   { 159, Map16_Init  },   /* the LZ93D50 with the 128 byte EEPROM: Map16 has no EEPROM of either size */
   { 160, Map160_Init }, 
   { 161, Map1_Init   },   /* a number once given to Hanjuku Hero, which is an MMC1 game */
+  { 165, Map165_Init },
   { 180, Map180_Init }, 
   { 181, Map181_Init }, 
   { 182, Map182_Init }, 
@@ -333,7 +335,9 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_154.cpp"
 #include "mapper/InfoNES_Mapper_156.cpp"
 #include "mapper/InfoNES_Mapper_157.cpp"
+#include "mapper/InfoNES_Mapper_158.cpp"
 #include "mapper/InfoNES_Mapper_160.cpp"
+#include "mapper/InfoNES_Mapper_165.cpp"
 #include "mapper/InfoNES_Mapper_180.cpp"
 #include "mapper/InfoNES_Mapper_181.cpp"
 #include "mapper/InfoNES_Mapper_182.cpp"

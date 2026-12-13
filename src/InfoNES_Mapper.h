@@ -536,9 +536,20 @@ void Map156_Write( WORD wAddr, BYTE byData );
 void Map157_Init();
 void Map157_Write( WORD wAddr, BYTE byData );
 
+void Map158_Init();
+void Map158_Write( WORD wAddr, BYTE byData );
+void Map158_HSync();
+void Map158_Sync();
+
 void Map160_Init();
 void Map160_Write( WORD wAddr, BYTE byData );
 void Map160_HSync();
+
+void Map165_Init();
+void Map165_Write( WORD wAddr, BYTE byData );
+void Map165_HSync();
+void Map165_PPU( WORD wAddr );
+void Map165_Sync();
 
 void Map180_Init();
 void Map180_Write( WORD wAddr, BYTE byData );
