@@ -13,7 +13,14 @@
 /*  Type definition                                                  */
 /*-------------------------------------------------------------------*/
 #ifndef DWORD
+/* 32 bits on the PC too ( a long is 64 there ): the tests' pictures are
+   then the calculator's ( InfoNES_GetSprHitY read sprite 0 two rows at a
+   time through a 64-bit DWORD ) */
+#ifdef __LP64__
+typedef unsigned int   DWORD;
+#else
 typedef unsigned long  DWORD;
+#endif
 #endif /* !DWORD */
 
 #ifndef WORD

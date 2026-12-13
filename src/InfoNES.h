@@ -190,15 +190,14 @@ extern WORD FrameSkip;
 extern WORD FrameCnt;
 extern WORD FrameWait;
 
-#if 0
-extern WORD DoubleFrame[ 2 ][ NES_DISP_WIDTH * NES_DISP_HEIGHT ];
-extern WORD *WorkFrame;
-extern WORD WorkFrameIdx;
-#else
-extern WORD WorkFrame[ NES_DISP_WIDTH * NES_DISP_HEIGHT ];
-#endif
-
 extern BYTE ChrBuf[];
+extern BYTE *ChrBank[];
+extern BYTE *ChrCache;
+extern DWORD ChrCacheSize;
+
+/* A pixel of a drawn line ( InfoNES_LineOut ) is an index into PalTable:
+   0-31 the PPU's palette, PIX_BLACK black */
+#define PIX_BLACK 63
 
 extern BYTE ChrBufUpdate;
 
@@ -316,5 +315,9 @@ void InfoNES_GetSprHitY();
 
 /* Develop character data */
 void InfoNES_SetupChr();
+void InfoNES_SetupChrCache();
+
+/* PalTable again from the palette the PPU holds ( after NesPalette changed, or a state was loaded ) */
+void InfoNES_SetupPalette();
 
 #endif /* !InfoNES_H_INCLUDED */

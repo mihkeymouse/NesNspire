@@ -11,7 +11,11 @@
 
 // Type definition
 #ifndef DWORD
+#ifdef __LP64__
+typedef unsigned int   DWORD;   /* as InfoNES_Types.h */
+#else
 typedef unsigned long  DWORD;
+#endif
 #endif
 
 #ifndef WORD

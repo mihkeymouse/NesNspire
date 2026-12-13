@@ -22,3 +22,4 @@ thumbs.db
 *.sln
 build/
 *.o
+.claude/

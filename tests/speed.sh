@@ -1,6 +1,7 @@
 #!/bin/bash
 # How many ARM instructions (and modelled ARM926 cycles) a frame takes, per scene:
-#   tests/speed.sh LABEL [BASELINE.txt]      all of tests/scenes.txt, table kept in build/speed/LABEL.txt
+#   tests/speed.sh LABEL [BASELINE.txt]      all of tests/scenes.txt at once, table kept in build/speed/LABEL.txt
+#                                            (fps: with no speed limit; speedup: against BASELINE.txt at 132 MHz)
 #   SCENE=name FUNCS=25 tests/speed.sh LABEL  one scene, with its busiest functions
 #   SOUND=1 ...                                with the sound chip on
 # The harness is tests/host_main.cpp + the core built for the calculator's CPU with the calculator
@@ -27,7 +28,7 @@ fi
 MARK=$(arm-none-eabi-nm "$B/nes-arm" | awk '/ timing_frame_mark$/ {print $1}')
 arm-none-eabi-nm -n -C "$B/nes-arm" > "$B/symbols.txt"
 trim() { echo "$1" | sed 's/^ *//; s/ *$//'; }
-run_scene() {
+start_scene() {
     local name=$1 rom=$2 first=$3 last=$4 input=$5
     ln -sfn "$(realpath "$ROMS/$rom")" "$B/rom-$name"
     local snd=""; [ "$SOUND" = 1 ] && snd="-s"
@@ -36,8 +37,11 @@ run_scene() {
         local fill=118 write=6 word=6 wb=60
         [ $mhz = 132 ] && { fill=60; write=3; word=3; wb=24; }
         "$QEMU" -cpu arm926 -plugin "$PLUGIN,mark=$MARK,out=$B/$name.$mhz.out,fill=$fill,write=$write,word=$word,writeback=$wb" \
-            "$B/nes-arm" "$B/rom-$name" -f "$last" -m "$first" -i "$input" -n -P $snd > "$B/$name.log" 2>&1 || { echo "$name FAILED"; cat "$B/$name.log"; return; }
+            "$B/nes-arm" "$B/rom-$name" -f "$last" -m "$first" -i "$input" -n -P ${PRESENT:-2} $snd > "$B/$name.$mhz.log" 2>&1 &
     done
+}
+report_scene() {
+    local name=$1
     python3 - "$B/$name" "$B/symbols.txt" "$name" "$FUNCS" "$BASE" <<'PY'
 import sys, bisect, collections
 stem, symfile, name, funcs, base = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
@@ -45,24 +49,26 @@ def load(mhz):
     lines = open('%s.%d.out' % (stem, mhz)).read().split('\n')
     row = {l.split()[0]: l.split()[1:] for l in lines[:lines.index('pcs')] if l.strip()}
     return lines, [int(x) for x in row['frames']], [int(x) for x in row['frame_insns']]
-lines, cyc396, insns = load(396)
-_, cyc132, _ = load(132)
+try:
+    lines, cyc396, insns = load(396)
+    _, cyc132, _ = load(132)
+except Exception as e:
+    print('%-12s FAILED (%s; see %s.*.log)' % (name, e, stem)); sys.exit(0)
 n = len(insns)
 avg = sum(insns) / n
 worst = max(insns)
 ms396 = sum(cyc396) / n / 396e3
 ms132 = sum(cyc132) / n / 132e3
-w132 = max(cyc132) / 132e3
 delta = ''
 if base:
     try:
         for l in open(base):
             p = l.split()
             if p and p[0] == name:
-                delta = '%+.1f%%' % ((avg - float(p[1])) * 100 / float(p[1]))
-    except OSError:
+                delta = '%.2fx' % (float(p[4]) / ms132)
+    except (OSError, ValueError):
         pass
-print('%-12s %9.0f %9d %8.2f %8.2f %8.2f %6.1f  %s' % (name, avg, worst, ms396, ms132, w132, 1000 / ms132, delta))
+print('%-12s %9.0f %9d %8.2f %8.2f %7.1f %7.1f  %s' % (name, avg, worst, ms396, ms132, 1000 / ms396, 1000 / ms132, delta))
 if funcs:
     syms = []
     for l in open(symfile):
@@ -81,12 +87,16 @@ if funcs:
         print('    %9.0f insns %7.3f ms@396  %s' % (c / n, cy[nm] / n / 396e3, nm[:70]))
 PY
 }
+names=()
+while IFS='|' read -r name rom first last input; do
+    name=$(trim "$name")
+    case $name in ''|'#'*) continue ;; esac
+    [ -n "${SCENE:-}" ] && [ "$SCENE" != "$name" ] && continue
+    names+=("$name")
+    start_scene "$name" "$(trim "$rom")" "$(trim "$first")" "$(trim "$last")" "$(trim "$input")"
+done < tests/scenes.txt
+wait
 {
-    printf '%-12s %9s %9s %8s %8s %8s %6s  %s\n' scene insns/fr worst ms@396 ms@132 worst132 fps132 vs_base
-    while IFS='|' read -r name rom first last input; do
-        name=$(trim "$name")
-        case $name in ''|'#'*) continue ;; esac
-        [ -n "${SCENE:-}" ] && [ "$SCENE" != "$name" ] && continue
-        run_scene "$name" "$(trim "$rom")" "$(trim "$first")" "$(trim "$last")" "$(trim "$input")"
-    done < tests/scenes.txt
+    printf '%-12s %9s %9s %8s %8s %7s %7s  %s\n' scene insns/fr worst ms@396 ms@132 fps@396 fps@132 speedup@132
+    for name in "${names[@]}"; do report_scene "$name"; done
 } | tee "$B/$LABEL.txt"

@@ -46,7 +46,7 @@ static InputStep steps[256];
 static int step_count;
 
 static int no_hash;           // -n: the speed runs don't hash
-static int present;           // -P: show the picture as the calculator build does
+static int present;           // -P n: show the picture as the calculator build does (1: 256 wide, 2: 320)
 
 // The speed harness (tests/speed.sh) counts from the first run of this
 // function, and per frame between its runs: called at every vertical blank
@@ -56,38 +56,6 @@ extern "C" __attribute__((noinline)) void timing_frame_mark(void) {
   ++sink;
 }
 
-#ifndef HOST_PRESENT
-// What v1.1's InfoNES_LoadFrame does: 15-bit colour through a 32768-entry
-// table to 5:6:5, 256 stretched to 320, then lcd_blit (a copy on a CX).
-static uint16_t rgb565_lut[0x8000];
-static uint16_t screen_buf[320 * 240];
-static uint16_t lcd_fb[320 * 240];
-static void host_present_v11(void) {
-  static int ready;
-  if (!ready) {
-    for (int i = 0; i < 0x8000; ++i) {
-      int r = (i >> 10) & 31, g = (i >> 5) & 31, b = i & 31;
-      rgb565_lut[i] = (uint16_t)((r << 11) | (((g << 1) | (g >> 4)) << 5) | b);
-    }
-    ready = 1;
-  }
-  const uint16_t *lut = rgb565_lut;
-  for (int y = 0; y < NES_DISP_HEIGHT; ++y) {
-    WORD *src = &WorkFrame[y * NES_DISP_WIDTH];
-    uint16_t *dst = &screen_buf[y * 320];
-    for (int x = 0; x < NES_DISP_WIDTH; x += 4) {
-      uint16_t c0 = lut[src[x + 0] & 0x7fff];
-      uint16_t c1 = lut[src[x + 1] & 0x7fff];
-      uint16_t c2 = lut[src[x + 2] & 0x7fff];
-      uint16_t c3 = lut[src[x + 3] & 0x7fff];
-      dst[0] = c0; dst[1] = c0; dst[2] = c1; dst[3] = c2; dst[4] = c3;
-      dst += 5;
-    }
-  }
-  memcpy(lcd_fb, screen_buf, sizeof(lcd_fb));
-}
-#define HOST_PRESENT host_present_v11
-#endif
 
 static DWORD parse_buttons(const char *s, const char **end) {
   DWORD pad = 0;
@@ -127,11 +95,35 @@ static uint32_t fnv(uint32_t h, const void *data, size_t n) {
   return h;
 }
 
-// The picture as the hashes and the PPM see it: 15-bit colour, whatever the
-// core keeps in its work frame.
-#ifndef HOST_PIXEL
-#define HOST_PIXEL(i) (WorkFrame[i] & 0x7fff)
-#endif
+// The picture as the hashes and the PPM see it: 15-bit colour (NesPalette's here)
+static WORD HostFrame[NES_DISP_WIDTH * NES_DISP_HEIGHT];
+#define HOST_PIXEL(i) (HostFrame[i] & 0x7fff)
+
+// What the calculator build does with a line (-P): through the palette into a 5:6:5 frame the LCD shows,
+// 256 pixels stretched to 320 (-P 2) or as they are (-P 1).
+static uint16_t lcd_fb[320 * 240];
+void InfoNES_LineOut(int nLine, const BYTE *px) {
+  if (present) {
+    const WORD *pal = PalTable;
+    uint16_t *dst = &lcd_fb[nLine * 320];
+    if (present == 1) {
+      dst += 32;
+      for (int x = 0; x < 256; x += 4) {
+        dst[0] = pal[px[x]]; dst[1] = pal[px[x + 1]]; dst[2] = pal[px[x + 2]]; dst[3] = pal[px[x + 3]];
+        dst += 4;
+      }
+    } else {
+      for (int x = 0; x < 256; x += 4) {
+        uint16_t c0 = pal[px[x]];
+        dst[0] = c0; dst[1] = c0; dst[2] = pal[px[x + 1]]; dst[3] = pal[px[x + 2]]; dst[4] = pal[px[x + 3]];
+        dst += 5;
+      }
+    }
+  }
+  if (no_hash) return;
+  WORD *out = &HostFrame[nLine * NES_DISP_WIDTH];
+  for (int x = 0; x < NES_DISP_WIDTH; ++x) out[x] = PalTable[px[x]];
+}
 
 static void write_ppm(const char *path) {
   FILE *fp = fopen(path, "wb");
@@ -160,7 +152,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-m") && i + 1 < argc) marker_frame = atoi(argv[++i]);
     else if (!strcmp(argv[i], "-s")) sound = 1;
     else if (!strcmp(argv[i], "-n")) no_hash = 1;
-    else if (!strcmp(argv[i], "-P")) present = 1;
+    else if (!strcmp(argv[i], "-P") && i + 1 < argc) present = atoi(argv[++i]);
     else rom_path = argv[i];
   }
   if (!rom_path) { fprintf(stderr, "usage: nes-host ROM [-f frames] [-i input] [-p out.ppm] [-e every] [-w out.raw] [-s] [-k skip] [-m frame]\n"); return 2; }
@@ -199,7 +191,6 @@ void InfoNES_ReleaseRom() {
 }
 
 void InfoNES_LoadFrame() {
-  if (present) HOST_PRESENT();
   if (no_hash) return;
   for (int i = 0; i < NES_DISP_WIDTH * NES_DISP_HEIGHT; ++i) {
     uint16_t c = (uint16_t)HOST_PIXEL(i);
