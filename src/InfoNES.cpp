@@ -790,8 +790,9 @@ int InfoNES_HSync()
       // Set a V-Blank flag
       PPU_R2 = R2_IN_VBLANK;
 
-      // Reset latch flag
-      PPU_Latch_Flag = 0;
+      // ( The first/second write switch of $2005/$2006 is not touched
+      //   here: only a read of $2002 resets it. A program caught by the
+      //   V-Blank between its two $2006 writes goes on with the second. )
 
       // pAPU Sound function in V-Sync
       if ( !APU_Mute )
