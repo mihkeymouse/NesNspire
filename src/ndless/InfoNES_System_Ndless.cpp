@@ -938,12 +938,11 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   devices_frame_end();
   plat_poll();
   devices_poll(1);
-  // the controllers: player 1's with the keypad, player 2's alone. On either: Home (or Select with Start, for a
-  // controller without one) is the menu key, L1 loads the newest state, R1 saves into slot 1
+  // the controllers: player 1's with the keypad, player 2's alone. On either: Home is the menu key, L1 loads the
+  // newest state, R1 saves into slot 1 (a controller without Home: the calculator's menu key)
   uint32_t pad_p1 = devices_pad(0), pad_p2 = devices_pad(1), pads = pad_p1 | pad_p2, pads_new = pads & ~pads_old;
   pads_old = pads;
-  bool pad_menu = (pads_new & DEVICES_PAD_HOME) ||
-    ((pads & DEVICES_PAD_SELECT) && (pads & DEVICES_PAD_START) && (pads_new & (DEVICES_PAD_SELECT | DEVICES_PAD_START)));
+  bool pad_menu = (pads_new & DEVICES_PAD_HOME) != 0;
 
   // the picture that was asked for is there
   if (captured) {
