@@ -523,6 +523,19 @@ void Map140_Apu( WORD wAddr, BYTE byData );
 void Map151_Init();
 void Map151_Write( WORD wAddr, BYTE byData );
 
+void Map153_Init();
+void Map153_Write( WORD wAddr, BYTE byData );
+void Map153_Sync();
+
+void Map154_Init();
+void Map154_Write( WORD wAddr, BYTE byData );
+
+void Map156_Init();
+void Map156_Write( WORD wAddr, BYTE byData );
+
+void Map157_Init();
+void Map157_Write( WORD wAddr, BYTE byData );
+
 void Map160_Init();
 void Map160_Write( WORD wAddr, BYTE byData );
 void Map160_HSync();
