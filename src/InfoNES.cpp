@@ -626,6 +626,11 @@ void InfoNES_Mirroring( int nType )
  *        5 : Special for Mapper #233
  */
 
+  // A cartridge with its own RAM for four name tables has them wired:
+  // nothing the mapper's mirroring register says changes that
+  if ( ROM_FourScr )
+    nType = 4;
+
   PPUBANK[ NAME_TABLE0 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 0 ] * 0x400 ];
   PPUBANK[ NAME_TABLE1 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 1 ] * 0x400 ];
   PPUBANK[ NAME_TABLE2 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 2 ] * 0x400 ];
@@ -703,9 +708,8 @@ void InfoNES_Cycle()
       if ( ( PPU_R1 & R1_SHOW_SP ) && ( PPU_R1 & R1_SHOW_SCR ) )
         PPU_R2 |= R2_HIT_SP;
 
-      // NMI is required if there is necessity
-      if ( ( PPU_R0 & R0_NMI_SP ) && ( PPU_R1 & R1_SHOW_SP ) )
-        NMI_REQ;
+      // ( No NMI here: $2000 bit 6 is the PPU's master/slave pin switch,
+      //   not "NMI on sprite #0 hit". The PPU has no such interrupt. )
 
       // Execute instructions
       PPU_SliceClock = nStep;
@@ -1397,6 +1401,10 @@ void InfoNES_GetSprHitY()
  * Get a position of scanline hits sprite #0
  *
  */
+
+  // No hit, unless a row of the sprite has a pixel ( a sprite #0 with
+  // an empty tile kept the scanline of the frame before )
+  SpriteJustHit = SCAN_UNKNOWN_START + 1;
 
   if ( ( SPRRAM[ SPR_Y ] + 1 <= SCAN_UNKNOWN_START ) && ( SPRRAM[SPR_Y] > 0 ) )
   {
