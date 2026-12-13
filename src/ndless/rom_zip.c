@@ -48,6 +48,7 @@ static const char *find_end(const rom_zip_file *zip, uint8_t *end) {
   for (unsigned step = 0; step < 3; ++step) {
     uint32_t n = tails[step] < zip->size ? tails[step] : zip->size;
     int last = step == 2 || n == zip->size, found = 0;
+    uint32_t found_at = 0;
     if (n < END_SIZE)
       break;
     uint8_t *tail = (uint8_t *)malloc(n);
@@ -62,13 +63,16 @@ static const char *find_end(const rom_zip_file *zip, uint8_t *end) {
         continue;
       uint32_t note_end = at + END_SIZE + get16(tail + at + 20);
       if (note_end == n || (note_end < n && last && !found)) {
-        memcpy(end, tail + at, END_SIZE);
+        found_at = at;
         found = note_end == n ? 2 : 1;
       }
     }
-    free(tail);
-    if (found)
+    if (found) {
+      memcpy(end, tail + found_at, END_SIZE);
+      free(tail);
       return NULL;
+    }
+    free(tail);
     if (last)
       break;
   }

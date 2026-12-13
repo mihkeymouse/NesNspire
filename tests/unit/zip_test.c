@@ -296,6 +296,17 @@ int main(void) {
     usual(8);
     put16(end_at + E_NOTE_LEN, 5);
     BAD(M_DAMAGED);
+    /* two places with the mark and a note that ends where the file ends, the first of them a file of the zip
+       (a zip in a zip, say, that holds nothing): the one nearest the file's end is the record */
+    {
+      static const uint8_t inner[END_SIZE] = "PK\5\6";
+      zip_start();
+      zip_file("Game (USA).nes", game, sizeof game, 8, 6);
+      zip_file("inner.zip", inner, sizeof inner, 0, 0);
+      zip_end("a note", 6);
+      put16(part[1].data + E_NOTE_LEN, (uint32_t)(made_len - part[1].data - END_SIZE));
+      GOOD(game, sizeof game);
+    }
   }
 
   /* What zip tools do that changes nothing: lengths and CRC left out of the file's own header and put after
