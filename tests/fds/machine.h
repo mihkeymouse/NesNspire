@@ -171,8 +171,34 @@ static FdsWrite fds_log[ FDS_LOG_MAX ];
 static unsigned fds_log_count;      /* all there were, also those FDS_LOG_MAX had no room for */
 static int fds_log_reading = 1;     /* $4025 as last written has the drive read */
 
+/* A test's two marks in time: writes to $4018 ( nothing is there ). The CPU's clocks from the first to
+   the second, 0 without two */
+#define FDS_MARK          0x4018
+static unsigned fds_marks;
+static unsigned long long fds_mark_at;
+static unsigned fds_mark_clocks;
+
+/* The CPU's clock now: the scanlines run ( frame_no counts from the one where the pads are read,
+   SCAN_VBLANK_START ) of STEP_PER_SCANLINE clocks, and the clocks into this one ( a scanline with the
+   sprite #0 hit is run in two pieces: PPU_SliceClock is where the second starts ) */
+static unsigned long long fds_clock()
+{
+  unsigned nLine = ( PPU_Scanline + SCAN_VBLANK_END + 1 - SCAN_VBLANK_START ) % ( SCAN_VBLANK_END + 1 );
+  return ( (unsigned long long)frame_no * ( SCAN_VBLANK_END + 1 ) + nLine ) * STEP_PER_SCANLINE +
+         PPU_SliceClock + g_wPassedClocks;
+}
+
 void fds_log_write( unsigned wAddr, unsigned byData )
 {
+  if ( wAddr == FDS_MARK )
+  {
+    unsigned long long n = fds_clock();
+    if ( fds_marks++ == 0 )
+      fds_mark_at = n;
+    else
+    if ( fds_marks == 2 )
+      fds_mark_clocks = (unsigned)( n - fds_mark_at );
+  }
   /* Not the emulator's own: how its BIOS routines are called */
   if ( wAddr == 0x402e )
     return;
@@ -327,6 +353,8 @@ static void fds_state( unsigned nSeed, int bNmi = 0 )
   fds_frames( 1 );
   fds_log_count = 0;
   fds_log_reading = 1;
+  fds_marks = 0;
+  fds_mark_clocks = 0;
 }
 
 /* Where a call ends: 16 jumps to themselves, FDS_DONE_AT + 3 * n. A call
@@ -431,6 +459,7 @@ struct FdsOutcome
   BYTE byPpuR0, byPpuR1, byPpuR3, byPpuR7, byPpuLatch;
   BYTE bySide;
   BYTE byUnknown;             /* calls the emulator's BIOS did not know */
+  unsigned nMarkClocks;       /* from the test's first write to $4018 to its second */
   unsigned nWrites;
   FdsWrite aWrites[ FDS_KEEP_LOG ];
 };
@@ -466,6 +495,7 @@ static void fds_outcome( FdsOutcome *pOut, int nFrames )
   pOut->byPpuLatch = PPU_Latch_Flag;
   pOut->bySide = (BYTE)NesDisk_Side();
   pOut->byUnknown = (BYTE)( NesDisk_UnknownCalls( NULL ) != 0 );
+  pOut->nMarkClocks = fds_mark_clocks;
   pOut->nWrites = fds_log_count;
   memcpy( pOut->aWrites, fds_log, sizeof pOut->aWrites );
 }
@@ -494,6 +524,7 @@ static unsigned fds_digest( const FdsOutcome *pOut )
   h = ( h ^ pOut->byPpuR7 ) * 16777619u;
   h = ( h ^ pOut->byPpuLatch ) * 16777619u;
   h = ( h ^ pOut->bySide ) * 16777619u;
+  h = ( h ^ pOut->nMarkClocks ) * 16777619u;
   h = ( h ^ pOut->nWrites ) * 16777619u;
   for ( unsigned n = 0; n < nKept; ++n )
   {
@@ -536,6 +567,7 @@ static int fds_compare( const FdsOutcome *pMine, const FdsOutcome *pRef, int nSh
   FDS_FIELD( byPpuR7, "$2007's buffer" )
   FDS_FIELD( byPpuLatch, "the PPU's first/second write" )
   FDS_FIELD( bySide, "the side in the drive" )
+  FDS_FIELD( nMarkClocks, "clocks between the two marks" )
 #undef FDS_FIELD
   nDiff += fds_diff_bytes( "memory", 0, pMine->abyRam, pRef->abyRam, 0x800, nShow ) != 0;
   nDiff += fds_diff_bytes( "memory", 0x6000, pMine->abySram, pRef->abySram, 0x2000, nShow ) != 0;

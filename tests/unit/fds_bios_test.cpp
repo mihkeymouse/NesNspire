@@ -62,6 +62,24 @@ int main()
     if ( unit_failed != bad )
       fprintf( stderr, "  ( that was \"%s\", seed %d )\n", pszName, r->nSeed );
   }
+  /* the clock marks the time cases use measure what they should: loops of known length */
+  for ( int nCase = 0; nCase < FDS_CASES; ++nCase )
+  {
+    if ( !strcmp( fds_cases[ nCase ].pszName, "clocks: the marks on a loop of 505" ) )
+    {
+      fds_case_run( &fds_cases[ nCase ], 1, &g_out );
+      CHECK_EQ( g_out.nMarkClocks, FDS_CLOCKS_LOOP );
+      ++nCases;
+    }
+    if ( !strcmp( fds_cases[ nCase ].pszName, "clocks: the marks on loops over five frames" ) )
+    {
+      fds_case_run( &fds_cases[ nCase ], 2, &g_out );
+      CHECK_EQ( g_out.nMarkClocks, FDS_CLOCKS_LOOPS );
+      ++nCases;
+    }
+  }
+  CHECK( nCases >= FDS_CASES + 2 );
+  nCases -= 2;
   /* every case and every way to start is in the table */
   CHECK( nCases >= FDS_CASES );
   CHECK( nBoots >= 3 );

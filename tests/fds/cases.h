@@ -750,6 +750,191 @@ static void case_append_damaged( FdsCall *c )
 }
 
 /*-------------------------------------------------------------------*/
+/*  Interrupts, the game's own disk code, time                       */
+/*-------------------------------------------------------------------*/
+
+#define AT_CODE       0x6300      /* the test's handlers and subroutines */
+
+/* A handler at AT_CODE + 16 * n: LDA #$11 * ( n + 1 ), STA $F0, RTI */
+static void fds_put_handlers()
+{
+  for ( unsigned n = 0; n < 4; ++n )
+  {
+    const BYTE aby[] = { 0xa9, (BYTE)( 0x11 * ( n + 1 ) ), 0x85, 0xf0, 0x40 };
+    fds_poke_bytes( AT_CODE + 16 * n, aby, sizeof aby );
+  }
+}
+
+static void fds_emit_bytes( FdsCall *c, const BYTE *p, int n )
+{
+  while ( n-- > 0 )
+    fds_emit( c, *p++ );
+}
+
+/* The NMI with $0100 bits 7-6 = 01, 10, 11: the game's first, second, third vector. The NMI switched on
+   ( $2000 bit 7 and the BIOS' copy at $FF ), the game waits until a handler has said which it is */
+static void case_nmi( FdsCall *c, BYTE by0100 )
+{
+  fds_put_handlers();
+  for ( unsigned n = 0; n < 3; ++n )
+  {
+    fds_poke( 0xdff6 + 2 * n, (BYTE)( AT_CODE + 16 * n ) );
+    fds_poke( 0xdff7 + 2 * n, (BYTE)( ( AT_CODE + 16 * n ) >> 8 ) );
+  }
+  const BYTE aby[] = {
+    0xa9, 0x00, 0x85, 0xf0,             /* LDA #0, STA $F0 */
+    0xa9, by0100, 0x8d, 0x00, 0x01,     /* LDA #n, STA $0100 */
+    0xa5, 0xff, 0x09, 0x80,             /* LDA $FF, ORA #$80 */
+    0x85, 0xff, 0x8d, 0x00, 0x20,       /* STA $FF, STA $2000 */
+    0xa5, 0xf0, 0xf0, 0xfc,             /* wait: LDA $F0, BEQ wait */
+    0xa5, 0xff, 0x29, 0x7f,             /* LDA $FF, AND #$7F */
+    0x85, 0xff, 0x8d, 0x00, 0x20,       /* STA $FF, STA $2000 */
+  };
+  fds_emit_bytes( c, aby, sizeof aby );
+  fds_emit_done( c );
+}
+
+static void case_nmi_40( FdsCall *c ) { case_nmi( c, 0x40 ); }
+static void case_nmi_80( FdsCall *c ) { case_nmi( c, 0x80 ); }
+static void case_nmi_c0( FdsCall *c ) { case_nmi( c, 0xc0 ); }
+
+/* The adapter's timer interrupt with $0101 = $C0 ( the game's vector at $DFFE: a handler that counts to
+   five and reads $4030 ) or $80 ( the BIOS takes it back itself and returns ); then $4030 into $F1 */
+static void case_timer_irq( FdsCall *c, BYTE by0101 )
+{
+  const BYTE abyHandler[] = {
+    0xe6, 0xf0,                         /* INC $F0 */
+    0x48, 0xad, 0x30, 0x40, 0x68,       /* PHA, LDA $4030, PLA */
+    0x40,                               /* RTI */
+  };
+  fds_poke_bytes( AT_CODE + 0x40, abyHandler, sizeof abyHandler );
+  fds_poke( 0xdffe, (BYTE)( AT_CODE + 0x40 ) );
+  fds_poke( 0xdfff, (BYTE)( ( AT_CODE + 0x40 ) >> 8 ) );
+  const BYTE aby[] = {
+    0xa9, 0x00, 0x85, 0xf0,             /* LDA #0, STA $F0 */
+    0xa9, by0101, 0x8d, 0x01, 0x01,     /* LDA #n, STA $0101 */
+    0xa9, 0x00, 0x8d, 0x20, 0x40,       /* LDA #$00, STA $4020 */
+    0xa9, 0x10, 0x8d, 0x21, 0x40,       /* LDA #$10, STA $4021: every 4097 clocks */
+    0xa9, by0101 == 0xc0 ? 0x03 : 0x02, /* LDA #3 ( repeating ) or #2 ( once ) */
+    0x8d, 0x22, 0x40,                   /* STA $4022 */
+    0x58,                               /* CLI */
+    0xa2, 0x00, 0xa0, 0x10,             /* LDX #0, LDY #16 */
+    0xa5, 0xf0, 0xc9, 0x05,             /* wait: LDA $F0, CMP #5 */
+    0xb0, 0x05,                         /* BCS out */
+    0xca, 0xd0, 0xf7,                   /* DEX, BNE wait */
+    0x88, 0xd0, 0xf4,                   /* DEY, BNE wait */
+    0x78,                               /* out: SEI */
+    0xa9, 0x00, 0x8d, 0x22, 0x40,       /* LDA #0, STA $4022 */
+    0xad, 0x30, 0x40, 0x85, 0xf1,       /* LDA $4030, STA $F1 */
+  };
+  fds_emit_bytes( c, aby, sizeof aby );
+  fds_emit_done( c );
+}
+
+static void case_timer_c0( FdsCall *c ) { case_timer_irq( c, 0xc0 ); }
+static void case_timer_80( FdsCall *c ) { case_timer_irq( c, 0x80 ); }
+
+/* A game's own disk code that takes the drive's bytes through the BIOS' interrupt handler, as games with
+   their own loaders do: the drive reset and started, the head on the disk, then $0101 = $40 and the
+   byte's interrupt on: each JSR to a wait loop comes back with the byte in A and X ( the handler drops
+   the interrupt's return and returns from the JSR ). The first block and its CRC into $0200. With
+   bSkip, first $0101 = 5: the handler takes five bytes and counts $0101 down ( mode 00 ), then $40. */
+static void case_own_transfer( FdsCall *c, int bSkip )
+{
+  const BYTE abyWait[] = { 0x58, 0x4c, (BYTE)( AT_CODE + 0x51 ), (BYTE)( ( AT_CODE + 0x51 ) >> 8 ) };   /* CLI, JMP to itself */
+  fds_poke_bytes( AT_CODE + 0x50, abyWait, sizeof abyWait );
+  const BYTE abyStart[] = {
+    0x78,                               /* SEI */
+    0xa9, 0x2e, 0x8d, 0x25, 0x40,       /* LDA #$2E, STA $4025 */
+    0xa9, 0x2d, 0x8d, 0x25, 0x40,       /* LDA #$2D, STA $4025 */
+    0xad, 0x32, 0x40, 0x29, 0x02,       /* ready: LDA $4032, AND #2 */
+    0xd0, 0xf9,                         /* BNE ready */
+  };
+  fds_emit_bytes( c, abyStart, sizeof abyStart );
+  if ( bSkip )
+  {
+    const BYTE aby[] = {
+      0xa9, 0x05, 0x8d, 0x01, 0x01,     /* LDA #5, STA $0101 */
+      0xa9, 0xed, 0x8d, 0x25, 0x40,     /* LDA #$ED, STA $4025 */
+      0x58,                             /* CLI */
+      0xad, 0x01, 0x01, 0xd0, 0xfb,     /* skip: LDA $0101, BNE skip */
+      0x78,                             /* SEI */
+    };
+    fds_emit_bytes( c, aby, sizeof aby );
+  }
+  const BYTE abyRead[] = {
+    0xa9, 0x40, 0x8d, 0x01, 0x01,       /* LDA #$40, STA $0101 */
+    0xa9, 0xed, 0x8d, 0x25, 0x40,       /* LDA #$ED, STA $4025 */
+    0xa0, 0x00,                         /* LDY #0 */
+    0x20, (BYTE)( AT_CODE + 0x50 ), (BYTE)( ( AT_CODE + 0x50 ) >> 8 ),   /* next: JSR wait */
+    0x99, 0x00, 0x02,                   /* STA $0200,Y */
+    0xc8, 0xc0, 0x3a,                   /* INY, CPY #58 */
+    0xd0, 0xf5,                         /* BNE next */
+    0x78,                               /* SEI */
+    0xa9, 0x2e, 0x8d, 0x25, 0x40,       /* LDA #$2E, STA $4025 */
+  };
+  fds_emit_bytes( c, abyRead, sizeof abyRead );
+  fds_emit_done( c );
+}
+
+static void case_own_transfer_40( FdsCall *c ) { case_own_transfer( c, 0 ); }
+static void case_own_transfer_skip( FdsCall *c ) { case_own_transfer( c, 1 ); }
+
+/* The time a routine takes, between two marks ( writes to $4018: tests/fds/machine.h ): STA mark, the
+   routine's JSR, STA mark. The emulator's delay routines are 6502 code with a real one's clock counts.
+   ( Not VINTWait: the emulator's comes back 16 clocks later in the vertical blank than a real one's, the
+   cost of its way into C; its other routines take only that way's time, about 60 clocks, where a real
+   one's take their own. ) */
+static void case_clocks( FdsCall *c, unsigned wRoutine )
+{
+  fds_emit_sta( c, FDS_MARK );
+  fds_emit_jsr( c, wRoutine );
+  fds_emit_sta( c, FDS_MARK );
+  fds_emit_done( c );
+}
+
+static void case_clocks_delay131( FdsCall *c ) { case_clocks( c, 0xe149 ); }
+static void case_clocks_delayms( FdsCall *c )
+{
+  static const BYTE abyY[] = { 1, 2, 7, 0 };
+  c->y = abyY[ fds_rand() % 4 ];
+  case_clocks( c, 0xe153 );
+}
+
+/* The marks themselves on a loop of known length: LDX #100, DEX / BNE ( 2 + 100 * 2 + 99 * 3 + 2 clocks ),
+   then the second STA ( 4 ): 505 clocks. Over frames: that loop 300 times, as 256 and 44 ( each 506 with
+   DEY / BNE, less 1 at the end; 7 clocks before, 13 between, 6 after, then the STA ): 151828 clocks, about
+   five frames. */
+#define FDS_CLOCKS_LOOP       505
+#define FDS_CLOCKS_LOOPS      151828
+static void case_clocks_loop( FdsCall *c )
+{
+  const BYTE aby[] = { 0x8d, 0x18, 0x40, 0xa2, 0x64, 0xca, 0xd0, 0xfd, 0x8d, 0x18, 0x40 };
+  fds_emit_bytes( c, aby, sizeof aby );
+  fds_emit_done( c );
+}
+static void case_clocks_loops( FdsCall *c )
+{
+  const BYTE abyAll[] = {
+    0x8d, 0x18, 0x40,                   /* STA mark */
+    0xa9, 0x2c, 0x85, 0xf2,             /* LDA #44, STA $F2 */
+    0xa0, 0x00,                         /* LDY #0 */
+    0xa2, 0x64, 0xca, 0xd0, 0xfd,       /* outer: LDX #100, DEX / BNE */
+    0x88, 0xd0, 0xf8,                   /* DEY, BNE outer */
+    0xa4, 0xf2, 0xf0, 0x07,             /* LDY $F2, BEQ end */
+    0xa9, 0x00, 0x85, 0xf2,             /* LDA #0, STA $F2 */
+    0x4c, 0x00, 0x00,                   /* JMP outer ( filled in below ) */
+    0x8d, 0x18, 0x40,                   /* end: STA mark */
+  };
+  BYTE abyCode[ sizeof abyAll ];
+  memcpy( abyCode, abyAll, sizeof abyAll );
+  abyCode[ 26 ] = (BYTE)( FDS_CALL_AT + 9 );
+  abyCode[ 27 ] = (BYTE)( ( FDS_CALL_AT + 9 ) >> 8 );
+  fds_emit_bytes( c, abyCode, sizeof abyCode );
+  fds_emit_done( c );
+}
+
+/*-------------------------------------------------------------------*/
 /*  Power on and reset                                               */
 /*-------------------------------------------------------------------*/
 
@@ -822,6 +1007,8 @@ static void fds_boot_run( int nKind, unsigned nSeed, FdsOutcome *pOut, int nMaxF
     RAM[ 0x102 ] = 0x36;
   fds_log_count = 0;
   fds_log_reading = 1;
+  fds_marks = 0;
+  fds_mark_clocks = 0;
   for ( int n = 1; n <= nMaxFrames; ++n )
   {
     fds_frames( 1 );
@@ -985,6 +1172,17 @@ static const FdsCase fds_cases[] =
   { "WriteBlockType ( $E6B0 ), SaveData ( $E5B5 )", case_pieces_save },
   { "the size counters ( $E7A7, $E7AD )", case_sizes },
   { "the error exits ( $E77C, $E77F, $E781 )", case_error_exits },
+  { "NMI: $0100 = $40, the game's first vector", case_nmi_40 },
+  { "NMI: $0100 = $80, the game's second vector", case_nmi_80 },
+  { "NMI: $0100 = $C0, the game's third vector", case_nmi_c0 },
+  { "IRQ: the timer, $0101 = $C0 ( the game's vector )", case_timer_c0 },
+  { "IRQ: the timer, $0101 = $80 ( the BIOS takes it back )", case_timer_80 },
+  { "IRQ: a game's own transfer, $0101 = $40", case_own_transfer_40 },
+  { "IRQ: a game's own transfer, five bytes skipped ( $0101 = 5 ), then $40", case_own_transfer_skip },
+  { "clocks: Delay131", case_clocks_delay131 },
+  { "clocks: Delayms", case_clocks_delayms },
+  { "clocks: the marks on a loop of 505", case_clocks_loop },
+  { "clocks: the marks on loops over five frames", case_clocks_loops },
 };
 
 #define FDS_CASES   ( (int)( sizeof fds_cases / sizeof fds_cases[ 0 ] ) )
