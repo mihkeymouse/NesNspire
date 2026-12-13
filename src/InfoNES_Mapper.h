@@ -609,11 +609,37 @@ void Map191_Apu( WORD wAddr, BYTE byData );
 void Map191_Set_CPU_Banks();
 void Map191_Set_PPU_Banks();
 
+void Map192_Init();
+void Map192_Write( WORD wAddr, BYTE byData );
+void Map192_Start( BYTE byFirst, BYTE byCount );
+void Map192_Set_PPU_Banks();
+void Map192_Mmc3_Chr( DWORD *pdwBank );
+
 void Map193_Init();
 void Map193_Sram( WORD wAddr, BYTE byData );
 
 void Map194_Init();
 void Map194_Write( WORD wAddr, BYTE byData );
+
+void Map195_Init();
+void Map195_Apu( WORD wAddr, BYTE byData );
+BYTE Map195_ReadApu( WORD wAddr );
+void Map195_Ram_Init();
+
+void Map196_Init();
+void Map196_Write( WORD wAddr, BYTE byData );
+void Map196_Bank( WORD wAddr, BYTE byData );
+void Map196_Set_CPU_Banks();
+
+void Map197_Init();
+void Map197_Write( WORD wAddr, BYTE byData );
+void Map197_Sram( WORD wAddr, BYTE byData );
+void Map197_Sync();
+
+void Map198_Init();
+void Map198_Write( WORD wAddr, BYTE byData );
+
+void Map199_Init();
 
 void Map200_Init();
 void Map200_Write( WORD wAddr, BYTE byData );
