@@ -123,7 +123,11 @@ static inline BYTE K6502_Read( WORD wAddr )
       if ( wAddr == 0x4015 )
       {
         // APU control
-        byRet = APU_Reg[ 0x15 ];
+        // Bits 0-4: which channels still play ( not what was last
+        // written here: a program that waits for the end of a DPCM
+        // sample on bit 4 waited for ever ), bit 6: frame IRQ
+        byRet = APU_Reg[ 0x15 ] & 0x40;
+	if ( ApuC5DmaLength > 0 ) byRet |= (1<<4);
 	if ( ApuC1Atl > 0 ) byRet |= (1<<0);
 	if ( ApuC2Atl > 0 ) byRet |= (1<<1);
 	if (  !ApuC3Holdnote ) {
@@ -133,8 +137,13 @@ static inline BYTE K6502_Read( WORD wAddr )
 	}
 	if ( ApuC4Atl > 0 ) byRet |= (1<<3);
 
-	// FrameIRQ
-        APU_Reg[ 0x15 ] &= ~0x40;
+	// Reading acknowledges the frame IRQ: it is not waiting for a CLI
+	// any more
+        if ( APU_Reg[ 0x15 ] & 0x40 )
+        {
+          APU_Reg[ 0x15 ] &= ~0x40;
+          IRQ_State = IRQ_Wiring;
+        }
         return byRet;
       }
       else
@@ -438,13 +447,9 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
         case 0x15:  /* 0x4015 */
           if ( !APU_Mute )
             InfoNES_pAPUWriteControl( wAddr, byData );
-#if 0
-          /* Unknown */
-          if ( byData & 0x10 ) 
-          {
-	    byData &= ~0x80;
-	  }
-#endif
+          // APU_Reg[ 0x15 ] bit 6 is the frame IRQ flag: a write does
+          // not touch it
+          byData = ( byData & ~0x40 ) | ( APU_Reg[ 0x15 ] & 0x40 );
           break;
 
         case 0x16:  /* 0x4016 */
@@ -466,6 +471,14 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             FrameIRQ_Enable = 1;
           } else {
             FrameIRQ_Enable = 0;
+          }
+          // Bit 6 also takes a frame IRQ back that was not served yet
+          // ( the program had interrupts off ): without this it came at
+          // the first CLI, however much later
+          if ( ( byData & 0x40 ) && ( APU_Reg[ 0x15 ] & 0x40 ) )
+          {
+            APU_Reg[ 0x15 ] &= ~0x40;
+            IRQ_State = IRQ_Wiring;
           }
           break;
       }

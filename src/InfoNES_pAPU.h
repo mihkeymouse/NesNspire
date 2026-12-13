@@ -172,6 +172,7 @@ extern int ApuQuality;
 /*-------------------------------------------------------------------*/
 
 extern BYTE  ApuC1Atl;
+extern int   ApuC5DmaLength;
 
 /*-------------------------------------------------------------------*/
 /*  Rectangle Wave #2 resources                                      */

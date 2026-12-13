@@ -1,7 +1,7 @@
 btoads-1 frames 3600 video 06947cf3 audio 69ce7c1a samples 2646000
-cv3-1-01 frames 2200 video 9e167fbd audio 4e4b334a samples 1617000
+cv3-1-01 frames 2200 video 9e167fbd audio 82dbb0ad samples 1617000
 ff1-intro frames 1100 video 1624d0ad audio 98a5d564 samples 808500
-kirby-1-1 frames 2200 video cd849352 audio 65dc9918 samples 1617000
+kirby-1-1 frames 2200 video cd849352 audio 233f2040 samples 1617000
 lagrange frames 7800 video 4486a00f audio f6a9580e samples 5733000
 mm5-stage frames 2600 video 1046b54a audio d448c534 samples 1911000
 punchout frames 2400 video f1f6cb6c audio 84e58b35 samples 1764000
