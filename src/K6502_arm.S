@@ -790,11 +790,14 @@ k6502_\name:
    counts ). rpc is one past the operand and rlast at an address ending in
    FD, so their difference less 0x84 has in its low byte the operand's
    address's low byte less 128; the offset is added to that in the top
-   byte, which overflows when the page is left. */
+   byte, which overflows when the page is left. A branch four back may be
+   a program waiting ( .Lidle ). */
 .macro BRANCH code, skip, test:vararg
         OP      \code
         \test
         b\skip  .Lbranch_skip
+        cmp     r1, #0xfc
+        beq     .Lidle
         sub     r2, rpc, rlast
         mov     r0, r1, lsl #24
         sub     r2, r2, #0x84
@@ -1048,6 +1051,39 @@ _Z10K6502_Stept:
         ldrb    r0, [rpc], #1
         ldrb    r1, [rpc], #1
         add     pc, rtab, r0, lsl #6
+
+/* A branch four back, taken ( r1 is 0xFC ): as BRANCH does it, but if
+   it goes to LDA Zpg in the window and A, N and Z are already what that
+   will load, the two go round until the clocks end with nothing changing
+   ( nothing else runs inside one K6502_Step() ): 6 clocks a turn. The
+   turns are left out except the last, whole or not; the instructions run
+   from here on end the clocks where all of them would have. */
+        PART    idle
+        mov     r0, #0xfc000000
+        sub     r2, rpc, rlast
+        sub     r2, r2, #0x84
+        adds    r2, r0, r2, lsl #24
+        sub     rpc, rpc, #4            @ the target
+        bvs     .Lbranch_cross
+        movs    r2, rs, lsl #8          @ the page is not left: the target is in the
+        beq     2f                      @ window, if there is one
+        ldrb    r0, [rpc]
+        cmp     r0, #0xa5
+        bne     2f
+        ldrb    r0, [rpc, #1]
+        ldrb    r0, [rram, r0]
+        cmp     r0, ra
+        cmpeq   rnz, ra
+        bne     2f
+        mov     r0, rcyc, asr #8
+        subs    r0, r0, #3              @ the clocks left after this branch, less 1
+        ble     2f
+        ldr     r1, [rtab, #L_THIRD]
+        umull   r2, r3, r0, r1
+        mov     r3, r3, lsr #2          @ / 6: the turns left out
+        add     r3, r3, r3, lsl #1
+        sub     rcyc, rcyc, r3, lsl #9  @ 6 clocks each
+2:      NEXT    3
 
 /* A jump to itself ( waiting for an interrupt ): all the jumps left.
    nLeft -= ( ( nLeft + 2 ) / 3 ) * 3 leaves ( clocks left - 1 ) % 3 - 3

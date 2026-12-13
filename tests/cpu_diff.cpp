@@ -163,6 +163,14 @@ static void write_code(BYTE *p, unsigned at, unsigned end) {
     else if (r < 247) op = 0x6c;
     else if (r < 249) op = 0x40;
     else if (r < 250) op = 0x00;
+    else if (r < 253 && at + 4 <= end) {                                // a program waiting: LDA Zpg and a branch back to it, or nearly that
+      unsigned v = rnd_n(12);
+      p[at++] = v == 0 ? 0xa6 : v == 1 ? 0xa4 : 0xa5;
+      p[at++] = rnd_n(4) ? rnd_n(8) : rnd_n(256);
+      p[at++] = 0x10 + (rnd_n(8) << 5);
+      p[at++] = v == 2 ? 0xfb : v == 3 ? 0xfd : 0xfc;
+      continue;
+    }
     else op = rnd_n(256);
     p[at++] = op;
     if (op == 0x4c && rnd_n(4) == 0) a = 0x8000 + (rnd_n(4) << 13) + at - 1;    // to itself, if the bank is there
