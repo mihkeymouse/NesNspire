@@ -221,23 +221,20 @@ static void build_rom_title(char *dest, size_t dest_size, const char *file_name)
   }
 }
 
-// A Disk System disk ( a .fds file ) in the list: that it is one, and how many sides it has
-static bool fill_disk_entry(RomBrowserEntry *entry, const char *full_path, const char *file_name) {
-  size_t len = strlen(file_name);
-  uint8_t first[16];
-  if (len < 8 || strcasecmp(file_name + len - 8, ".fds.tns") != 0)
-    return false;
-  int sides = NesDisk_PeekSides(first, rom_source_peek(full_path, first, sizeof(first)));
+// A Disk System disk ( a .fds file, plain, in a zip or on the drive: its first bytes say ) in the list: that it is
+// one, and how many sides it has
+static bool fill_disk_entry(RomBrowserEntry *entry, const uint8_t *first, size_t got) {
+  int sides = NesDisk_PeekSides(first, got);
   if (sides == 0)
     return false;
   entry->valid_header = true;
   entry->mapper = 20;
-  strcpy(entry->console, "Disk System");
-  strcpy(entry->mirroring, "The game's");
+  strcpy(entry->format, "Disk");
+  strcpy(entry->mirroring, "Game's");
   if (sides > 0)
-    snprintf(entry->format, sizeof(entry->format), "Disk, %d side%s", sides, sides == 1 ? "" : "s");
+    snprintf(entry->console, sizeof(entry->console), "FDS, %d side%s", sides, sides == 1 ? "" : "s");
   else
-    strcpy(entry->format, "Disk");
+    strcpy(entry->console, "FDS");
   return true;
 }
 
@@ -264,12 +261,11 @@ static void fill_rom_browser_entry(RomBrowserEntry *entry, const char *full_path
     entry->has_state = file_exists(temp_path);
   }
 
-  if (fill_disk_entry(entry, full_path, file_name))
-    return;
-
   struct NesHeader_tag header;
-  if (rom_source_peek(full_path, (uint8_t *)&header, sizeof(header)) != sizeof(header) ||
-      memcmp(header.byID, "NES\x1a", 4) != 0)
+  size_t got = rom_source_peek(full_path, (uint8_t *)&header, sizeof(header));
+  if (fill_disk_entry(entry, (const uint8_t *)&header, got))
+    return;
+  if (got != sizeof(header) || memcmp(header.byID, "NES\x1a", 4) != 0)
     return;
 
   entry->valid_header = true;
@@ -719,6 +715,8 @@ static void osd_key_rows(int y) {
   for (int i = 0; i < NES_OSD_H * 320; ++i) p[i] = OSD_KEY;
 }
 
+static int disk_error_said;   // the disk error last said (NesDisk_BootError), 0 none
+
 static void say(const char *text) {
   nes_osd_message(text);
   osd_toast_fresh = true;
@@ -975,6 +973,9 @@ static bool run_menu(void) {
   host.slot_delete = host_slot_delete;
   host.settings_changed = host_settings_changed;
   host.fast_screen = plat_fast_screen();
+  host.disk_sides = NesDisk_Sides();
+  host.disk_side = NesDisk_Side;
+  host.disk_insert = NesDisk_Insert;
   switch (nes_menu_run(&host)) {
     case NES_MENU_RESET:
       InfoNES_Reset();
@@ -1089,6 +1090,19 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
       settings_dirty = true;
       apply_settings();
       say(settings.palette ? "Palette: NTSC" : "Palette: default");
+    }
+  }
+
+  // a disk game that did not start (no disk in the drive, a side it cannot start from, a damaged disk): said once on
+  // the message line (the BIOS' error number); Settings > Disk puts another side in
+  int boot_error = NesDisk_BootError();
+  if (boot_error != disk_error_said) {
+    disk_error_said = boot_error;
+    if (boot_error) {
+      char text[48];
+      snprintf(text, sizeof(text), "Disk error %02X: try another side (menu)", boot_error);   // (as the BIOS says it: ERR.24)
+      say(text);
+      log_message("%s", text);
     }
   }
 
@@ -1562,7 +1576,25 @@ static void load_sram(void) {
   log_message("SRAM loaded");
 }
 
+// A Disk System game's disk: what the game wrote to it, kept in the file a cartridge's battery save would have (the
+// .fds file itself is never written; src/NES_State.cpp says the format). Read after the load, before the game
+// runs; written when the game is left (InfoNES_Menu: the disk is in the ROM block, which InfoNES_Main frees before
+// it returns), if the game wrote to the disk.
+static void load_disk_changes(void) {
+  if (!NesDisk_Sides()) return;
+  log_message(NesDisk_LoadChanges(save_name) == 0 ? "Disk save loaded" : "No disk save taken, the disk as the file has it");
+}
+
+static void save_disk_changes(void) {
+  if (!ROM || !NesDisk_Changed()) return;
+  devices_write_begin("the disk's save");
+  int failed = NesDisk_SaveChanges(save_name) != 0;
+  devices_write_end();
+  log_message(failed ? "Failed to write the disk save" : "Disk save written");
+}
+
 static void save_sram(void) {
+  save_disk_changes();
   if (!ROM_SRAM) return;
   devices_write_begin("the game's save");
   FILE *fp = fopen(save_name, "wb");
@@ -1659,6 +1691,7 @@ int main(int argc, char *argv[]) {
     }
 
     quit_requested = false;
+    disk_error_said = 0;
     back_to_list   = false;
     fast_forward   = false;
     want           = WANT_NOTHING;
@@ -1697,6 +1730,7 @@ int main(int argc, char *argv[]) {
       apply_settings();
       osd_forget();
       load_sram();
+      load_disk_changes();
       pacer_resync(&pacer, plat_ticks());
 
       //Main Hoon Na!
@@ -1741,7 +1775,10 @@ int main(int argc, char *argv[]) {
 //Core callbacks
 //Called once per frame :  return -1 to exit the emulation loop
 int InfoNES_Menu() {
-  return quit_requested ? -1 : 0;
+  if (!quit_requested)
+    return 0;
+  save_disk_changes();
+  return -1;
 }
 
 // Parse iNES header, allocate and fill PRG/CHR buffers

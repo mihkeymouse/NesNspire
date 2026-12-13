@@ -356,6 +356,67 @@ expect zip-cut "MSGBOX NesNspire: Failed to load ROM"
 expect zip-cut "The zip file is damaged"
 expect zip-cut "Loading details: title=Cut region=Unknown mapper=-1 prg=0KB chr=0KB"
 
+# Disk System games (tests/fds/mkdisk.py's test disk: it counts its runs in a file it writes on side A, asks for
+# side B, which goes in by itself, then stands still with what each step gave on the screen). Demo.fds.tns is
+# the list's first game. What the game wrote to its disk is written at the exit to Demo.fds.srm (the .fds file
+# itself is never written) and read at the next start: the run count on the screen is one more.
+python3 tests/fds/mkdisk.py $B/fds > /dev/null || { echo "frontend: fds: the test disks were not made"; bad=1; }
+fds_folder() {   # fds_folder NAME FILE NAME-IN-FOLDER: a fresh calculator folder with Mario and that disk
+    local d=$B/calc-$1
+    rm -rf "$d"; mkdir -p "$d"
+    cp "$2" "$d/$3"; cp "$ROMS/smb.nes" "$d/Mario.nes.tns"
+    head -c 300000 /dev/urandom > "$d/NesNspire.tns"
+}
+FDSPLAY="200:=X-list,500:ENTER,600:-,7000:=X-game,7500:HOME"
+fds_folder fds $B/fds/demo.fds Demo.fds.tns
+KEEP=1 run fds landscape 300 "${FDSPLAY//X/fa}"
+expect fds "ROM selected: .*Demo.fds.tns"
+expect fds "Loading details: title=Demo region=Unknown mapper=20"
+expect fds "No disk save taken"
+expect fds "Disk save written"
+[ -s $B/calc-fds/Demo.fds.srm ] || { echo "frontend: fds: no Demo.fds.srm after the run"; bad=1; }
+cmp -s $B/calc-fds/Demo.fds.tns $B/fds/demo.fds || { echo "frontend: fds: the .fds file was written"; bad=1; }
+cp $B/fds.out $B/fds-first.out
+KEEP=1 run fds landscape 300 "${FDSPLAY//X/fb}"
+expect fds "Disk save loaded"
+cmp -s $OUT/fa-game.ppm $OUT/fb-game.ppm && { echo "frontend: fds: the second run shows the first run's count: the disk's save was not taken"; bad=1; }
+cmp -s $OUT/fa-list.ppm $OUT/fb-list.ppm && { echo "frontend: fds: the list does not say the disk has a save"; bad=1; }
+# The same disk zipped (Demo.zip.tns with demo.fds in it): the same pictures as the plain one's first run, its
+# save Demo.zip.srm
+python3 -c "
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as z: z.write(sys.argv[1], 'Demo (Japan).fds')" $B/fds/demo.fds $B/demo-fds.zip
+fds_folder fds-zip $B/demo-fds.zip Demo.zip.tns
+KEEP=1 run fds-zip landscape 300 "${FDSPLAY//X/fz}"
+expect fds-zip "Loading details: title=Demo region=Unknown mapper=20"
+have fds-zip Demo.zip.srm
+cmp -s $OUT/fz-game.ppm $OUT/fa-game.ppm || { echo "frontend: fds-zip: the zipped disk is not the picture of the plain one"; bad=1; }
+# On the USB drive, named as on a PC: its save is beside the program, under the name its copy there would have
+rm -rf $B/drive-fds; mkdir -p $B/drive-fds; cp $B/fds/demo.fds $B/drive-fds/Demo.fds
+( cd $B/drive-fds && find . | sort && find . -type f | sort | xargs -d '\n' sha256sum ) > $B/drive-fds.sums
+FAKE_DRIVE=$B/drive-fds run fds-drive landscape 300 "300:UP,400:-,700:ENTER,800:-,1200:=fd-top,1300:ENTER,1400:-,7800:=fd-game,8300:HOME"
+expect fds-drive "ROM selected: usb:/Demo.fds$"
+expect fds-drive "SRAM path: $B/calc-fds-drive/Demo.fds.srm"
+expect fds-drive "Disk save written"
+have fds-drive Demo.fds.srm
+drive_same fds
+cmp -s $OUT/fd-game.ppm $OUT/fa-game.ppm || { echo "frontend: fds-drive: the disk from the drive is not the picture of the calculator's copy"; bad=1; }
+# The menu's Disk tile (SETTINGS' first for a disk game): side B is in (the game asked for it); enter takes the
+# disk out, enter puts side A in; the game goes on.
+TO_DISK="8000:MENU,8100:-,8500:UP,8600:-,8800:LEFT,8900:-,9100:DOWN,9200:-"
+fds_folder fds-menu $B/fds/demo.fds Demo.fds.tns
+KEEP=1 run fds-menu landscape 300 "500:ENTER,600:-,$TO_DISK,9400:=dm-disk-b,9500:ENTER,9600:-,9800:=dm-disk-out,10000:ENTER,10100:-,10300:=dm-disk-a,10500:ESC,10600:-,10800:ESC,10900:-,12000:=dm-after,12500:HOME"
+expect fds-menu "Disk save written"
+# A disk whose first file's block is damaged: the game does not start, the message line says the BIOS' error
+# (a real BIOS shows "DISK TROUBLE ERR.24" for this disk)
+python3 -c "
+import sys
+b = bytearray(open(sys.argv[1], 'rb').read()); b[16 + 58] = 0
+open(sys.argv[2], 'wb').write(b)" $B/fds/demo.fds $B/bad.fds
+fds_folder fds-bad $B/bad.fds Bad.fds.tns
+KEEP=1 run fds-bad landscape 300 "500:ENTER,600:-,2500:=fx-error,3500:HOME"
+expect fds-bad "Disk error 24: try another side"
+
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
 import sys
 from PIL import Image
