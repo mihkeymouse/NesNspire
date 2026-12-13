@@ -121,6 +121,9 @@ const char *rom_source_read(const char *path, uint8_t **image, size_t *size) {
     raw_close(f);
     return error;
   }
+  /* a plain image: read from its start, as if its first bytes had not been looked at (were this to fail, the
+     read below would come short and say so) */
+  raw_seek(f, 0);
   long len = raw_size(f);
   if (len <= 0)
     error = "The file is empty or cannot be read";
