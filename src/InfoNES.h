@@ -296,6 +296,7 @@ extern BYTE MapperSub;
 /* Other */
 extern BYTE ROM_Mirroring;
 extern BYTE ROM_SRAM;
+extern BYTE SRAM_PLAIN;
 extern BYTE ROM_Trainer;
 extern BYTE ROM_FourScr;
 

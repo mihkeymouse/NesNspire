@@ -14,7 +14,7 @@
 // to the last bytes of a bank), and the same in RAM and the cartridge RAM. Every so often the registers
 // and the program counter are set anew: into ROM, RAM, a mirror, the registers, around a bank's end.
 // The fake mapper switches ROM banks and the cartridge RAM bank on writes and on reads, asks for interrupts,
-// and now and then flips ROM_SRAM.
+// and now and then flips SRAM_PLAIN.
 //
 //   cpu-diff [-n steps] [-s seed] [-v]        prints one line; exit status 1 on a difference
 #include <stdint.h>
@@ -30,7 +30,7 @@ BYTE RAM[0x800];
 BYTE SRAM[0x2000];
 BYTE *SRAMBANK;
 extern BYTE *ROMBANK[4];        // in K6502_arm.S, next to the registers
-BYTE ROM_SRAM;
+BYTE SRAM_PLAIN;
 extern WORD PC;
 extern BYTE SP, F, A, X, Y;
 extern BYTE IRQ_State, IRQ_Wiring, NMI_State, NMI_Wiring;
@@ -42,7 +42,7 @@ BYTE ref_RAM[0x800];
 BYTE ref_SRAM[0x2000];
 BYTE *ref_SRAMBANK;
 BYTE *ref_ROMBANK[4];
-BYTE ref_ROM_SRAM;
+BYTE ref_SRAM_PLAIN;
 extern WORD ref_PC;
 extern BYTE ref_SP, ref_F, ref_A, ref_X, ref_Y;
 extern BYTE ref_IRQ_State, ref_IRQ_Wiring, ref_NMI_State, ref_NMI_Wiring;
@@ -55,7 +55,7 @@ static BYTE pool[NBANKS * 0x2000];
 
 struct Machine {
   const char *name;
-  BYTE *ram, *sram, **srambank, **rombank, *rom_sram;
+  BYTE *ram, *sram, **srambank, **rombank, *sram_plain;
   WORD *pc, *clocks;
   BYTE *sp, *f, *a, *x, *y, *irq_state, *irq_wiring, *nmi_state, *nmi_wiring;
   void (*step)(WORD);
@@ -66,9 +66,9 @@ struct Machine {
   unsigned nlog;
   uint32_t log[LOGMAX][2];
 };
-static Machine asm_m = { "asm", RAM, SRAM, &SRAMBANK, ROMBANK, &ROM_SRAM, &PC, &g_wPassedClocks,
+static Machine asm_m = { "asm", RAM, SRAM, &SRAMBANK, ROMBANK, &SRAM_PLAIN, &PC, &g_wPassedClocks,
                          &SP, &F, &A, &X, &Y, &IRQ_State, &IRQ_Wiring, &NMI_State, &NMI_Wiring, K6502_Step };
-static Machine ref_m = { "c++", ref_RAM, ref_SRAM, &ref_SRAMBANK, ref_ROMBANK, &ref_ROM_SRAM, &ref_PC, &ref_g_wPassedClocks,
+static Machine ref_m = { "c++", ref_RAM, ref_SRAM, &ref_SRAMBANK, ref_ROMBANK, &ref_SRAM_PLAIN, &ref_PC, &ref_g_wPassedClocks,
                          &ref_SP, &ref_F, &ref_A, &ref_X, &ref_Y, &ref_IRQ_State, &ref_IRQ_Wiring, &ref_NMI_State,
                          &ref_NMI_Wiring, ref_K6502_Step };
 
@@ -87,7 +87,7 @@ static void note(Machine *m, unsigned kind, unsigned addr, unsigned data) {
 static void mapper(Machine *m, uint32_t r) {
   if ((r & 3) == 0) set_bank(m, (r >> 2) & 3, (r >> 4) % NBANKS);
   if ((r & 0x3000) == 0) set_sbank(m, (r >> 14) % 5);                   // SRAM, alt, or one of three ROM banks
-  if ((r & 0xff0000) == 0) *m->rom_sram ^= 2;
+  if ((r & 0xff0000) == 0) *m->sram_plain ^= 2;
 }
 static unsigned io_read(Machine *m, unsigned addr) {
   uint32_t r = next(&m->rng);
@@ -190,7 +190,7 @@ static unsigned long long steps_run, clocks_run, far_calls, single[256];
 static unsigned peek(Machine *m, unsigned addr) {       // for the statistics only
   if (addr < 0x2000) return m->ram[addr & 0x7ff];
   if (addr >= 0x8000) return m->rombank[(addr >> 13) & 3][addr & 0x1fff];
-  if (addr >= 0x6000) return (*m->rom_sram ? m->sram : *m->srambank)[addr & 0x1fff];
+  if (addr >= 0x6000) return (*m->srambank)[addr & 0x1fff];
   return 0x100;
 }
 
@@ -218,7 +218,7 @@ static void new_scene(void) {
     BOTH(for (int i = 0; i < 4; ++i) set_bank(m, i, first + i));
   }
   if (rnd_n(16) == 0) BOTH(set_sbank(m, (c >> 8) % 5));
-  if (rnd_n(64) == 0) BOTH(*m->rom_sram ^= 2);
+  if (rnd_n(64) == 0) BOTH(*m->sram_plain ^= 2);
   if (rnd_n(8) == 0) {                                                           // new RAM: bytes or instructions
     static BYTE fresh[0x800];
     unsigned at = rnd_n(0x700), n = 1 + rnd_n(0x100);
@@ -247,7 +247,7 @@ static int same(int with_sram) {
   Machine *p = &asm_m, *q = &ref_m;
   if (*p->pc != *q->pc || *p->sp != *q->sp || *p->f != *q->f || *p->a != *q->a || *p->x != *q->x || *p->y != *q->y) return 0;
   if (*p->clocks != *q->clocks || *p->nmi_state != *q->nmi_state || *p->irq_state != *q->irq_state) return 0;
-  if (*p->nmi_wiring != *q->nmi_wiring || *p->irq_wiring != *q->irq_wiring || *p->rom_sram != *q->rom_sram) return 0;
+  if (*p->nmi_wiring != *q->nmi_wiring || *p->irq_wiring != *q->irq_wiring || *p->sram_plain != *q->sram_plain) return 0;
   if (p->rng != q->rng || p->sbank != q->sbank || memcmp(p->bank, q->bank, sizeof p->bank)) return 0;
   if (p->nlog != q->nlog || memcmp(p->log, q->log, (p->nlog < LOGMAX ? p->nlog : LOGMAX) * sizeof p->log[0])) return 0;
   if (memcmp(p->ram, q->ram, 0x800)) return 0;
@@ -264,8 +264,8 @@ static void report(const Regs &before, unsigned clocks, const int *bank_before) 
   printf("\n");
   print_regs("c++", regs_of(q));
   print_regs("asm", regs_of(p));
-  printf("  banks c++ %d %d %d %d s %d ROM_SRAM %d, asm %d %d %d %d s %d ROM_SRAM %d\n", q->bank[0], q->bank[1], q->bank[2], q->bank[3],
-         q->sbank, *q->rom_sram, p->bank[0], p->bank[1], p->bank[2], p->bank[3], p->sbank, *p->rom_sram);
+  printf("  banks c++ %d %d %d %d s %d SRAM_PLAIN %d, asm %d %d %d %d s %d SRAM_PLAIN %d\n", q->bank[0], q->bank[1], q->bank[2], q->bank[3],
+         q->sbank, *q->sram_plain, p->bank[0], p->bank[1], p->bank[2], p->bank[3], p->sbank, *p->sram_plain);
   for (unsigned i = 0; i < 0x800; ++i)
     if (p->ram[i] != q->ram[i]) { printf("  RAM[%03x] c++ %02x asm %02x\n", i, q->ram[i], p->ram[i]); break; }
   for (unsigned i = 0; i < 0x2000; ++i)
@@ -315,7 +315,7 @@ int main(int argc, char **argv) {
   memcpy(ref_m.sram, asm_m.sram, 0x2000);
   memcpy(ref_m.alt, asm_m.alt, 0x2000);
   unsigned b0 = rnd();
-  BOTH(for (int i = 0; i < 4; ++i) set_bank(m, i, (b0 >> (i * 4)) % NBANKS); set_sbank(m, 0); *m->rom_sram = b0 >> 30 & 2;
+  BOTH(for (int i = 0; i < 4; ++i) set_bank(m, i, (b0 >> (i * 4)) % NBANKS); set_sbank(m, 0); *m->sram_plain = b0 >> 30 & 2;
        m->rng = seed + 77; *m->clocks = 0);
   new_scene();
 

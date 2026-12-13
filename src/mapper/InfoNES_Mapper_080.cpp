@@ -115,6 +115,7 @@ void Map80_Sram( WORD wAddr, BYTE byData )
       } else {
         InfoNES_Mirroring( 0 );
       }
+      break;
 
     /* Set ROM Banks */
     case 0x7efa:

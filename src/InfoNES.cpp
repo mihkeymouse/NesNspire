@@ -280,6 +280,11 @@ BYTE MapperSub;
 BYTE ROM_Mirroring;
 /* It has SRAM */
 BYTE ROM_SRAM;
+
+/* $6000-$7FFF writes: 1 when the mapper has nothing there (no handler of its own), so a write is the cartridge
+   RAM's alone and the CPU stores it without a call. Set after the mapper's init; nothing to do with the battery
+   bit, which says only whether the RAM is kept in a file. */
+BYTE SRAM_PLAIN;
 /* It has Trainer */
 BYTE ROM_Trainer;
 /* Four screen VRAM  */
@@ -541,6 +546,7 @@ int InfoNES_Reset()
 
   // Set up a mapper initialization function
   MapperTable[ nIdx ].pMapperInit();
+  SRAM_PLAIN = ( MapperSram == Map0_Sram );
 
   /*-------------------------------------------------------------------*/
   /*  Reset CPU                                                        */

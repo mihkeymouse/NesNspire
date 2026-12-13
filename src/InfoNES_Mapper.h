@@ -107,8 +107,9 @@ static inline BYTE *InfoNES_CramPage( DWORD dwPage )
 /*  Macros ( Mapper specific )                                       */
 /*-------------------------------------------------------------------*/
 
-/* The address of 8Kbytes unit of the Map5 ROM */
-#define Map5_ROMPAGE(a)     &Map5_Wram[ ( (a) & 0x07 ) * 0x2000 ]
+/* The address of 8Kbytes unit of the Map5 RAM: page 0 is the cartridge RAM ( SRAM, kept in the battery file ),
+   the others the mapper's own */
+#define Map5_ROMPAGE(a)     ( ( (a) & 0x07 ) ? &Map5_Wram[ ( (a) & 0x07 ) * 0x2000 ] : SRAM )
 /* The address of 1Kbytes unit of the Map6 Chr RAM */
 #define Map6_VROMPAGE(a)    &Map6_Chr_Ram[ (a) * 0x400 ]
 /* The address of 1Kbytes unit of the Map19 Chr RAM */
@@ -163,6 +164,7 @@ void Map4_Set_PPU_Banks();
 void Map5_Init();
 void Map5_Write( WORD wAddr, BYTE byData );
 void Map5_Apu( WORD wAddr, BYTE byData );
+void Map5_Sram( WORD wAddr, BYTE byData );
 BYTE Map5_ReadApu( WORD wAddr );
 void Map5_HSync();
 void Map5_RenderScreen( BYTE byMode );
