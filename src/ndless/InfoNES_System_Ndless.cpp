@@ -607,6 +607,7 @@ static void apply_settings(void) {
   // 0 auto, 1 off, 2..4: one picture in 2..4
   pacer.manual = settings.frameskip > 4 ? 0 : settings.frameskip;
   devices_sound_volume(settings.volume);
+  devices_bluetooth_set(settings.bluetooth);
   ++frame_look;
 }
 
@@ -849,6 +850,7 @@ static bool run_menu(void) {
   memset(&host, 0, sizeof(host));
   host.sound_status = devices_sound_status;
   host.keys_status = devices_pad_status;
+  host.bluetooth = devices_bluetooth();
   host.title = selected_rom_entry_valid ? selected_rom_entry.title : rom_name;
   host.version = NESNSPIRE_VERSION;
   host.picture = picture;
@@ -1257,6 +1259,7 @@ int main(int argc, char *argv[]) {
   dev_host_calls.timing_reset = host_timing_reset;
   dev_host_calls.save_now = host_save_now;
   dev_host_calls.screen_back = host_screen_back;
+  devices_bluetooth_set(settings.bluetooth);   // (off: Bluetooth doesn't start with the other USB drivers)
   const char *last_run = devices_start(&dev_host_calls);
   if (last_run)
     log_message("USB: %s", last_run);

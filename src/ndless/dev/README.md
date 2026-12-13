@@ -1,6 +1,6 @@
 # src/ndless/dev: gpSP's USB device layer, vendored for NesNspire
 
-USB sound and USB controllers for NesNspire are the owner's gpSP device layer (the code that ran on his calculators), not a rewrite.
+USB sound, USB controllers and Bluetooth for NesNspire are the owner's gpSP device layer (the code that ran on his calculators), not a rewrite.
 The frontend sees none of it: it calls `src/ndless/nes_devices.h`, implemented here by
 `devices_nspire.c` and on the PC by `tests/frontend/fake_devices.c`.
 
@@ -30,9 +30,21 @@ the cable); dev_log.c with NesNspire's file names, build text and two sentences 
 - `dev_exit_wraps.c`: `--wrap=abort` and `--wrap=nspire_os_backstop_arm` (after PocketSNES's).
 - `../nes_sound.c`: the NES's five channels into the ring of stereo frames the layer's mixer reads.
 - `build_id.sh`: the commit and time for the layer's logs.
+- `dev_bt.c`: gpSP's Bluetooth page operations (nspire_bt_page.c) handed to the NES menu as its own `nes_bt_ops`
+  (`../menu/nes_menu.h`), and the two names gpSP's menu file gave the glue. The page itself is
+  `../menu/nes_menu.c` bluetooth_page (gpSP's nspire_bluetooth_page as a list on the NES menu's kit).
 
-nspire_bt_page.c is vendored for the Bluetooth stage and not built yet; nspire_bt_glue.c is built with
--DNSPIRE_NO_BT (its empty stand-ins).
+## Bluetooth
+
+Controllers and headphones through a USB Bluetooth dongle: nspire_bt_glue.c and nspire_bt_page.c over
+third_party/nspire-bt. It is a setting (Settings > Bluetooth, its switch), **off until switched on**: while off
+nothing of it is started (no driver registered, no memory taken, nothing per frame but a test of two words).
+Controllers get a player as the USB ones do (devices_nspire.c read_pads: the first in is player 1). Headphones
+get the game's sound through nspire_audio.c's own path (bt_frame_end: the mixer's frames read in place, SBC
+encoded in the library), with a USB adapter playing beside them or alone; the Volume setting is theirs too. The
+key store (nesnspire_files/bt/bt_keys.dat.tns) is written by the glue only from a menu's key read
+(devices_poll(0)), never from a game frame. gpSP's settings for the output (Automatic), the codec (Automatic)
+and the buffer have no place in NesNspire's menu: they stay at gpSP's defaults.
 
 ## What is left out, on purpose
 
@@ -60,7 +72,9 @@ nspire_bt_page.c is vendored for the Bluetooth stage and not built yet; nspire_b
 Nothing of NesNspire's use of this layer has run on a calculator. From gpSP's notes (DEVNOTES.md of the gpSP
 tree; ps-port/notes/gpsp-devices.md): the layer's files of r18 and of r19 up to 492b4be ran on both of the owner's
 calculators (USB sound adapter, wired pads on the CX II); later r19 commits ran on the CX II; 6ad8116's Dec 12
-changes ran in the CX II's menus only. On the older CX (OS 4.5) no USB controller has ever worked. dev_pace.c,
+changes ran in the CX II's menus only. On the older CX (OS 4.5) no USB controller has ever worked, and no
+Bluetooth device has ever connected. Bluetooth on the CX II ran in gpSP (controllers, headphones); here it only
+compiles and links: dev_bt.c and the menu's page ran on the PC over made-up devices, never over the library. dev_pace.c,
 dev_log.c and dev_link_stub.c are PocketSNES's and have run only in its PC and ARM models. dev_host.c,
 devices_nspire.c, dev_exit_wraps.c and the platform's changes compile and are read through; the PC tests run the
 frontend's side against a stand-in.

@@ -138,6 +138,24 @@ expect pad "player 2's pad as the game got it: 10 20 40 80 08 04 02 00 02 01 00 
 expect pad "pauses 2; write brackets 2;"
 cmp -s $OUT/w-play.ppm $OUT/v-play.ppm || { echo "frontend: pad: the picture at 8 s differs from the keypad's"; bad=1; }
 
+# Bluetooth (fake_devices.c's made-up devices; the page and its tile are the menu's own code). Off at first: the
+# tile says so, the page is its switch alone. Enter turns it on: the list. Down to the Pro Controller (Search, the
+# connected DualSense, the controller without a name, then it), enter pairs it: it is under PAIRED and still the
+# picked line; enter again disconnects it; del asks, and the second answer forgets it. Esc: the tile says what is
+# connected. The switch is a setting: the next run starts with Bluetooth on.
+TO_BT="$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:DOWN,11100:-,11300:=b-tile,11400:ENTER,11500:-,11800:=b-off"
+BT_ON="12000:ENTER,12100:-,12600:=b-on,12700:DOWN,12800:-,13000:DOWN,13100:-,13300:DOWN,13400:-,13600:DOWN,13700:-,13900:=b-picked"
+BT_PAIR="14000:ENTER,14100:-,14500:=b-paired,14700:ENTER,14800:-,15100:DEL,15200:-,15500:=b-ask,15600:RIGHT,15700:-,15900:ENTER,16000:-,16400:=b-forgot"
+FAKE_BT=1 run bluetooth landscape 300 "$START,$TO_BT,$BT_ON,$BT_PAIR,16600:ESC,16700:-,17000:=b-tile-on,17200:ESC,17300:-,17500:ESC,17600:-,18500:HOME"
+expect bluetooth "devices: bt off at the start"
+expect bluetooth "devices: bt switch on"
+expect bluetooth "devices: bt pair Pro Controller"
+expect bluetooth "devices: bt disconnect Pro Controller"
+expect bluetooth "devices: bt forget Pro Controller"
+expect bluetooth "devices: bt on at the end"
+KEEP=1 FAKE_BT=1 run bluetooth landscape 300 "$START,9000:HOME"
+expect bluetooth "devices: bt on at the start"
+
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
 import sys
 from PIL import Image

@@ -137,6 +137,7 @@ void nes_settings_defaults(nes_settings *s)
   s->fps_counter = 0;    /* off */
   s->palette = 0;        /* default */
   s->hide_edges = 0;     /* shown */
+  s->bluetooth = 0;      /* off: nothing of it runs until its page's switch is turned on */
 }
 
 int nes_settings_load(const char *program_path, nes_settings *s)
@@ -163,6 +164,8 @@ int nes_settings_load(const char *program_path, nes_settings *s)
     s->frameskip = d.frameskip;
   if (s->fps_counter > 1)
     s->fps_counter = d.fps_counter;
+  if (s->bluetooth > 1)
+    s->bluetooth = d.bluetooth;
   if (s->palette > 1)
     s->palette = d.palette;
   if (s->hide_edges > 1)

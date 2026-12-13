@@ -45,18 +45,23 @@ AR := arm-none-eabi-ar
 DEV_O3 := nspire_audio
 DEV_O2 := nspire_os nspire_usbport nspire_arbiter nspire_padstatus nspire_usbpad_glue dev_pace dev_host \
           dev_link_stub devices_nspire
-DEV_OS := nspire_exit nspire_padlog nspire_usbcycle nspire_usbquiet nspire_bt_glue dev_log dev_exit_wraps
+DEV_OS := nspire_exit nspire_padlog nspire_usbcycle nspire_usbquiet nspire_bt_glue nspire_bt_page dev_bt dev_log \
+          dev_exit_wraps
 DEV_OBJS := $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O3) $(DEV_O2) $(DEV_OS))) \
             $(DEV)/audio_pcm.o $(DEV)/audio_uac.o $(DEV)/audio_os.o
 USBPAD_LIB := $(TP)/nspire-usbpad/build/nspire/libusbpad.a
 USBPAD_OBJ := $(TP)/nspire-usbpad/build/nspire/usbpad_nes.o
+# Bluetooth: the owner's nspire-bt (BTstack, the calculator's port and USB transport, the profiles) with LE
+# controllers and without AVRCP (gpSP's BT_LE=full BT_AVRCP=0): its own Makefile's NBT_NO_AVRCP=1.
+BT_LIB := $(TP)/nspire-bt/build/nspire/libnspirebt-noavrcp.a
 BUILD_ID := build/nes_build_id.h
-DEV_DEFS := -DNSPIRE_RUNTIME_AUDIO -DNSPIRE_NO_USBMS -DNSPIRE_NO_BT \
+DEV_DEFS := -DNSPIRE_RUNTIME_AUDIO -DNSPIRE_NO_USBMS \
             -DRING_FRAMES=16384 -DUA_NX=4 -DUA_NF=14 -DUA_START_ONE
 DEV_FLAGS := -marm -march=armv5te -mtune=arm926ej-s -std=gnu99 -msoft-float -funsigned-char -fno-common \
              -fomit-frame-pointer -ffast-math -ffunction-sections -D_GNU_SOURCE -Wall -Wno-format-truncation -MMD -MP \
              -Isrc/ndless -I$(DEV) -I$(DEV)/compat -Ibuild \
-             -I$(TP)/nspire-usbpad -I$(TP)/nspire-usbshim -I$(TP)/nspire-usbaudio/src $(DEV_DEFS)
+             -I$(TP)/nspire-usbpad -I$(TP)/nspire-usbshim -I$(TP)/nspire-usbaudio/src \
+             -I$(TP)/nspire-bt/include -I$(TP)/nspire-bt/port $(DEV_DEFS)
 $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O3))) $(DEV)/audio_pcm.o: DEV_OPT := -O3
 $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O2))) $(DEV)/audio_os.o: DEV_OPT := -O2
 $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_OS))) $(DEV)/audio_uac.o: DEV_OPT := -Os -fdata-sections
@@ -71,7 +76,7 @@ $(TARGET).tns: $(TARGET).elf
 	$(GENZEHN) --input $^ --output $(TARGET).zehn --name $(TARGET)
 	$(MAKE_PRG) $(TARGET).zehn $@
 
-$(TARGET).elf: $(OBJS) $(USBPAD_OBJ)
+$(TARGET).elf: $(OBJS) $(USBPAD_OBJ) $(BT_LIB)
 	$(CXX) $^ -o $@ $(LDFLAGS)
 
 # The mapper file's variables stay in the order written: a save state keeps what lies between its two marks
@@ -93,6 +98,8 @@ $(DEV)/audio_os.o: $(DEV)/nspire_audio_os.c $(TP)/nspire-usbaudio/src/ua_os.c
 # The pad library by its own Makefile (it says when it is out of date), with this tree's shim.
 $(USBPAD_LIB): FORCE
 	$(MAKE) -C $(TP)/nspire-usbpad build/nspire/libusbpad.a SHIM=../nspire-usbshim
+$(BT_LIB): FORCE
+	$(MAKE) -C $(TP)/nspire-bt lib NBT_NO_AVRCP=1 BTSTACK=../btstack USBSHIM=../nspire-usbshim USBPAD_DIR=../nspire-usbpad
 $(USBPAD_OBJ): $(USBPAD_LIB)
 	$(AR) p $< usbpad_all.o > $@
 	$(OBJCOPY) --redefine-sym nspire_usbpad_active=usbpad_lib_active $@

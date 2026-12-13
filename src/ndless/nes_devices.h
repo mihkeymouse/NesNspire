@@ -76,6 +76,13 @@ void devices_poll(int game);
 #define DEVICES_PAD_START  (1u << 13)
 #define DEVICES_PAD_HOME   (1u << 14)
 uint32_t devices_pad(int player);
+/* Bluetooth (controllers, and headphones for the sound, through a USB Bluetooth dongle). The menu's page works
+ * through devices_bluetooth()'s operations (menu/nes_menu.h nes_bt_ops; NULL: no Bluetooth here, no page);
+ * devices_bluetooth_set is the setting: before devices_start whether Bluetooth starts at all, after it the
+ * page's switch (the same value again does nothing). Off: none of it runs. */
+struct nes_bt_ops;
+const struct nes_bt_ops *devices_bluetooth(void);
+void devices_bluetooth_set(int on);
 /* The KEYS tile's help line: "Controller 1: Xbox 360 pad", "No controller: the calculator's keys". */
 const char *devices_pad_status(void);
 /* mode: 0 the game is stopped, 1 it runs, 2 fast forward. */

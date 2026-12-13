@@ -7,6 +7,8 @@
  *
  * The devices are scripted by the environment, times in ms on the test's clock like the key script's:
  *   FAKE_DEVICES="4000:audio,9000:noaudio"      a sound adapter plugged in at 4 s, pulled at 9 s
+ *   FAKE_BT=1                                   Bluetooth: Settings has its tile and its page, over made-up devices
+ *       (gpSP's PC stand-ins): what the page asks is printed ("devices: bt pair Pro Controller")
  *   FAKE_DEVICES="3000:p1=START,3100:p1=,5000:p2=RIGHT+EAST"   player 1's controller's buttons (nes_devices.h's
  *       names without DEVICES_PAD_; "p1=" lets all go), player 2's; a player has a controller from its first event
  * With FAKE_SOUND_OUT=file the samples taken (16-bit stereo, as the layer would resample them) are written there.
@@ -17,6 +19,7 @@
 
 #include "../../src/ndless/dev_compat.h"
 #include "../../src/ndless/nes_devices.h"
+#include "../../src/ndless/menu/nes_menu.h"
 
 uint32_t fake_ms(void);   /* fake_platform.cpp: the test's clock, without moving it */
 extern int APU_Mute;      /* the core's (src/InfoNES.cpp) */
@@ -151,6 +154,105 @@ static void script_run(void)
 }
 
 void devices_first(void) {}
+
+/* ---- Bluetooth: made-up devices (gpSP's PC stand-ins, its nspire_devices.c): the owner's two controllers (a
+ * DualSense, paired and connected; a Switch Pro Controller), earbuds with a weak signal, a controller heard by
+ * its address only, a TV, and one with a long name. The page's asks are printed and done at once. ---- */
+static nes_bt_device bt_mock[] = {
+  { "DualSense Wireless Controller", "A0:5A:5D:11:22:33", "Controller", NES_BT_CONNECTED, 1, 0, -50, 0 },
+  { "Pro Controller", "98:B6:E9:44:55:66", "Controller", NES_BT_FOUND, 1, 0, -60, 0 },
+  { "Galaxy Buds2", "2C:BE:EB:77:88:99", "Headphones", NES_BT_FOUND, 1, 1, -80, 0 },
+  { "", "44:16:22:5A:7B:01", "Controller", NES_BT_FOUND, 1, 0, -52, 0 },
+  { "[LG] webOS TV OLED77B2AUA", "80:5B:65:56:47:E7", "TV", NES_BT_FOUND, 0, 0, -66, 0 },
+  { "Living Room Soundbar Remote Control", "D4:3A:2C:0F:1E:2D", "", NES_BT_FOUND, 0, 0, -71, 0 },
+};
+#define BT_MOCKS ((int)(sizeof(bt_mock) / sizeof(bt_mock[0])))
+static int bt_is_on, bt_is_searching;
+static unsigned long bt_searches, bt_lists;
+static char bt_said[80];
+
+static nes_bt_device *bt_find(const char *address)
+{
+  int i;
+  for (i = 0; i < BT_MOCKS; i++)
+    if (!strcmp(bt_mock[i].address, address))
+      return &bt_mock[i];
+  return NULL;
+}
+
+static const char *bt_name(const nes_bt_device *d) { return d->name[0] ? d->name : d->address; }
+static int mock_present(void) { return 1; }
+static int mock_on(void) { return bt_is_on; }
+static void mock_set_on(int on)
+{
+  bt_is_on = on;
+  bt_said[0] = 0;
+  printf("devices: bt switch %s\n", on ? "on" : "off");
+}
+static int mock_searching(void) { return bt_is_on && bt_is_searching; }
+static void mock_search(int start)
+{
+  if (start)
+    bt_searches++;
+  if (start == 1)
+    printf("devices: bt search asked\n");
+  bt_is_searching = start != 0;
+}
+static int mock_devices(nes_bt_device *out, int max)
+{
+  int n = !bt_is_on ? 0 : BT_MOCKS < max ? BT_MOCKS : max;
+  bt_lists++;
+  memcpy(out, bt_mock, (size_t)n * sizeof(bt_mock[0]));
+  return n;
+}
+static int mock_pair(const char *address)
+{
+  nes_bt_device *d = bt_find(address);
+  if (!d)
+    return 0;
+  d->state = NES_BT_CONNECTED;
+  snprintf(bt_said, sizeof(bt_said), "%.40s connected", bt_name(d));
+  printf("devices: bt pair %s\n", bt_name(d));
+  return 1;
+}
+static int mock_connect(const char *address, int on)
+{
+  nes_bt_device *d = bt_find(address);
+  if (!d)
+    return 0;
+  d->state = on ? NES_BT_CONNECTED : NES_BT_PAIRED;
+  bt_said[0] = 0;
+  printf("devices: bt %s %s\n", on ? "connect" : "disconnect", bt_name(d));
+  return 1;
+}
+static int mock_forget(const char *address)
+{
+  nes_bt_device *d = bt_find(address);
+  if (!d)
+    return 0;
+  d->state = NES_BT_FOUND;
+  bt_said[0] = 0;
+  printf("devices: bt forget %s\n", bt_name(d));
+  return 1;
+}
+static const char *mock_status(void) { return bt_said[0] ? bt_said : NULL; }
+
+const struct nes_bt_ops *devices_bluetooth(void)
+{
+  static const nes_bt_ops ops = { mock_present, mock_on, mock_set_on, mock_searching, mock_search, mock_devices,
+                                  mock_pair, mock_connect, mock_forget, mock_status, NULL, NULL, NULL };
+  const char *s = getenv("FAKE_BT");
+  return s && s[0] ? &ops : NULL;
+}
+
+void devices_bluetooth_set(int on)
+{
+  if (!started)
+    printf("devices: bt %s at the start\n", on ? "on" : "off");
+  else if (bt_is_on != (on != 0))
+    printf("devices: bt setting %d\n", on != 0);
+  bt_is_on = on != 0;
+}
 
 const char *devices_start(const struct devices_host *h)
 {
@@ -375,6 +477,9 @@ void devices_quit(void)
       printf("%s\n", n_seen[p] ? "" : " nothing");
     }
   }
+  if (bt_lists)
+    printf("devices: bt %s at the end, %lu searches by the page, the list read %lu times\n", bt_is_on ? "on" : "off",
+           bt_searches, bt_lists);
   if (order_errors || pushed_while_muted || not_mono)
     printf("devices: CONTRACT BROKEN %lu times, first: %s\n", order_errors, order_first);
   else

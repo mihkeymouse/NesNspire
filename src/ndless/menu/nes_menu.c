@@ -436,7 +436,10 @@ static int saves_key(int a)
  * four): enter puts the value between < >, left / right change it (stopping at the ends), enter keeps it, esc
  * puts it back. A tile that only opens something is its name alone. */
 
-enum { SET_VOLUME, SET_SCREEN, SET_FRAMESKIP, SET_FPS, SET_PALETTE, SET_EDGES, SET_KEYS, SET_RESET, SET_ABOUT, SETS };
+enum { SET_VOLUME, SET_SCREEN, SET_FRAMESKIP, SET_FPS, SET_PALETTE, SET_EDGES, SET_KEYS, SET_RESET, SET_ABOUT,
+       SET_BLUETOOTH, SETS };
+/* (the Bluetooth tile, the last one, only with a host that has Bluetooth: nine tiles without, three rows) */
+#define SET_COUNT (host && host->bluetooth ? SETS : SETS - 1)
 #define CYCLE_MAX 4
 
 static const struct
@@ -445,7 +448,7 @@ static const struct
   uint8_t values;         /* how many values it has; 0: it opens something */
 } sets[SETS] = {
   { "Volume", 21 }, { "Screen size", 3 }, { "Frameskip", 5 }, { "FPS counter", 2 }, { "Palette", 2 },
-  { "Edges", 2 }, { "Keys", 0 }, { "Reset game", 0 }, { "About", 0 },
+  { "Edges", 2 }, { "Keys", 0 }, { "Reset game", 0 }, { "About", 0 }, { "Bluetooth", 0 },
 };
 
 static int set_picked, editing;
@@ -466,6 +469,8 @@ static uint8_t *set_value(int i)
   }
 }
 
+static const char *bt_summary(void);
+
 static void set_text(int i, char *out, size_t size)
 {
   static const char *const screen[3] = { "Original", "Fit", "Stretch" };
@@ -473,6 +478,8 @@ static void set_text(int i, char *out, size_t size)
   int v = p ? *p : 0;
 
   out[0] = 0;
+  if (i == SET_BLUETOOTH)
+    snprintf(out, size, "%s", bt_summary());   /* (it opens its page, and says how things stand) */
   if (!p)
     return;
   if (v >= sets[i].values)
@@ -513,6 +520,7 @@ static const char *set_help(int i)
     case SET_EDGES: return v ? "Hides the top and bottom 8 lines, as a TV did." : "All 240 lines, the top and bottom 8 too.";
     case SET_KEYS: return host && host->keys_status ? host->keys_status() : NULL;
     case SET_RESET: return "Starts the game again from its first screen.";
+    case SET_BLUETOOTH: return "Controllers and headphones by a USB dongle.";
     default: return NULL;
   }
 }
@@ -533,13 +541,13 @@ static void settings_draw(void)
   v.nav_count = WORDS;
   v.nav_on = WORD_SETTINGS;
   v.nav_focus = on_row;
-  v.count = SETS;
+  v.count = SET_COUNT;
   v.picked = on_row ? -1 : set_picked;
   v.editing = editing;
   v.status = status;
   v.help = on_row ? NULL : set_help(set_picked);
   v.picked_ms = ms_since(moved_at);
-  for (i = 0; i < SETS; i++)
+  for (i = 0; i < SET_COUNT; i++)
   {
     v.tiles[i].name = sets[i].name;
     set_text(i, v.tiles[i].value, sizeof(v.tiles[i].value));
@@ -642,6 +650,249 @@ static void about_page(void)
   }
 }
 
+/* ---- Settings > Bluetooth (gpSP's nspire_bluetooth_page, nspire_devices.c, as a list): the switch; with it on,
+ * Search, what is paired and what a search heard. Enter on a found device pairs it, on a paired one connects or
+ * disconnects, on one being paired or connected stops that; del forgets a paired one (asked first); esc goes
+ * back. The page searches as it opens and again every few seconds while nothing else has the radio. The list is
+ * drawn again a few times a second: it changes by itself. ---- */
+#define BT_MAX 40           /* everything named that a search hears; the page shows UI_LINES lines */
+#define BT_SEARCH_REST 5u   /* seconds between the page's own searches */
+
+static nes_bt_device bt_list[BT_MAX];   /* (the tile's summary's, then the page's: one at a time) */
+
+static int bt_is_paired(const nes_bt_device *d)
+{
+  return d->state != NES_BT_FOUND && d->state != NES_BT_PAIRING;
+}
+
+/* the order (as a phone's list): paired first, then what can be used (controllers, headphones), then the rest;
+ * each the stronger first (a signal not known last) */
+static int bt_group(const nes_bt_device *d)
+{
+  return bt_is_paired(d) ? 0 : d->usable ? 1 : 2;
+}
+
+static int bt_before(const nes_bt_device *a, const nes_bt_device *b)
+{
+  if (bt_group(a) != bt_group(b))
+    return bt_group(a) < bt_group(b);
+  return (a->rssi ? a->rssi : -128) > (b->rssi ? b->rssi : -128);
+}
+
+static const char *bt_summary(void)
+{
+  static char text[24];
+  nes_bt_device *d = bt_list;
+  const nes_bt_ops *bt = host ? host->bluetooth : NULL;
+  int n, i, connected = 0;
+
+  if (!bt)
+    return "";
+  if (bt->present && !bt->present())
+    return "No dongle";
+  if (!bt->on())
+    return "Off";
+  n = bt->devices(d, BT_MAX);
+  for (i = 0; i < n; i++)
+    connected += d[i].state == NES_BT_CONNECTED;
+  if (!connected)
+    return "On";
+  snprintf(text, sizeof(text), "On, %d connected", connected);
+  return text;
+}
+
+/* The page's lines; which[] says what each is: -1 the switch, -2 Search, -3 a heading, else the device's index.
+ * UI_LINES in all: the weakest of what was found left out first when there are more, a paired one last. */
+static int bt_lines(const nes_bt_ops *bt, struct ui_bt_view *v, int *which, const nes_bt_device *d, int n)
+{
+  int count = 0, i, j, pass, room, n_paired = 0, n_found, on = bt->on();
+  int sw = bt->switching ? bt->switching() : 0;
+  int order[BT_MAX];
+
+  memset(v->lines, 0, sizeof(v->lines));
+  snprintf(v->lines[count].name, sizeof(v->lines[0].name), "Bluetooth");
+  snprintf(v->lines[count].value, sizeof(v->lines[0].value), "%s",
+           on ? (sw == 1 ? "Starting" : "On") : (sw == 2 ? "Stopping" : "Off"));
+  which[count++] = -1;
+  if (!on)
+    return count;
+  snprintf(v->lines[count].name, sizeof(v->lines[0].name), "Search");
+  snprintf(v->lines[count].value, sizeof(v->lines[0].value), "%s", bt->searching() ? "Searching" : "Search again");
+  which[count++] = -2;
+  if (n > BT_MAX)
+    n = BT_MAX;
+  for (i = 0; i < n; i++)
+  {
+    for (j = i; j > 0 && bt_before(&d[i], &d[order[j - 1]]); j--)
+      order[j] = order[j - 1];
+    order[j] = i;
+    n_paired += bt_is_paired(&d[i]);
+  }
+  n_found = n - n_paired;
+  room = UI_LINES - count - (n_paired > 0) - (n_found > 0);
+  if (n_paired > room)
+    n_paired = room;
+  if (n_found > room - n_paired)
+    n_found = room - n_paired;
+  for (pass = 0; pass < 2; pass++)
+  {
+    int want = pass ? n_found : n_paired, any = 0;
+    for (i = 0; i < n && want > 0; i++)
+    {
+      const nes_bt_device *e = &d[order[i]];
+      const char *word;
+      if (bt_is_paired(e) != !pass)
+        continue;
+      if (!any)
+      {
+        snprintf(v->lines[count].name, sizeof(v->lines[0].name), pass ? "Found" : "Paired");
+        v->lines[count].heading = 1;
+        which[count++] = -3;
+        any = 1;
+      }
+      want--;
+      snprintf(v->lines[count].name, sizeof(v->lines[0].name), "%s", e->name[0] ? e->name : e->address);
+      word = e->state == NES_BT_CONNECTED ? "Connected" : e->state == NES_BT_CONNECTING ? "Connecting" :
+             e->state == NES_BT_PAIRING ? "Pairing" : e->state == NES_BT_PAIRED ? "Paired" : e->what;
+      snprintf(v->lines[count].value, sizeof(v->lines[0].value), "%s%s", word,
+               !e->weak ? "" : word[0] ? " " UI_DOT " Weak" : "Weak");
+      which[count++] = order[i];
+    }
+  }
+  return count;
+}
+
+static void bluetooth_page(void)
+{
+  static const char *const keys_none[] = { NULL };
+  static const char *const keys_found[] = { "enter", "Pair", NULL };
+  static const char *const keys_paired[] = { "enter", "Connect", "del", "Forget", NULL };
+  static const char *const keys_connected[] = { "enter", "Disconnect", "del", "Forget", NULL };
+  static const char *const keys_pairing[] = { "enter", "Stop", NULL };
+  static const char *const keys_connecting[] = { "enter", "Stop", "del", "Forget", NULL };
+  static struct ui_bt_view v;
+  nes_bt_device *d = bt_list;
+  const nes_bt_ops *bt = host->bluetooth;
+  char picked_address[sizeof(bt_list[0].address)] = "";
+  int which[UI_LINES];
+  int picked = 0, n, opening = 1, passes = 0, redraw = 1;
+  uint32_t picked_at = menu_port_ticks(), search_ended = menu_port_ticks();
+
+  if (!bt)
+    return;
+  for (;;)
+  {
+    int a, w, k, link_active = 0;
+
+    n = bt->devices(d, BT_MAX);
+    if (n > BT_MAX)
+      n = BT_MAX;
+    for (k = 0; k < n; k++)
+      if (d[k].state == NES_BT_CONNECTED || d[k].state == NES_BT_PAIRING ||
+          (d[k].state == NES_BT_CONNECTING && (!opening || !d[k].reconnecting)))
+      {
+        link_active = 1;
+        break;
+      }
+    /* a link the player chose has the radio; else the page searches as it opens, and again after a rest */
+    if (bt->searching() || link_active)
+      search_ended = menu_port_ticks();
+    else if (opening && bt->on())
+      bt->search(3);
+    else if (bt->on() && menu_port_ticks() - search_ended > BT_SEARCH_REST * TICK_HZ)
+    {
+      bt->search(2);
+      search_ended = menu_port_ticks();
+    }
+    opening = 0;
+
+    v.count = bt_lines(bt, &v, which, d, n);
+    if (picked_address[0])
+    {
+      /* a signal that changes, a new pairing: the picked device may be on another line now */
+      picked = 1;
+      for (k = 2; k < v.count; k++)
+        if (which[k] >= 0 && !strcmp(d[which[k]].address, picked_address))
+        {
+          picked = k;
+          break;
+        }
+    }
+    if (picked >= v.count)
+      picked = v.count - 1;
+    while (picked > 0 && v.lines[picked].heading)
+      picked--;
+    v.picked = picked;
+    w = which[picked];
+    v.keys = w < 0 ? keys_none :
+             d[w].state == NES_BT_FOUND ? keys_found :
+             d[w].state == NES_BT_PAIRING ? (bt->stop ? keys_pairing : keys_found) :
+             d[w].state == NES_BT_CONNECTING ? (bt->stop ? keys_connecting : keys_paired) :
+             d[w].state == NES_BT_CONNECTED ? keys_connected : keys_paired;
+    /* the band: what is going on; else why the picked one can't be used here; else its keys */
+    v.band = bt->status ? bt->status() : NULL;
+    if ((!v.band || !v.band[0]) && w >= 0 && bt->why_not)
+      v.band = bt->why_not(d[w].address);
+    if ((!v.band || !v.band[0]) && bt->present && !bt->present())
+      v.band = "Plug a USB Bluetooth dongle in.";
+    v.picked_ms = ms_since(picked_at);
+    if (redraw || ui_menu_scrolls || passes % 6 == 0)
+      ui_bt_draw(&v);
+    redraw = 0;
+    passes++;
+
+    wait_frame();
+    a = get_input();
+    if (a == A_NONE)
+      continue;
+    redraw = 1;
+    if (a == A_BACK || a == A_EXIT)
+      break;
+    if (a == A_UP || a == A_DOWN)
+    {
+      k = picked;
+      do
+        k = (k + (a == A_DOWN ? 1 : v.count - 1)) % v.count;
+      while (v.lines[k].heading);
+      if (k != picked)
+        picked_at = menu_port_ticks();
+      picked = k;
+    }
+    else if (a == A_SELECT)
+    {
+      if (w == -1)
+        bt->set_on(!bt->on());
+      else if (w == -2)
+        bt->search(1);   /* (always searches; one running starts over) */
+      else if (d[w].state == NES_BT_FOUND)
+        bt->pair(d[w].address);
+      else if (d[w].state == NES_BT_PAIRED || d[w].state == NES_BT_CONNECTED)
+        bt->connect(d[w].address, d[w].state != NES_BT_CONNECTED);
+      else if (bt->stop)
+        bt->stop(d[w].address);   /* (being paired or connected: found or paired again, as before) */
+    }
+    else if (a == A_CLEAR && w >= 0 && bt_is_paired(&d[w]))
+    {
+      char title[64];
+      snprintf(title, sizeof(title), "Forget %.40s?", d[w].name[0] ? d[w].name : d[w].address);
+      if (ask(title, "It has to be paired again to connect.", "No, keep it", "Forget"))
+        bt->forget(d[w].address);
+    }
+    if (which[picked] >= 0)
+      memcpy(picked_address, d[which[picked]].address, sizeof(picked_address));
+    else
+      picked_address[0] = 0;
+  }
+  if (bt->searching())
+    bt->search(0);
+  /* the switch is a setting: kept with the others */
+  if (host->settings->bluetooth != (uint8_t)(bt->on() != 0))
+  {
+    host->settings->bluetooth = (uint8_t)(bt->on() != 0);
+    set_changed();
+  }
+}
+
 /* A key in the settings' tiles. Returns a result of the menu's, or -1. */
 static int settings_key(int a)
 {
@@ -711,7 +962,7 @@ static int settings_key(int a)
         on_row = 1;
         break;
       }
-      set_picked = ui_tile_step(flags, SETS, UI_TILE_COLS, set_picked, a == A_LEFT ? -1 : a == A_RIGHT ? 1 : 0,
+      set_picked = ui_tile_step(flags, SET_COUNT, UI_TILE_COLS, set_picked, a == A_LEFT ? -1 : a == A_RIGHT ? 1 : 0,
                                 a == A_UP ? -1 : a == A_DOWN ? 1 : 0);
       break;
     }
@@ -726,6 +977,8 @@ static int settings_key(int a)
         keys_page();
       else if (set_picked == SET_ABOUT)
         about_page();
+      else if (set_picked == SET_BLUETOOTH)
+        bluetooth_page();
       else if (set_picked == SET_RESET &&
                ask("Reset the game?", "It goes back to its first screen. Anything you haven't saved is lost.",
                    "Keep playing", "Reset"))
