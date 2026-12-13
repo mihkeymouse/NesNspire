@@ -1762,6 +1762,9 @@ void InfoNES_KeepChrSet( int nSet, const DWORD *pdwKey )
 /*===================================================================*/
 void InfoNES_StateLoaded()
 {
+  // The sound chip, from what was last written to it
+  InfoNES_pAPURestore( APU_Reg );
+
 /*
  *  What the core keeps beside the machine's state, made again: the
  *  developed pattern data, the palette, the sprites of each scanline

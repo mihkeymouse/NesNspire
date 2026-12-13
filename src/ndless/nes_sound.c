@@ -3,12 +3,14 @@
  * +-2047 and scales by 16), read in place by the vendored one-pass mixer (dev/nspire_audio_mix.h: resampled to the
  * adapter's rate, the volume, into the USB ring) or by Bluetooth's (dev/nspire_bt_glue.c).
  *
- * InfoNES gives a frame's sound as five channels of unsigned bytes, silent at 0 (the two pulses and the triangle
- * 0..255, the noise and the DPCM lower): their sum, less its slow average (the sum is never negative: without this
- * the speaker would sit off centre and click at every start and stop), times 3. With the layer's 16 that is
- * tests/host_main.cpp's 48 a step. All five at their top clip (2721 against 2047), which no game reaches.
+ * InfoNES gives a frame's sound as five channels of unsigned bytes (the two pulses and the triangle 0..255, the
+ * noise 0..165, the DPCM's level 0..127, which weighs 8 times as much: InfoNES_pAPU.h, APU_MIX): their weighted sum,
+ * less its slow average (the sum is never negative: without this the speaker would sit off centre and click at
+ * every start and stop), times 2. With the layer's 16 that is tests/host_main.cpp's 32 a step. The layer clamps:
+ * a pulse, the triangle and the noise at their loudest together stay inside (2 * 930 against 2047 less the
+ * average), a DPCM level thrown from one end to the other does not, as on the NES.
  *
- * The cost (devices_sound_samples, a frame of 735 samples): one loop of five byte loads, four adds, the average's
+ * The cost (devices_sound_samples, a frame of 735 samples): one loop of five byte loads, a shift, four adds, the average's
  * two shifts and a word store; no call, no division. C99 like the layer: built for the calculator and for the PC
  * tests (tests/frontend). */
 #include <string.h>
@@ -26,11 +28,14 @@ typedef uint32_t __attribute__((may_alias)) mix_word;   /* a frame: left, right 
 static s16 mix_ring[BUFFER_SIZE] __attribute__((aligned(4)));
 static u32 mix_base;    /* the oldest frame's first word (even) */
 static u32 mix_fill;    /* frames held */
-static int32_t mix_dc;  /* the sum's slow average, times 768 */
+static int32_t mix_dc;  /* the sum's slow average, times 512 */
 static int wanted;      /* the layer takes the sound (sound_set_output_enabled) */
 
 u32 sound_frequency = 44173;
 u32 sound_output_generation;
+
+/* (InfoNES_pAPU.h's APU_DPCM_WEIGHT_SHIFT: this file is C, that header the emulator's C++) */
+#define NES_DPCM_SHIFT 3
 
 #define DC_SHIFT 10   /* the average follows in 1024 samples: under 7 Hz at 44.1 kHz */
 
@@ -82,7 +87,7 @@ void devices_sound_samples(int count, const uint8_t *w1, const uint8_t *w2, cons
     end = out + run;
     do
     {
-      int32_t y = (int32_t)(*w1++ + *w2++ + *w3++ + *w4++ + *w5++) * 768 - dc;
+      int32_t y = (int32_t)(*w1++ + *w2++ + *w3++ + *w4++ + ((uint32_t)*w5++ << NES_DPCM_SHIFT)) * 512 - dc;
       uint32_t v = (uint32_t)(y >> 8) & 0xFFFFu;
       dc += y >> DC_SHIFT;
       *out++ = v | v << 16;

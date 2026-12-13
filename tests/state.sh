@@ -2,8 +2,8 @@
 # Save states, on the PC: for every scene of tests/scenes.txt, a state saved a little before the scene's first
 # timed frame in one run is loaded at the same frame in another run that got there with no button pressed (so
 # with the game somewhere else: another screen, other banks switched in), and the pictures from there to the
-# scene's end have to be the same in both. Sound off, as on the calculator (the sound chip's own state is not
-# kept). Also: a state cut short or of another game must be refused with the game untouched.
+# scene's end have to be the same in both. Sound off: the sound chip's counters are not kept (it is written its
+# registers again, which tests/apu_test.cpp checks). Also: a state cut short or of another game must be refused with the game untouched.
 #   tests/state.sh [SCENE]
 set -u
 cd "$(dirname "$0")/.."

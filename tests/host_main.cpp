@@ -332,11 +332,14 @@ void InfoNES_Wait() {}
 void InfoNES_SoundInit(void) {}
 int InfoNES_SoundOpen(int samples_per_sync, int sample_rate) { (void)samples_per_sync; (void)sample_rate; return 0; }
 void InfoNES_SoundClose(void) {}
+static void (*sound_tap)(int samples, BYTE *w1, BYTE *w2, BYTE *w3, BYTE *w4, BYTE *w5);   // (tests/apu_test.cpp)
 void InfoNES_SoundOutput(int samples, BYTE *w1, BYTE *w2, BYTE *w3, BYTE *w4, BYTE *w5) {
+  if (sound_tap) sound_tap(samples, w1, w2, w3, w4, w5);
   audio_samples += samples;
   if (no_hash) return;
   for (int i = 0; i < samples; ++i) {
-    int16_t s = (int16_t)(((int)w1[i] + w2[i] + w3[i] + w4[i] + w5[i] - 5 * 128) * 48);
+    int v = (APU_MIX(w1[i], w2[i], w3[i], w4[i], w5[i]) - 640) * 32;   // (the calculator's mixer: 2 a step, less the average, times 16)
+    int16_t s = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     audio_hash = fnv(audio_hash, &s, 2);
     if (wav_fp) fwrite(&s, 2, 1, wav_fp);
   }
