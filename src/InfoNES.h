@@ -13,6 +13,7 @@
 /*  Include files                                                    */
 /*-------------------------------------------------------------------*/
 
+#include <stdint.h>
 #include "InfoNES_Types.h"
 
 /*-------------------------------------------------------------------*/
@@ -37,10 +38,11 @@ extern BYTE *ROM;
 extern BYTE *SRAMBANK;
 
 /* ROM BANK ( 8Kb * 4 ) */
-extern BYTE *ROMBANK0;
-extern BYTE *ROMBANK1;
-extern BYTE *ROMBANK2;
-extern BYTE *ROMBANK3;
+extern BYTE *ROMBANK[ 4 ];
+#define ROMBANK0 ROMBANK[ 0 ]
+#define ROMBANK1 ROMBANK[ 1 ]
+#define ROMBANK2 ROMBANK[ 2 ]
+#define ROMBANK3 ROMBANK[ 3 ]
 
 /*-------------------------------------------------------------------*/
 /*  PPU resources                                                    */
@@ -65,6 +67,9 @@ extern BYTE *PPUBANK[];
 
 /* Sprite RAM */
 extern BYTE SPRRAM[];
+
+/* To be set when SPRRAM or PPU_SP_Height is written */
+extern BYTE SprDirty;
 
 #define SPR_Y    0
 #define SPR_CHR  1
@@ -140,17 +145,9 @@ extern BYTE PPU_UpDown_Clip;
 #define STEP_PER_SCANLINE             113
 #define STEP_PER_FRAME                29828
 
-/* Develop Scroll Registers */
-#define InfoNES_SetupScr() \
-{ \
-  /* V-Scroll Register */ \
-  /* PPU_Scr_V_Byte_Next = ( BYTE )( ( PPU_Addr & 0x03e0 ) >> 5 ); */ \
-  /* PPU_Scr_V_Bit_Next = ( BYTE )( ( PPU_Addr & 0x7000 ) >> 12 ); */ \
-  /* H-Scroll Register */ \
-  /* PPU_Scr_H_Byte_Next = ( BYTE )( PPU_Addr & 0x001f ); */ \
-  /* NameTableBank */ \
-  PPU_NameTableBank = NAME_TABLE0 + ( ( PPU_Addr & 0x0C00 ) >> 10 ); \
-}
+/* The scroll position from the PPU's own address registers ( see InfoNES.cpp ) */
+void InfoNES_ScrollFromTemp();
+void InfoNES_ScrollFromAddr();
 
 /* Current Scanline */
 extern WORD PPU_Scanline;
@@ -160,6 +157,15 @@ extern BYTE PPU_ScanTable[];
 
 /* Name Table Bank */
 extern BYTE PPU_NameTableBank;
+
+/* Name Table Bank from the next scanline on ( like PPU_Scr_H_Next ) */
+extern BYTE PPU_NameTableBank_Next;
+
+/* PPU_Addr was set by $2006 on a visible scanline while the screen was off */
+extern BYTE PPU_Addr_Set_Blank;
+
+/* Clocks of this scanline before the running K6502_Step() call */
+extern WORD PPU_SliceClock;
 
 /* BG Base Address */
 extern BYTE *PPU_BG_Base;
@@ -190,17 +196,32 @@ extern WORD FrameSkip;
 extern WORD FrameCnt;
 extern WORD FrameWait;
 
-#if 0
-extern WORD DoubleFrame[ 2 ][ NES_DISP_WIDTH * NES_DISP_HEIGHT ];
-extern WORD *WorkFrame;
-extern WORD WorkFrameIdx;
-#else
-extern WORD WorkFrame[ NES_DISP_WIDTH * NES_DISP_HEIGHT ];
-#endif
-
 extern BYTE ChrBuf[];
+extern BYTE *ChrBank[];
+extern BYTE *ChrCache;
+extern DWORD ChrCacheSize;
+
+/* A pixel of a drawn line ( InfoNES_LineOut ) is an index into PalTable:
+   0-31 the PPU's palette, PIX_BLACK black. PalDirty: a bit for each of
+   the 32 written since the frontend cleared it. */
+extern DWORD PalDirty;
+#define PIX_BLACK 32
 
 extern BYTE ChrBufUpdate;
+
+/* Developed pages of pattern RAM ( see InfoNES.cpp ) */
+#define CHR_RAM_PAGES 32
+#define CHR_RAM_PLACE(p) ( (unsigned)( (uintptr_t)(p) >> 10 ) & ( CHR_RAM_PAGES - 1 ) )
+struct ChrRamPage_tag
+{
+  BYTE *pbySrc;        /* the page developed in this place, NULL: none */
+  DWORD dwDirty[ 2 ];  /* its tiles written to since */
+};
+extern struct ChrRamPage_tag ChrRamPage[];
+
+/* To be counted up by whoever changes the contents of name table memory
+   ( the tiles or the attributes ) other than through $2007 */
+extern uint32_t BgGen;
 
 extern WORD PalTable[];
 
@@ -270,10 +291,12 @@ extern struct NesHeader_tag NesHeader;
 
 /* Mapper No. */
 extern BYTE MapperNo;
+extern BYTE MapperSub;
 
 /* Other */
 extern BYTE ROM_Mirroring;
 extern BYTE ROM_SRAM;
+extern BYTE SRAM_PLAIN;
 extern BYTE ROM_Trainer;
 extern BYTE ROM_FourScr;
 
@@ -289,6 +312,9 @@ void InfoNES_Fin();
 
 /* Load a cassette */
 int InfoNES_Load( const char *pszFileName );
+
+/* Mapper number of a .nes header ( -1: not supported ) */
+int InfoNES_MapperNumber( const struct NesHeader_tag *pHeader );
 
 /* Reset InfoNES */
 int InfoNES_Reset();
@@ -316,5 +342,16 @@ void InfoNES_GetSprHitY();
 
 /* Develop character data */
 void InfoNES_SetupChr();
+void InfoNES_SetupChrCache();
+
+/* PalTable again from the palette the PPU holds ( after NesPalette changed, or a state was loaded ) */
+void InfoNES_SetupPalette();
+
+/* Whole sets of the eight pattern banks kept under a key ( see InfoNES.cpp ) */
+int InfoNES_UseChrSet( int nSet, const DWORD *pdwKey );
+void InfoNES_KeepChrSet( int nSet, const DWORD *pdwKey );
+
+/* After RAM, registers and banks were replaced ( a state was loaded ) */
+void InfoNES_StateLoaded();
 
 #endif /* !InfoNES_H_INCLUDED */

@@ -69,7 +69,7 @@ void Map87_Sram( WORD wAddr, BYTE byData )
     case 0x6000:
       byChrBank = ( byData & 0x02 ) >> 1;
       byChrBank <<= 3;
-      byChrBank %= ( NesHeader.byVRomSize << 3 );
+      byChrBank %= VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( byChrBank + 0 );
       PPUBANK[ 1 ] = VROMPAGE( byChrBank + 1 );

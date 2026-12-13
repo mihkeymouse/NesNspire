@@ -71,7 +71,7 @@ void Map41_Write( WORD wAddr, BYTE byData )
     
     byChrBank = Map41_Regs[ 1 ] | ( byData & 0x0003 );
     byChrBank <<= 3;
-    byChrBank %= ( NesHeader.byVRomSize << 3 );
+    byChrBank %= VROM_1K_Banks;
 
     PPUBANK[ 0 ] = VROMPAGE( byChrBank );
     PPUBANK[ 1 ] = VROMPAGE( byChrBank + 1 );
@@ -99,7 +99,7 @@ void Map41_Sram( WORD wAddr, BYTE byData )
 
     /* Set CPU Banks */
     byBank = ( byData & 0x07 ) << 2;
-    byBank %= ( NesHeader.byRomSize << 1 );
+    byBank %= ROM_8K_Banks;
 
     ROMBANK0 = ROMPAGE( byBank );
     ROMBANK1 = ROMPAGE( byBank + 1 );

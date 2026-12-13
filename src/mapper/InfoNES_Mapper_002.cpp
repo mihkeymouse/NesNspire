@@ -55,7 +55,7 @@ void Map2_Init()
 void Map2_Write( WORD wAddr, BYTE byData )
 {
   /* Set ROM Banks */
-  byData %= NesHeader.byRomSize;
+  byData %= ( ROM_8K_Banks >> 1 );
   byData <<= 1;
 
   ROMBANK0 = ROMPAGE( byData );

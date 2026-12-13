@@ -106,69 +106,69 @@ void Map17_Apu( WORD wAddr, BYTE byData )
       break;
 
     case 0x4504:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       break;
 
     case 0x4505:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
     case 0x4506:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK2 = ROMPAGE( byData );
       break;
 
     case 0x4507:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK3 = ROMPAGE( byData );
       break;
 
     case 0x4510:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 0 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4511:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 1 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4512:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 2 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4513:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 3 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4514:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 4 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4515:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 5 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4516:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 6 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0x4517:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 7 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;

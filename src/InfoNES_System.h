@@ -36,6 +36,12 @@ void InfoNES_ReleaseRom();
 /* Transfer the contents of work frame on the screen */
 void InfoNES_LoadFrame();
 
+/* A scanline of a drawn frame: nLine 0-239 ( in order, each once ), 256
+   pixels at any address ( with a valid pixel before and after them ), each an index into PalTable ( InfoNES.h ). The pixels stay
+   as they are until the line after the next is drawn. InfoNES_LoadFrame
+   follows the last one. */
+void InfoNES_LineOut( int nLine, const BYTE *pbyLine );
+
 /* Get a joypad state */
 void InfoNES_PadState( DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem );
 

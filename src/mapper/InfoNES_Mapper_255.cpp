@@ -83,31 +83,31 @@ void Map255_Write( WORD wAddr, BYTE byData )
 
   if( wAddr & 0x1000 ) {
     if( wAddr & 0x0040 ) {
-      ROMBANK0 = ROMPAGE((0x80*nBank+byPrg*4+2) % (NesHeader.byRomSize<<1));
-      ROMBANK1 = ROMPAGE((0x80*nBank+byPrg*4+3) % (NesHeader.byRomSize<<1));
-      ROMBANK2 = ROMPAGE((0x80*nBank+byPrg*4+2) % (NesHeader.byRomSize<<1));
-      ROMBANK3 = ROMPAGE((0x80*nBank+byPrg*4+3) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE((0x80*nBank+byPrg*4+2) % ROM_8K_Banks);
+      ROMBANK1 = ROMPAGE((0x80*nBank+byPrg*4+3) % ROM_8K_Banks);
+      ROMBANK2 = ROMPAGE((0x80*nBank+byPrg*4+2) % ROM_8K_Banks);
+      ROMBANK3 = ROMPAGE((0x80*nBank+byPrg*4+3) % ROM_8K_Banks);
     } else {
-      ROMBANK0 = ROMPAGE((0x80*nBank+byPrg*4+0) % (NesHeader.byRomSize<<1));
-      ROMBANK1 = ROMPAGE((0x80*nBank+byPrg*4+1) % (NesHeader.byRomSize<<1));
-      ROMBANK2 = ROMPAGE((0x80*nBank+byPrg*4+0) % (NesHeader.byRomSize<<1));
-      ROMBANK3 = ROMPAGE((0x80*nBank+byPrg*4+1) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE((0x80*nBank+byPrg*4+0) % ROM_8K_Banks);
+      ROMBANK1 = ROMPAGE((0x80*nBank+byPrg*4+1) % ROM_8K_Banks);
+      ROMBANK2 = ROMPAGE((0x80*nBank+byPrg*4+0) % ROM_8K_Banks);
+      ROMBANK3 = ROMPAGE((0x80*nBank+byPrg*4+1) % ROM_8K_Banks);
     }
   } else {
-    ROMBANK0 = ROMPAGE((0x80*nBank+byPrg*4+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((0x80*nBank+byPrg*4+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((0x80*nBank+byPrg*4+2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((0x80*nBank+byPrg*4+3) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE((0x80*nBank+byPrg*4+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((0x80*nBank+byPrg*4+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((0x80*nBank+byPrg*4+2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((0x80*nBank+byPrg*4+3) % ROM_8K_Banks);
   }
   
-  PPUBANK[ 0 ] = VROMPAGE((0x200*nBank+nChr*8+0) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 1 ] = VROMPAGE((0x200*nBank+nChr*8+1) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 2 ] = VROMPAGE((0x200*nBank+nChr*8+2) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 3 ] = VROMPAGE((0x200*nBank+nChr*8+3) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 4 ] = VROMPAGE((0x200*nBank+nChr*8+4) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 5 ] = VROMPAGE((0x200*nBank+nChr*8+5) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 6 ] = VROMPAGE((0x200*nBank+nChr*8+6) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 7 ] = VROMPAGE((0x200*nBank+nChr*8+7) % (NesHeader.byVRomSize<<3));
+  PPUBANK[ 0 ] = VROMPAGE((0x200*nBank+nChr*8+0) % VROM_1K_Banks);
+  PPUBANK[ 1 ] = VROMPAGE((0x200*nBank+nChr*8+1) % VROM_1K_Banks);
+  PPUBANK[ 2 ] = VROMPAGE((0x200*nBank+nChr*8+2) % VROM_1K_Banks);
+  PPUBANK[ 3 ] = VROMPAGE((0x200*nBank+nChr*8+3) % VROM_1K_Banks);
+  PPUBANK[ 4 ] = VROMPAGE((0x200*nBank+nChr*8+4) % VROM_1K_Banks);
+  PPUBANK[ 5 ] = VROMPAGE((0x200*nBank+nChr*8+5) % VROM_1K_Banks);
+  PPUBANK[ 6 ] = VROMPAGE((0x200*nBank+nChr*8+6) % VROM_1K_Banks);
+  PPUBANK[ 7 ] = VROMPAGE((0x200*nBank+nChr*8+7) % VROM_1K_Banks);
 }
 
 /*-------------------------------------------------------------------*/

@@ -59,8 +59,8 @@ void Map122_Sram( WORD wAddr, BYTE byData )
     BYTE byChrBank0 = byData & 0x07;
     BYTE byChrBank1 = ( byData & 0x70 ) >> 4;
 
-    byChrBank0 = ( byChrBank0 << 2 ) % ( NesHeader.byVRomSize << 3 );
-    byChrBank1 = ( byChrBank1 << 2 ) % ( NesHeader.byVRomSize << 3 );
+    byChrBank0 = ( byChrBank0 << 2 ) % VROM_1K_Banks;
+    byChrBank1 = ( byChrBank1 << 2 ) % VROM_1K_Banks;
 
     PPUBANK[ 0 ] = VROMPAGE( byChrBank0 + 0 );
     PPUBANK[ 1 ] = VROMPAGE( byChrBank0 + 1 );

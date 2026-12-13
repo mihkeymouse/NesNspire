@@ -58,7 +58,7 @@ void Map7_Write( WORD wAddr, BYTE byData )
 
   /* Set ROM Banks */
   byBank = ( byData & 0x07 ) << 2;
-  byBank %= ( NesHeader.byRomSize << 1 );
+  byBank %= ROM_8K_Banks;
 
   ROMBANK0 = ROMPAGE( byBank );
   ROMBANK1 = ROMPAGE( byBank + 1 );

@@ -75,7 +75,7 @@ void Map92_Write( WORD wAddr, BYTE byData )
     {
       /* Set ROM Banks */
       case 0xd0:
-        byRomBank %= ( NesHeader.byRomSize << 1 );
+        byRomBank %= ROM_8K_Banks;
         ROMBANK2 = ROMPAGE( byRomBank );
         ROMBANK3 = ROMPAGE( byRomBank + 1 );     
         break;
@@ -83,7 +83,7 @@ void Map92_Write( WORD wAddr, BYTE byData )
       /* Set PPU Banks */
       case 0xe0:
         byChrBank <<= 3;
-        byChrBank %= ( NesHeader.byVRomSize << 3 );
+        byChrBank %= VROM_1K_Banks;
         PPUBANK[ 0 ] = VROMPAGE( byChrBank );
         PPUBANK[ 1 ] = VROMPAGE( byChrBank + 1 );
         PPUBANK[ 2 ] = VROMPAGE( byChrBank + 2 );
@@ -100,7 +100,7 @@ void Map92_Write( WORD wAddr, BYTE byData )
     {
       /* Set ROM Banks */
       case 0xb0:
-        byRomBank %= ( NesHeader.byRomSize << 1 );
+        byRomBank %= ROM_8K_Banks;
         ROMBANK2 = ROMPAGE( byRomBank );
         ROMBANK3 = ROMPAGE( byRomBank + 1 );     
         break;
@@ -108,7 +108,7 @@ void Map92_Write( WORD wAddr, BYTE byData )
       /* Set PPU Banks */
       case 0x70:
         byChrBank <<= 3;
-        byChrBank %= ( NesHeader.byVRomSize << 3 );
+        byChrBank %= VROM_1K_Banks;
         PPUBANK[ 0 ] = VROMPAGE( byChrBank );
         PPUBANK[ 1 ] = VROMPAGE( byChrBank + 1 );
         PPUBANK[ 2 ] = VROMPAGE( byChrBank + 2 );

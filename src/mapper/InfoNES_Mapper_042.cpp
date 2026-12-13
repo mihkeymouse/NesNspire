@@ -69,7 +69,7 @@ void Map42_Write( WORD wAddr, BYTE byData )
   {
     /* Set ROM Banks */
     case 0xe000:
-      SRAMBANK = ROMPAGE( ( byData & 0x0f ) % ( NesHeader.byRomSize << 1 ) );
+      SRAMBANK = ROMPAGE( ( byData & 0x0f ) % ROM_8K_Banks );
       break;
 
     case 0xe001:

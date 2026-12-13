@@ -73,7 +73,10 @@ void Map119_Init()
   Map119_IRQ_Latch = 0;
 
   /* Set up wiring of the interrupt pin */
-  K6502_Set_Int_Wiring( 1, 1 ); 
+  /* TQROM has 8K of pattern RAM beside the ROM ( banks with bit 6 set ): writes go to its pages */
+  byVramWriteEnable = 1;
+
+  K6502_Set_Int_Wiring( 1, 1 );
 }
 
 /*-------------------------------------------------------------------*/
@@ -191,12 +194,12 @@ void Map119_Set_CPU_Banks()
 {
   if( Map119_Reg[0] & 0x40 ) {
     ROMBANK0 = ROMLASTPAGE( 1 );
-    ROMBANK1 = ROMPAGE( Map119_Prg1 % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK2 = ROMPAGE( Map119_Prg0 % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK1 = ROMPAGE( Map119_Prg1 % ROM_8K_Banks );
+    ROMBANK2 = ROMPAGE( Map119_Prg0 % ROM_8K_Banks );
     ROMBANK3 = ROMLASTPAGE( 0 );
   } else {
-    ROMBANK0 = ROMPAGE( Map119_Prg0 % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK1 = ROMPAGE( Map119_Prg1 % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK0 = ROMPAGE( Map119_Prg0 % ROM_8K_Banks );
+    ROMBANK1 = ROMPAGE( Map119_Prg1 % ROM_8K_Banks );
     ROMBANK2 = ROMLASTPAGE( 1 );
     ROMBANK3 = ROMLASTPAGE( 0 );
   }
@@ -209,40 +212,40 @@ void Map119_Set_PPU_Banks()
 {
   if( Map119_Reg[0]&0x80 ) {
     if(Map119_Chr4&0x40)	PPUBANK[ 0 ] = CRAMPAGE(Map119_Chr4&0x07);
-    else			PPUBANK[ 0 ] = VROMPAGE(Map119_Chr4 % (NesHeader.byRomSize<<1));
+    else			PPUBANK[ 0 ] = VROMPAGE(Map119_Chr4 % VROM_1K_Banks);
     if(Map119_Chr5&0x40)	PPUBANK[ 1 ] = CRAMPAGE(Map119_Chr5&0x07);
-    else			PPUBANK[ 1 ] = VROMPAGE(Map119_Chr5 % (NesHeader.byRomSize<<1));
+    else			PPUBANK[ 1 ] = VROMPAGE(Map119_Chr5 % VROM_1K_Banks);
     if(Map119_Chr6&0x40)	PPUBANK[ 2 ] = CRAMPAGE(Map119_Chr6&0x07);
-    else			PPUBANK[ 2 ] = VROMPAGE(Map119_Chr6 % (NesHeader.byRomSize<<1));
+    else			PPUBANK[ 2 ] = VROMPAGE(Map119_Chr6 % VROM_1K_Banks);
     if(Map119_Chr7&0x40)	PPUBANK[ 3 ] = CRAMPAGE(Map119_Chr7&0x07);
-    else			PPUBANK[ 3 ] = VROMPAGE(Map119_Chr7 % (NesHeader.byRomSize<<1));
+    else			PPUBANK[ 3 ] = VROMPAGE(Map119_Chr7 % VROM_1K_Banks);
     
     if((Map119_Chr01+0)&0x40)   PPUBANK[ 4 ] = CRAMPAGE((Map119_Chr01+0)&0x07);
-    else		        PPUBANK[ 4 ] = VROMPAGE((Map119_Chr01+0) % (NesHeader.byVRomSize<<3));
+    else		        PPUBANK[ 4 ] = VROMPAGE((Map119_Chr01+0) % VROM_1K_Banks);
     if((Map119_Chr01+1)&0x40)   PPUBANK[ 5 ] = CRAMPAGE((Map119_Chr01+1)&0x07);
-    else		     	PPUBANK[ 5 ] = VROMPAGE((Map119_Chr01+1) % (NesHeader.byVRomSize<<3));
+    else		     	PPUBANK[ 5 ] = VROMPAGE((Map119_Chr01+1) % VROM_1K_Banks);
     if((Map119_Chr23+0)&0x40)   PPUBANK[ 6 ] = CRAMPAGE((Map119_Chr23+0)&0x07);
-    else			PPUBANK[ 6 ] = VROMPAGE((Map119_Chr23+0) % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 6 ] = VROMPAGE((Map119_Chr23+0) % VROM_1K_Banks);
     if((Map119_Chr23+1)&0x40)   PPUBANK[ 7 ] = CRAMPAGE((Map119_Chr23+1)&0x07);
-    else			PPUBANK[ 7 ] = VROMPAGE((Map119_Chr23+1) % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 7 ] = VROMPAGE((Map119_Chr23+1) % VROM_1K_Banks);
   } else {
     if((Map119_Chr01+0)&0x40)   PPUBANK[ 0 ] = CRAMPAGE((Map119_Chr01+0)&0x07);
-    else			PPUBANK[ 0 ] = VROMPAGE((Map119_Chr01+0) % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 0 ] = VROMPAGE((Map119_Chr01+0) % VROM_1K_Banks);
     if((Map119_Chr01+1)&0x40)   PPUBANK[ 1 ] = CRAMPAGE((Map119_Chr01+1)&0x07);
-    else			PPUBANK[ 1 ] = VROMPAGE((Map119_Chr01+1) % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 1 ] = VROMPAGE((Map119_Chr01+1) % VROM_1K_Banks);
     if((Map119_Chr23+0)&0x40)   PPUBANK[ 2 ] = CRAMPAGE((Map119_Chr23+0)&0x07);
-    else		     	PPUBANK[ 2 ] = VROMPAGE((Map119_Chr23+0) % (NesHeader.byVRomSize<<3));
+    else		     	PPUBANK[ 2 ] = VROMPAGE((Map119_Chr23+0) % VROM_1K_Banks);
     if((Map119_Chr23+1)&0x40)   PPUBANK[ 3 ] = CRAMPAGE((Map119_Chr23+1)&0x07);
-    else		     	PPUBANK[ 3 ] = VROMPAGE((Map119_Chr23+1) % (NesHeader.byVRomSize<<3));
+    else		     	PPUBANK[ 3 ] = VROMPAGE((Map119_Chr23+1) % VROM_1K_Banks);
     
     if(Map119_Chr4&0x40)	PPUBANK[ 4 ] = CRAMPAGE(Map119_Chr4&0x07);
-    else			PPUBANK[ 4 ] = VROMPAGE(Map119_Chr4 % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 4 ] = VROMPAGE(Map119_Chr4 % VROM_1K_Banks);
     if(Map119_Chr5&0x40)	PPUBANK[ 5 ] = CRAMPAGE(Map119_Chr5&0x07);
-    else			PPUBANK[ 5 ] = VROMPAGE(Map119_Chr5 % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 5 ] = VROMPAGE(Map119_Chr5 % VROM_1K_Banks);
     if(Map119_Chr6&0x40)	PPUBANK[ 6 ] = CRAMPAGE(Map119_Chr6&0x07);
-    else			PPUBANK[ 6 ] = VROMPAGE(Map119_Chr6 % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 6 ] = VROMPAGE(Map119_Chr6 % VROM_1K_Banks);
     if(Map119_Chr7&0x40)	PPUBANK[ 7 ] = CRAMPAGE(Map119_Chr7&0x07);
-    else			PPUBANK[ 7 ] = VROMPAGE(Map119_Chr7 % (NesHeader.byVRomSize<<3));
+    else			PPUBANK[ 7 ] = VROMPAGE(Map119_Chr7 % VROM_1K_Banks);
   }
   InfoNES_SetupChr();
 }

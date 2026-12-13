@@ -5,7 +5,7 @@
 /*===================================================================*/
 
 BYTE  Map19_Chr_Ram[ 0x2000 ];
-BYTE  Map19_Regs[ 2 ];
+BYTE  Map19_Regs[ 3 ];
 
 BYTE  Map19_IRQ_Enable;
 DWORD Map19_IRQ_Cnt;
@@ -86,7 +86,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0x8000:  /* $8000-87ff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 0 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 0 ] = Map19_VROMPAGE( 0 );
@@ -97,7 +97,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0x8800:  /* $8800-8fff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 1 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 1 ] = Map19_VROMPAGE( 1 );
@@ -108,7 +108,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0x9000:  /* $9000-97ff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 2 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 2 ] = Map19_VROMPAGE( 2 );
@@ -119,7 +119,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0x9800:  /* $9800-9fff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 3 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 3 ] = Map19_VROMPAGE( 3 );
@@ -130,7 +130,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xa000:  /* $a000-a7ff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 4 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 4 ] = Map19_VROMPAGE( 4 );
@@ -141,7 +141,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xa800:  /* $a800-afff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 5 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 5 ] = Map19_VROMPAGE( 5 );
@@ -152,7 +152,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xb000:  /* $b000-b7ff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 6 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 6 ] = Map19_VROMPAGE( 6 );
@@ -163,7 +163,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xb800:  /* $b800-bfff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ 7 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ 7 ] = Map19_VROMPAGE( 7 );
@@ -174,7 +174,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xc000:  /* $c000-c7ff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ NAME_TABLE0 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ NAME_TABLE0 ] = VRAMPAGE( byData & 0x01 );
@@ -184,7 +184,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xc800:  /* $c800-cfff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ NAME_TABLE1 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ NAME_TABLE1 ] = VRAMPAGE( byData & 0x01 );
@@ -194,7 +194,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xd000:  /* $d000-d7ff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ NAME_TABLE2 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ NAME_TABLE2 ] = VRAMPAGE( byData & 0x01 );
@@ -204,7 +204,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
     case 0xd800:  /* $d800-dfff */
       if ( byData < 0xe0 || Map19_Regs[ 0 ] == 1 )
       {
-        byData %= ( NesHeader.byVRomSize << 3 );
+        byData %= VROM_1K_Banks;
         PPUBANK[ NAME_TABLE3 ] = VROMPAGE( byData );
       } else {
         PPUBANK[ NAME_TABLE3 ] = VRAMPAGE( byData & 0x01 );
@@ -213,7 +213,7 @@ void Map19_Write( WORD wAddr, BYTE byData )
 
     case 0xe000:  /* $e000-e7ff */
       byData &= 0x3f;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       break;
 
@@ -222,13 +222,13 @@ void Map19_Write( WORD wAddr, BYTE byData )
       Map19_Regs[ 1 ] = ( byData & 0x80 ) >> 7;
 
       byData &= 0x3f;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
     case 0xf000:  /* $f000-f7ff */
       byData &= 0x3f;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK2 = ROMPAGE( byData );
       break;
 

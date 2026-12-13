@@ -124,7 +124,7 @@ void Map6_Write( WORD wAddr, BYTE byData )
 
   /* Set ROM Banks */
   byPrgBank <<= 1;
-  byPrgBank %= ( NesHeader.byRomSize << 1 );
+  byPrgBank %= ROM_8K_Banks;
 
   ROMBANK0 = ROMPAGE( byPrgBank );
   ROMBANK1 = ROMPAGE( byPrgBank + 1 );

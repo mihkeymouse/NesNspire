@@ -106,8 +106,8 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	byM7=(byData&0x80)>>7;
 	byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
       }
-      PPUBANK[ 0 ] = VROMPAGE((byData&0xFE) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 1 ] = VROMPAGE((byData|0x01) % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 0 ] = VROMPAGE((byData&0xFE) % VROM_1K_Banks);
+      PPUBANK[ 1 ] = VROMPAGE((byData|0x01) % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
     case	0x01:
@@ -122,8 +122,8 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	byM7=(byData&0x80)>>7;
 	byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
       }
-      PPUBANK[ 2 ] = VROMPAGE((byData&0xFE) % (NesHeader.byVRomSize<<3));
-      PPUBANK[ 3 ] = VROMPAGE((byData|0x01) % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 2 ] = VROMPAGE((byData&0xFE) % VROM_1K_Banks);
+      PPUBANK[ 3 ] = VROMPAGE((byData|0x01) % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
     case	0x02:
@@ -138,7 +138,7 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	byM7=(byData&0x80)>>7;
 	byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
       }
-      PPUBANK[ 4 ] = VROMPAGE(byData % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 4 ] = VROMPAGE(byData % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
     case	0x03:
@@ -153,7 +153,7 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	byM7=(byData&0x80)>>7;
 	byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
       }
-      PPUBANK[ 5 ] = VROMPAGE(byData % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 5 ] = VROMPAGE(byData % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
     case	0x04:
@@ -168,7 +168,7 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	byM7=(byData&0x80)>>7;
 	byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
       }
-      PPUBANK[ 6 ] = VROMPAGE(byData % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 6 ] = VROMPAGE(byData % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
     case	0x05:
@@ -183,7 +183,7 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	byM7=(byData&0x80)>>7;
 	byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
       }
-      PPUBANK[ 7 ] = VROMPAGE(byData % (NesHeader.byVRomSize<<3));
+      PPUBANK[ 7 ] = VROMPAGE(byData % VROM_1K_Banks);
       InfoNES_SetupChr();
       break;
     case	0x06:
@@ -211,7 +211,7 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	  byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
 	}
       }
-      ROMBANK0 = ROMPAGE(byData % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE(byData % ROM_8K_Banks);
       break;
     case	0x07:
       if( Map249_Spdata == 1 ) {
@@ -238,7 +238,7 @@ void Map249_Write( WORD wAddr, BYTE byData )
 	  byData=(byM5<<7)|(byM4<<6)|(byM2<<5)|(byM6<<4)|(byM7<<3)|(byM3<<2)|(byM1<<1)|byM0;
 	}
       }
-      ROMBANK1 = ROMPAGE(byData % (NesHeader.byRomSize<<1));
+      ROMBANK1 = ROMPAGE(byData % ROM_8K_Banks);
       break;
     }
     break;

@@ -82,6 +82,9 @@ void Map10_Init()
 /*-------------------------------------------------------------------*/
 void Map10_Write( WORD wAddr, BYTE byData )
 {
+  /* ( a background row looked up under the registers as they were is no longer good: InfoNES.cpp, BgRow ) */
+  ++BgGen;
+
   WORD wMapAddr;
 
   wMapAddr = wAddr & 0xf000;
@@ -89,7 +92,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
   {
     case 0xa000:
       /* Set ROM Banks */
-      byData %= NesHeader.byRomSize;
+      byData %= ( ROM_8K_Banks >> 1 );
       byData <<= 1;
       ROMBANK0 = ROMPAGE( byData );
       ROMBANK1 = ROMPAGE( byData + 1 );
@@ -97,7 +100,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
 
     case 0xb000:
       /* Number of 4K Banks to Number of 1K Banks */
-      byData %= ( NesHeader.byVRomSize << 1 );
+      byData %= ( VROM_1K_Banks >> 2 );
       byData <<= 2;
 
       /* Latch Control */
@@ -116,7 +119,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
 
     case 0xc000:
       /* Number of 4K Banks to Number of 1K Banks */
-      byData %= ( NesHeader.byVRomSize << 1 );
+      byData %= ( VROM_1K_Banks >> 2 );
       byData <<= 2;
 
       /* Latch Control */
@@ -135,7 +138,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
 
     case 0xd000:
       /* Number of 4K Banks to Number of 1K Banks */
-      byData %= ( NesHeader.byVRomSize << 1 );
+      byData %= ( VROM_1K_Banks >> 2 );
       byData <<= 2;
 
       /* Latch Control */
@@ -154,7 +157,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
 
     case 0xe000:
       /* Number of 4K Banks to Number of 1K Banks */
-      byData %= ( NesHeader.byVRomSize << 1 );
+      byData %= ( VROM_1K_Banks >> 2 );
       byData <<= 2;
 
       /* Latch Control */
@@ -181,7 +184,7 @@ void Map10_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 10 PPU Function                                           */
 /*-------------------------------------------------------------------*/
-void Map10_PPU( WORD wAddr )
+NES_HOT_IN( mapper ) MAP_FAST void Map10_PPU( WORD wAddr )
 {
   /* Control Latch Selector */ 
   switch ( wAddr & 0x3ff0 )

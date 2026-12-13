@@ -85,7 +85,7 @@ void Map40_Write( WORD wAddr, BYTE byData )
 
     case 0xe000:
       /* Set ROM Banks */
-      ROMBANK2 = ROMPAGE ( ( byData & 0x07 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK2 = ROMPAGE ( ( byData & 0x07 ) % ROM_8K_Banks );
       break;
   }
 }

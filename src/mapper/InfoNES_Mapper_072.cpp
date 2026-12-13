@@ -68,7 +68,7 @@ void Map72_Write( WORD wAddr, BYTE byData )
   {
     /* Set ROM Banks */
     byBank <<= 1;
-    byBank %= ( NesHeader.byRomSize << 1 );
+    byBank %= ROM_8K_Banks;
     ROMBANK0 = ROMPAGE( byBank );
     ROMBANK1 = ROMPAGE( byBank + 1 );
   } else 
@@ -76,7 +76,7 @@ void Map72_Write( WORD wAddr, BYTE byData )
   {
     /* Set PPU Banks */
     byBank <<= 3;
-    byBank %= ( NesHeader.byVRomSize << 3 );
+    byBank %= VROM_1K_Banks;
     PPUBANK[ 0 ] = VROMPAGE( byBank );
     PPUBANK[ 1 ] = VROMPAGE( byBank + 1 );
     PPUBANK[ 2 ] = VROMPAGE( byBank + 2 );

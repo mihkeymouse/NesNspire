@@ -1,0 +1,13 @@
+btoads-1 frames 3600 video 06947cf3 audio 84a97e70 samples 2646000
+cv3-1-01 frames 2200 video 9e167fbd audio 5e20fcb5 samples 1617000
+ff1-intro frames 1100 video 1624d0ad audio 06bce0fd samples 808500
+kirby-1-1 frames 2200 video cd849352 audio 2bd1aa94 samples 1617000
+lagrange frames 7800 video 4486a00f audio 3efb2eef samples 5733000
+mm5-stage frames 2600 video 1046b54a audio 3d408d83 samples 1911000
+punchout frames 2400 video f1f6cb6c audio 2d6e5e2b samples 1764000
+smb-1-1 frames 1300 video a2140ed6 audio e0218ae3 samples 955500
+smb3-1-1 frames 2250 video 973080c7 audio ab203f8b samples 1653750
+smb3-map frames 1500 video a53e0f1e audio 6d230ad3 samples 1102500
+tetris-play frames 1600 video f2eb2399 audio 3f03573c samples 1176000
+zelda-play frames 1600 video 1b0bf3a9 audio 83bfa7a7 samples 1176000
+zelda-title frames 1000 video f0e8a7fb audio 4f5b2f9e samples 735000

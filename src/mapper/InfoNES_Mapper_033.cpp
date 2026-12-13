@@ -87,12 +87,12 @@ void Map33_Write( WORD wAddr, BYTE byData )
   switch ( wAddr )
   {
     case 0x8000:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       break;
 
     case 0x8001:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
@@ -100,8 +100,8 @@ void Map33_Write( WORD wAddr, BYTE byData )
       Map33_Regs[ 0 ] = byData * 2;
       Map33_Regs[ 1 ] = byData * 2 + 1;
 
-      PPUBANK[ 0 ] = VROMPAGE( Map33_Regs[ 0 ] % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 1 ] = VROMPAGE( Map33_Regs[ 1 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( Map33_Regs[ 0 ] % VROM_1K_Banks );
+      PPUBANK[ 1 ] = VROMPAGE( Map33_Regs[ 1 ] % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
@@ -109,32 +109,32 @@ void Map33_Write( WORD wAddr, BYTE byData )
       Map33_Regs[ 2 ] = byData * 2;
       Map33_Regs[ 3 ] = byData * 2 + 1;
 
-      PPUBANK[ 2 ] = VROMPAGE( Map33_Regs[ 2 ] % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 3 ] = VROMPAGE( Map33_Regs[ 3 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 2 ] = VROMPAGE( Map33_Regs[ 2 ] % VROM_1K_Banks );
+      PPUBANK[ 3 ] = VROMPAGE( Map33_Regs[ 3 ] % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xa000:
       Map33_Regs[ 4 ] = byData;
-      PPUBANK[ 4 ] = VROMPAGE( Map33_Regs[ 4 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 4 ] = VROMPAGE( Map33_Regs[ 4 ] % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xa001:
       Map33_Regs[ 5 ] = byData;
-      PPUBANK[ 5 ] = VROMPAGE( Map33_Regs[ 5 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 5 ] = VROMPAGE( Map33_Regs[ 5 ] % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xa002:
       Map33_Regs[ 6 ] = byData;
-      PPUBANK[ 6 ] = VROMPAGE( Map33_Regs[ 6 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 6 ] = VROMPAGE( Map33_Regs[ 6 ] % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xa003:
       Map33_Regs[ 7 ] = byData;
-      PPUBANK[ 7 ] = VROMPAGE( Map33_Regs[ 7 ] % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 7 ] = VROMPAGE( Map33_Regs[ 7 ] % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 

@@ -96,7 +96,7 @@ void Map4_Init()
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 Write Function                                          */
 /*-------------------------------------------------------------------*/
-void Map4_Write( WORD wAddr, BYTE byData )
+MAP_FAST void Map4_Write( WORD wAddr, BYTE byData )
 {
   DWORD dwBankNum;
 
@@ -231,7 +231,7 @@ void Map4_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 H-Sync Function                                         */
 /*-------------------------------------------------------------------*/
-void Map4_HSync()
+NES_HOT_IN( mapper ) MAP_FAST void Map4_HSync()
 {
 /*
  *  Callback at HSync
@@ -266,17 +266,17 @@ void Map4_HSync()
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 Set CPU Banks Function                                  */
 /*-------------------------------------------------------------------*/
-void Map4_Set_CPU_Banks()
+MAP_FAST void Map4_Set_CPU_Banks()
 {
   if ( Map4_Prg_Swap() )
   {
     ROMBANK0 = ROMLASTPAGE( 1 );
-    ROMBANK1 = ROMPAGE( Map4_Prg1 % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK2 = ROMPAGE( Map4_Prg0 % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK1 = ROMPAGE( InfoNES_RomWrap( Map4_Prg1 ) );
+    ROMBANK2 = ROMPAGE( InfoNES_RomWrap( Map4_Prg0 ) );
     ROMBANK3 = ROMLASTPAGE( 0 );
   } else {
-    ROMBANK0 = ROMPAGE( Map4_Prg0 % ( NesHeader.byRomSize << 1 ) );
-    ROMBANK1 = ROMPAGE( Map4_Prg1 % ( NesHeader.byRomSize << 1 ) );
+    ROMBANK0 = ROMPAGE( InfoNES_RomWrap( Map4_Prg0 ) );
+    ROMBANK1 = ROMPAGE( InfoNES_RomWrap( Map4_Prg1 ) );
     ROMBANK2 = ROMLASTPAGE( 1 );
     ROMBANK3 = ROMLASTPAGE( 0 );
   }
@@ -285,30 +285,30 @@ void Map4_Set_CPU_Banks()
 /*-------------------------------------------------------------------*/
 /*  Mapper 4 Set PPU Banks Function                                  */
 /*-------------------------------------------------------------------*/
-void Map4_Set_PPU_Banks()
+MAP_FAST void Map4_Set_PPU_Banks()
 {
   if ( NesHeader.byVRomSize > 0 )
   {
     if ( Map4_Chr_Swap() )
     { 
-      PPUBANK[ 0 ] = VROMPAGE( Map4_Chr4 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 1 ] = VROMPAGE( Map4_Chr5 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 2 ] = VROMPAGE( Map4_Chr6 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 3 ] = VROMPAGE( Map4_Chr7 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 4 ] = VROMPAGE( ( Map4_Chr01 + 0 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 5 ] = VROMPAGE( ( Map4_Chr01 + 1 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 6 ] = VROMPAGE( ( Map4_Chr23 + 0 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 7 ] = VROMPAGE( ( Map4_Chr23 + 1 ) % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr4 ) );
+      PPUBANK[ 1 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr5 ) );
+      PPUBANK[ 2 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr6 ) );
+      PPUBANK[ 3 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr7 ) );
+      PPUBANK[ 4 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 0 ) ) );
+      PPUBANK[ 5 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 1 ) ) );
+      PPUBANK[ 6 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 0 ) ) );
+      PPUBANK[ 7 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 1 ) ) );
       InfoNES_SetupChr();
     } else {
-      PPUBANK[ 0 ] = VROMPAGE( ( Map4_Chr01 + 0 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 1 ] = VROMPAGE( ( Map4_Chr01 + 1 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 2 ] = VROMPAGE( ( Map4_Chr23 + 0 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 3 ] = VROMPAGE( ( Map4_Chr23 + 1 ) % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 4 ] = VROMPAGE( Map4_Chr4 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 5 ] = VROMPAGE( Map4_Chr5 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 6 ] = VROMPAGE( Map4_Chr6 % ( NesHeader.byVRomSize << 3 ) );
-      PPUBANK[ 7 ] = VROMPAGE( Map4_Chr7 % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 0 ) ) );
+      PPUBANK[ 1 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr01 + 1 ) ) );
+      PPUBANK[ 2 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 0 ) ) );
+      PPUBANK[ 3 ] = VROMPAGE( InfoNES_VromWrap( ( Map4_Chr23 + 1 ) ) );
+      PPUBANK[ 4 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr4 ) );
+      PPUBANK[ 5 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr5 ) );
+      PPUBANK[ 6 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr6 ) );
+      PPUBANK[ 7 ] = VROMPAGE( InfoNES_VromWrap( Map4_Chr7 ) );
       InfoNES_SetupChr();
     }
   }

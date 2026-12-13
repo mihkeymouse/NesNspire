@@ -68,7 +68,7 @@ void Map97_Write( WORD wAddr, BYTE byData )
     BYTE byPrgBank = byData & 0x0f;
 
     byPrgBank <<= 1;
-    byPrgBank %= ( NesHeader.byRomSize << 1 );
+    byPrgBank %= ROM_8K_Banks;
 
     ROMBANK2 = ROMPAGE( byPrgBank );
     ROMBANK3 = ROMPAGE( byPrgBank + 1 );

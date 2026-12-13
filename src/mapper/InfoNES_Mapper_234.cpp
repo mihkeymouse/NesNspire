@@ -94,20 +94,20 @@ void Map234_Set_Banks()
   }
   
   /* Set ROM Banks */
-  ROMBANK0 = ROMPAGE(((byPrg<<2)+0) % (NesHeader.byRomSize<<1));
-  ROMBANK1 = ROMPAGE(((byPrg<<2)+1) % (NesHeader.byRomSize<<1));
-  ROMBANK2 = ROMPAGE(((byPrg<<2)+2) % (NesHeader.byRomSize<<1));
-  ROMBANK3 = ROMPAGE(((byPrg<<2)+3) % (NesHeader.byRomSize<<1));
+  ROMBANK0 = ROMPAGE(((byPrg<<2)+0) % ROM_8K_Banks);
+  ROMBANK1 = ROMPAGE(((byPrg<<2)+1) % ROM_8K_Banks);
+  ROMBANK2 = ROMPAGE(((byPrg<<2)+2) % ROM_8K_Banks);
+  ROMBANK3 = ROMPAGE(((byPrg<<2)+3) % ROM_8K_Banks);
 
   /* Set PPU Banks */
-  PPUBANK[ 0 ] = VROMPAGE(((byChr<<3)+0) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 1 ] = VROMPAGE(((byChr<<3)+1) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 2 ] = VROMPAGE(((byChr<<3)+2) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 3 ] = VROMPAGE(((byChr<<3)+3) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 4 ] = VROMPAGE(((byChr<<3)+4) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 5 ] = VROMPAGE(((byChr<<3)+5) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 6 ] = VROMPAGE(((byChr<<3)+6) % (NesHeader.byVRomSize<<3));
-  PPUBANK[ 7 ] = VROMPAGE(((byChr<<3)+7) % (NesHeader.byVRomSize<<3));
+  PPUBANK[ 0 ] = VROMPAGE(((byChr<<3)+0) % VROM_1K_Banks);
+  PPUBANK[ 1 ] = VROMPAGE(((byChr<<3)+1) % VROM_1K_Banks);
+  PPUBANK[ 2 ] = VROMPAGE(((byChr<<3)+2) % VROM_1K_Banks);
+  PPUBANK[ 3 ] = VROMPAGE(((byChr<<3)+3) % VROM_1K_Banks);
+  PPUBANK[ 4 ] = VROMPAGE(((byChr<<3)+4) % VROM_1K_Banks);
+  PPUBANK[ 5 ] = VROMPAGE(((byChr<<3)+5) % VROM_1K_Banks);
+  PPUBANK[ 6 ] = VROMPAGE(((byChr<<3)+6) % VROM_1K_Banks);
+  PPUBANK[ 7 ] = VROMPAGE(((byChr<<3)+7) % VROM_1K_Banks);
   InfoNES_SetupChr();
 }
 

@@ -1,0 +1,45 @@
+# Calculator build of nspire-usbms: the library objects and usbms_demo.tns,
+# the hardware test. Needs the Ndless SDK on PATH.
+USBSHIM ?= ../nspire-usbshim
+CC       = nspire-gcc
+LD       = nspire-ld
+GENZEHN  = genzehn
+MAKEPRG  = make-prg
+CFLAGS   = -Os -Wall -Wextra -I. -I$(USBSHIM) -ffunction-sections -fdata-sections -MMD
+LDFLAGS  = -Wl,--gc-sections
+ZEHNFLAGS = --name "USB drive test" --author "nspire-usbms" --version 1 \
+            --color-support=true --clickpad-support=false --compress \
+            --ndless-min 31 --ndless-rev-min 2001 \
+            --uses-lcd-blit false --240x320-support true   # OS message boxes only
+B = build/nspire
+
+LIB  = msc.c usbms.c usbms_nspire.c fatfs/ff.c fatfs/ffunicode.c $(USBSHIM)/usbshim.c
+OBJ  = $(addprefix $(B)/,$(notdir $(LIB:.c=.o))) $(B)/usbms_demo.o
+
+all: usbms_demo.tns
+
+$(B)/%.o: %.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(B)/%.o: fatfs/%.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -Wno-unused-parameter -c $< -o $@
+$(B)/%.o: $(USBSHIM)/%.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(B)/%.o: calc/%.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(B)/usbms_demo.elf: $(OBJ)
+	$(LD) $^ -o $@ $(LDFLAGS)
+
+usbms_demo.tns: $(B)/usbms_demo.elf
+	$(GENZEHN) --input $< --output $(B)/usbms_demo.zehn $(ZEHNFLAGS)
+	$(MAKEPRG) $(B)/usbms_demo.zehn $@
+
+clean:
+	rm -rf $(B) usbms_demo.tns
+
+.PHONY: all clean
+-include $(OBJ:.o=.d)
