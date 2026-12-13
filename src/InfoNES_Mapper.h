@@ -93,7 +93,9 @@ static inline BYTE *InfoNES_CramPage( DWORD dwPage )
 /* The address of 1Kbytes unit of the Map19 Chr RAM */
 #define Map19_VROMPAGE(a)   &Map19_Chr_Ram[ (a) * 0x400 ]
 /* The address of 1Kbytes unit of the Map85 Chr RAM */
-#define Map85_VROMPAGE(a)   &Map85_Chr_Ram[ (a) * 0x400 ]
+/* The cartridge's CHR ROM if it has one ( Tiny Toon Adventures 2 ), else
+   the mapper's own CHR RAM ( Lagrange Point ) */
+#define Map85_VROMPAGE(a)   ( NesHeader.byVRomSize ? VROMPAGE( (a) ) : &Map85_Chr_Ram[ ( (a) & 0xff ) * 0x400 ] )
 
 /*-------------------------------------------------------------------*/
 /*  Table of Mapper initialize function                              */
