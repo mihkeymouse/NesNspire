@@ -25,6 +25,13 @@ Copy the generated nesnspire.tns file over to your calculator, and place your RO
 Alternatively, head on over to [RELEASES](https://github.com/mihkeymouse/NesNspire/releases/) and download the latest build.
 Simply copy over nesnspire.tns to your calculator, and place your ROMS in the same directory as the emulator. Enjoy!
 
+## Games
+A game is a `.nes` file with `.tns` added to its name (`Game.nes.tns`), or the `.zip` it was downloaded in, renamed
+the same way (`Game.zip.tns`): the first `.nes` file in the zip is the game. A zip's battery save and save states
+are its own files (`Game.zip.srm`, `Game.zip.st1.tns` ...), apart from those of an unzipped `Game.nes.tns`
+(`Game.nes.srm`, `Game.nes.st1.tns` ...): to go on with a save after zipping or unzipping a game, rename it.
+Encrypted zips, zip64 zips and zips in several parts are not read.
+
 ## Controls
 
 | Calculator Key | NES Button |
@@ -74,4 +81,5 @@ This project is still a work-in-progress, as such, expect bugs to popup from tim
 ## Credits
 [Jay Kumogata](https://github.com/jay-kumogata/InfoNES) — original InfoNES emulator   
 The [Ndless team](https://github.com/Ndless-Nspire) - for the fantastic jailbreak and SDK   
+[zlib](https://zlib.net) (Jean-loup Gailly, Mark Adler) - unpacks zipped games   
 My aunt - for gifting me my Nspire.

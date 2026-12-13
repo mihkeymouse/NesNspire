@@ -22,6 +22,8 @@ for c in $M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M
 done
 # (the USB drive's rows and paths in the list: src/ndless/drive_list.h)
 gcc -std=gnu99 -O1 -g $SAN -Wall -c src/ndless/drive_list.c -o $B/drive_list.o
+# games in zip files: the zip reader, with the PC's zlib
+gcc -std=gnu99 -O1 -g $SAN -Wall -c src/ndless/rom_zip.c -o $B/rom_zip.o
 # the mapper's variables are read and written as one block by NES_State: neither is instrumented
 g++ -O1 -g -w -Isrc -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o $B/mapper.o
 tools/check_mapper_state.sh nm $B/mapper.o > /dev/null
@@ -30,7 +32,7 @@ g++ -O1 -g $SAN -w -Isrc -Itests/frontend/fake -Dmain=frontend_main -c src/ndles
 g++ -O1 -g $SAN -w -Isrc -o $B/frontend-test tests/frontend/fake_platform.cpp $B/frontend.o \
     src/InfoNES.cpp src/K6502.cpp src/InfoNES_pAPU.cpp src/NES_Video.cpp $B/mapper.o $B/state.o \
     $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o $B/drive_list.o \
-    $B/nes_sound.o $B/rom_source.o $B/fake_devices.o
+    $B/nes_sound.o $B/rom_source.o $B/fake_devices.o $B/rom_zip.o -lz
 set +e
 
 bad=0
@@ -270,6 +272,88 @@ rm -rf $B/calc-drive-only; mkdir -p $B/calc-drive-only; head -c 300000 /dev/uran
 KEEP=1 FAKE_DRIVE=$B/drive-drive-only run drive-only landscape 300 "300:=y-list,700:ENTER,800:-,1100:ENTER,1200:-,1500:DOWN,1600:-,2000:ENTER,2100:-,6000:=y-play,6500:HOME"
 expect drive-only "ROM selected: usb:/NES/Mario.nes$"
 expect drive-only "ROM loaded"
+# A zip on the drive, under the name it was downloaded with (no .tns): the drive's one row; it is read through
+# the drive and unpacked, and plays as the calculator's plain copy does (the reference's picture). Its state is
+# a file on the calculator, named after the zip.
+if ls "$ROMS"/zips/Super\ Mario\ Bros.\ \(World\).zip > /dev/null 2>&1; then
+    rm -rf $B/drive-drive-zip; mkdir -p $B/drive-drive-zip
+    cp "$ROMS/zips/Super Mario Bros. (World).zip" $B/drive-drive-zip/
+    FAKE_DRIVE=$B/drive-drive-zip run drive-zip landscape 300 "300:UP,400:-,700:ENTER,800:-,1500:=z-top,$PLAY,12000:=z-play,12500:RIGHT+S,12600:RIGHT,13500:HOME"
+    expect drive-zip "ROM selected: usb:/Super Mario Bros. (World).zip$"
+    expect drive-zip "ROM loaded"
+    have drive-zip "Super Mario Bros. (World).zip.st1.tns"
+    cmp -s $OUT/z-play.ppm $OUT/c-play.ppm || { echo "frontend: drive-zip: the zipped game from the drive is not the picture of the calculator's copy"; bad=1; }
+else
+    echo "frontend: drive-zip: left out (no downloaded zips under $ROMS/zips)"
+fi
+# Games in zip files (src/ndless/rom_zip.c). The folder's Mario is a zip, Mario.zip.tns: the downloaded one as it
+# is (deflated, a text file beside the game), then one that stores the game. play-l's keys: the list shows the
+# zip as it shows the plain file, the game comes to the same pictures, the state saved from the menu is the
+# zip's own file (Mario.zip.st1.tns), the very bytes the plain game's state has, and loads.
+ZIPPLAY="200:=X-list,$GAME,8000:=X-game,9000:MENU,9100:-,9600:=X-menu,9700:RIGHT,9800:-,10000:=X-menu-save,10100:ENTER,10200:-,11000:=X-saved,12500:RIGHT,13000:MENU,13100:-,13500:RIGHT,13600:-,13800:RIGHT,13900:-,14200:=X-menu-state,14300:ENTER,14400:-,15000:=X-loaded,16000:HOME"
+zip_folder() {   # zip_folder NAME ZIP: a fresh calculator folder whose Mario is that zip
+    local d=$B/calc-$1
+    rm -rf "$d"; mkdir -p "$d"
+    cp "$2" "$d/Mario.zip.tns"; cp "$ROMS/smb3.nes" "$d/Mario3.nes.tns"
+    head -c 300000 /dev/urandom > "$d/NesNspire.tns"
+}
+python3 - "$ROMS" $B <<'PY' || { echo "frontend: zip: the test zips were not made"; bad=1; }
+import sys, zipfile
+roms, out = sys.argv[1:3]
+with zipfile.ZipFile(out + '/stored.zip', 'w', zipfile.ZIP_STORED) as z:
+    z.writestr('Super Mario Bros. (World).nes', open(roms + '/smb.nes', 'rb').read())
+with zipfile.ZipFile(out + '/zelda.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('Legend of Zelda, The (USA).nes', open(roms + '/zelda.nes', 'rb').read())
+whole = open(out + '/stored.zip', 'rb').read()
+open(out + '/cut.zip', 'wb').write(whole[:len(whole) - 30])
+PY
+zip_folder zip-d "$ROMS/zips/Super Mario Bros. (World).zip"
+KEEP=1 run zip-d landscape 300 "${ZIPPLAY//X/zd}"
+zip_folder zip-s $B/stored.zip
+KEEP=1 run zip-s landscape 300 "${ZIPPLAY//X/zs}"
+for z in zd zs; do
+    for shot in list game menu menu-save saved menu-state loaded; do
+        cmp -s $OUT/$z-$shot.ppm $OUT/l-$shot.ppm || { echo "frontend: zip: the picture $z-$shot differs from the plain game's l-$shot"; bad=1; }
+    done
+done
+for z in zip-d zip-s; do
+    expect $z "ROM selected: .*Mario.zip.tns"
+    expect $z "Loading details: title=Mario region=NTSC mapper=0 prg=32KB chr=8KB"
+    expect $z "ROM loaded"
+    cmp -s $B/calc-$z/Mario.zip.st1.tns $B/calc-play-l/Mario.nes.st1.tns || { echo "frontend: $z: Mario.zip.st1.tns is not the plain game's state"; bad=1; }
+done
+# The program started again on the zip's folder and on a copy of play-l's: the list says both games have a state,
+# and L, at the game's title, loads the one made from the zip in the run before as it loads the plain game's.
+rm -rf $B/calc-zip-plain; cp -r $B/calc-play-l $B/calc-zip-plain
+AGAIN="200:=X-list,500:ENTER,600:-,2800:=X-title,3000:L,3100:-,4500:=X-loaded,5000:HOME"
+KEEP=1 run zip-d landscape 300 "${AGAIN//X/zda}"
+KEEP=1 run zip-plain landscape 300 "${AGAIN//X/zpa}"
+for shot in list loaded; do
+    cmp -s $OUT/zda-$shot.ppm $OUT/zpa-$shot.ppm || { echo "frontend: zip: started again, the picture zda-$shot differs from the plain game's zpa-$shot"; bad=1; }
+done
+cmp -s $OUT/zda-list.ppm $OUT/zd-list.ppm && { echo "frontend: zip: the list does not say the zip has a state"; bad=1; }
+cmp -s $OUT/zda-loaded.ppm $OUT/zda-title.ppm && { echo "frontend: zip: started again, L changed nothing: the state did not load"; bad=1; }
+# A game with a battery in a zip: its save is the zip's own file (Zelda.zip.srm), written at the exit and read
+# at the next start.
+rm -rf $B/calc-zip-save; mkdir -p $B/calc-zip-save
+cp $B/zelda.zip $B/calc-zip-save/Zelda.zip.tns; head -c 300000 /dev/urandom > $B/calc-zip-save/NesNspire.tns
+KEEP=1 run zip-save landscape 300 "200:=zv-list,500:ENTER,600:-,4000:=zv-game,4500:HOME"
+expect zip-save "Loading details: title=Zelda region=Unknown mapper=1 prg=128KB chr=0KB"
+expect zip-save "SRAM path: .*Zelda.zip.srm"
+expect zip-save "No SRAM file present"
+expect zip-save "SRAM saved"
+[ "$(stat -c %s $B/calc-zip-save/Zelda.zip.srm 2>/dev/null)" = 8192 ] || { echo "frontend: zip-save: no Zelda.zip.srm of 8192 bytes"; bad=1; }
+KEEP=1 run zip-save landscape 300 "200:=zv-list-again,500:ENTER,600:-,4500:HOME"
+expect zip-save "SRAM loaded"
+cmp -s $OUT/zv-list.ppm $OUT/zv-list-again.ppm && { echo "frontend: zip-save: the list does not say the zip has a save"; bad=1; }
+# A zip that is cut short: in the list with nothing known about it; started, it ends in the reader's message
+# (the log) and the box, and the program leaves with 1.
+rm -rf $B/calc-zip-cut; mkdir -p $B/calc-zip-cut
+cp $B/cut.zip $B/calc-zip-cut/Cut.zip.tns; head -c 300000 /dev/urandom > $B/calc-zip-cut/NesNspire.tns
+KEEP=1 run zip-cut landscape 300 "200:=zc-list,500:ENTER,600:-,3000:HOME" 1
+expect zip-cut "The zip file is damaged: .*Cut.zip.tns"
+expect zip-cut "MSGBOX NesNspire: Failed to load ROM"
+expect zip-cut "Loading details: title=Cut region=Unknown mapper=-1 prg=0KB chr=0KB"
 
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
 import sys

@@ -1,6 +1,6 @@
-// unit-sources: src/ndless/drive_list.c src/ndless/rom_source.c src/ndless/dev/dev_drive.c
+// unit-sources: src/ndless/drive_list.c src/ndless/rom_source.c src/ndless/rom_zip.c src/ndless/dev/dev_drive.c
 // unit-sources: src/ndless/dev/nspire_drive.c tests/unit/fake_usbms.c
-// unit-flags: -DNSPIRE_HOST -Isrc/ndless -Isrc/ndless/dev -Ithird_party/nspire-usbms
+// unit-flags: -DNSPIRE_HOST -Isrc/ndless -Isrc/ndless/dev -Ithird_party/nspire-usbms -lz
 /* A folder of the USB flash drive as the list's rows (src/ndless/drive_list.h over nes_devices.h's
  * devices_drive_list, gpSP's nspire_drive.c and a drive made of memory: fake_usbms.h): which entries are rows,
  * their order, names long and outside ASCII, the bound, and every way a folder can fail to be read. */

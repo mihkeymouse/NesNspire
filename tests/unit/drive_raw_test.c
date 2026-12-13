@@ -1,5 +1,5 @@
-// unit-sources: src/ndless/dev/dev_drive.c src/ndless/dev/nspire_drive.c tests/unit/fake_usbms.c
-// unit-flags: -Isrc/ndless -DNSPIRE_HOST -Isrc/ndless/dev -Ithird_party/nspire-usbms
+// unit-sources: src/ndless/dev/dev_drive.c src/ndless/dev/nspire_drive.c tests/unit/fake_usbms.c src/ndless/rom_zip.c
+// unit-flags: -Isrc/ndless -DNSPIRE_HOST -Isrc/ndless/dev -Ithird_party/nspire-usbms -lz
 /* rom_source.c's five raw_* functions, through which everything there reads a file, on a file of the USB flash
  * drive (a drive made of memory: fake_usbms.h) and, side by side, on the same bytes as a file of the PC's: open,
  * size, seek, read in the patterns a reader of a packed file makes (the end first, then places in the middle),

@@ -65,6 +65,21 @@ put("NES/Mario.nes.st1.tns", 3000, 11)
 put("NES/empty.nes", 0, 12)
 put("NES/A-M/Deep/Deeper/Kirby.nes", 786448, 13)
 put("NES/A-M/Deep/Deeper/" + "P" * 240 + ".nes", 100, 14)   # its path is longer than a path of the frontend's
+# a game in a zip, as downloaded (no .tns): read as the game inside it; the game's own bytes lie beside the zip
+# for the comparison (X.zip.content, which is no game and is not listed)
+import zipfile
+def put_zip(rel, inner, n, seed):
+    body = random.Random(seed).randbytes(n // 8) * 8
+    image = (b"NES\x1a" + body)[:n]
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("Read me.txt", "downloaded")
+        z.writestr(inner, image)
+    with open(p + ".content", "wb") as f:
+        f.write(image)
+put_zip("NES/Zipped (USA).zip", "Zipped (USA).nes", 262160, 19)
+put_zip("NES/A-M/Deep/Stored.zip.tns", "folder/STORED.NES", 40976, 20)
 put("Big/biggest.nes", 8 * 1024 * 1024 + 1024, 15)       # the most a game's file can be
 put("Big/toobig.nes", 8 * 1024 * 1024 + 1025, 16)
 for i in range(300):
@@ -75,9 +90,9 @@ put("System Volume Information/IndexerVolumeGuid", 76, 18)
 PY
 stack_ok=1
 gcc -std=gnu99 -O1 -g -Wall $SAN -DNSPIRE_HOST -Isrc/ndless -Isrc/ndless/dev -I$U \
-    tests/drive/stack_test.c src/ndless/rom_source.c src/ndless/drive_list.c src/ndless/dev/dev_drive.c \
+    tests/drive/stack_test.c src/ndless/rom_source.c src/ndless/rom_zip.c src/ndless/drive_list.c src/ndless/dev/dev_drive.c \
     src/ndless/dev/nspire_drive.c $U/msc.c $U/usbms.c $U/fatfs/ff.c $U/fatfs/ffunicode.c $U/tests/fake_drive.c \
-    -o $B/stack_test > $B/stack-build.out 2>&1 || { stack_ok=0; tail -20 $B/stack-build.out; }
+    -lz -o $B/stack_test > $B/stack-build.out 2>&1 || { stack_ok=0; tail -20 $B/stack-build.out; }
 images=""
 fat() {   # fat BITS SIZE SECTORS-PER-CLUSTER: the files put on it by mtools
     local img=$B/fat$1.img
@@ -115,12 +130,18 @@ arm_ok=1
 QEMU=${QEMU:-$HOME/nspire/build/tools/qemu-plugins/qemu-10.2.1/build/qemu-arm}
 command -v arm-none-eabi-gcc > /dev/null || . "$HOME/nspire/build/env.sh"
 D=src/ndless/dev
-CALC_OBJS="$D/nspire_drive.o $D/dev_drive.o $D/drive_msc.o $D/drive_usbms.o $D/drive_fs.o $D/drive_unicode.o src/ndless/drive_list.o"
+# (the zip reader and the zlib objects the program is linked from, as tests/zip.sh takes them: a zip on the drive
+# is read through the same stream; the SDK's libz.a last, for an SDK without zlib sources)
+zlib=$(make -s --eval='print-zlib-objs: ; @echo $(ZLIB_OBJS)' print-zlib-objs | grep -o 'build/zlib/[^ ]*' | tr '\n' ' ')
+CALC_OBJS="$D/nspire_drive.o $D/dev_drive.o $D/drive_msc.o $D/drive_usbms.o $D/drive_fs.o $D/drive_unicode.o src/ndless/drive_list.o src/ndless/rom_zip.o $zlib"
 { make -s $CALC_OBJS && arm-none-eabi-gcc -std=gnu99 -O1 -g -fno-builtin -march=armv5te -mtune=arm926ej-s -msoft-float \
     -funsigned-char -Wall -Isrc/ndless -I$D -I$U -specs=rdimon.specs tests/drive/arm_test.c $U/tests/fake_drive.c \
-    tests/newlib_shim.c $CALC_OBJS -o $B/arm_test; } > $B/arm-build.out 2>&1 || { arm_ok=0; tail -20 $B/arm-build.out; }
-for g in "top.nes" "NES/Zelda (USA).nes" "NES/Mario.nes.tns" "NES/Crème brûlée.nes" "NES/ゼルダの伝説.nes" \
-         "NES/A-M/Deep/Deeper/Kirby.nes"; do printf 'usb:/%s\t%s/%s\n' "$g" "$F" "$g"; done > $B/arm.list
+    tests/newlib_shim.c $CALC_OBJS -L"$(nspire-tools path)lib" -lz -o $B/arm_test; } > $B/arm-build.out 2>&1 || { arm_ok=0; tail -20 $B/arm-build.out; }
+# (the two zips first, each against the game inside it; the last one listed is the one whose stream is tried)
+{ printf 'usb:/%s\t%s/%s.content\n' "NES/Zipped (USA).zip" "$F" "NES/Zipped (USA).zip"
+  printf 'usb:/%s\t%s/%s.content\n' "NES/A-M/Deep/Stored.zip.tns" "$F" "NES/A-M/Deep/Stored.zip.tns"
+  for g in "top.nes" "NES/Zelda (USA).nes" "NES/Mario.nes.tns" "NES/Crème brûlée.nes" "NES/ゼルダの伝説.nes" \
+           "NES/A-M/Deep/Deeper/Kirby.nes"; do printf 'usb:/%s\t%s/%s\n' "$g" "$F" "$g"; done; } > $B/arm.list
 for img in $images; do
     [ $arm_ok = 1 ] || break
     before=$(sha256sum < "$img")

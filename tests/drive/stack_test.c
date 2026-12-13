@@ -122,11 +122,17 @@ static int fill(const char *pc, const char *on_drive) {
 
 /* ---- the PC's folder as the list would show it ---- */
 struct want { char name[300]; int is_dir; };
+static int is_zip(const char *name) {
+  size_t n = strlen(name);
+  if (n > 4 && !strcasecmp(name + n - 4, ".tns"))
+    n -= 4;
+  return n > 4 && !strncasecmp(name + n - 4, ".zip", 4);
+}
 static int is_game(const char *name) {
   size_t n = strlen(name);
   if (n > 4 && !strcasecmp(name + n - 4, ".tns"))
     n -= 4;
-  return n > 4 && !strncasecmp(name + n - 4, ".nes", 4);
+  return (n > 4 && !strncasecmp(name + n - 4, ".nes", 4)) || is_zip(name);
 }
 static int want_order(const void *a, const void *b) {
   const struct want *x = (const struct want *)a, *y = (const struct want *)b;
@@ -193,7 +199,11 @@ static void walk(const char *pc, const char *folder) {
       continue;
     }
     size_t n_pc, size = 0;
-    unsigned char *data = pc_file(on_pc, &n_pc), peek[16];
+    unsigned char *data, peek[16];
+    /* a zip is read as the game inside it, whose own bytes the PC's folder has beside the zip (tests/drive.sh) */
+    if (is_zip(mine[i].name))
+      strncat(on_pc, ".content", sizeof on_pc - strlen(on_pc) - 1);
+    data = pc_file(on_pc, &n_pc);
     uint8_t *image = NULL;
     const char *error = rom_source_read(on_drive, &image, &size);
     if (n_pc > ROM_MAX || n_pc == 0) {

@@ -170,7 +170,8 @@ int main(int argc, char **argv) {
   if (drive_list_count() == 5)
     CHECK(!strcmp(drive_list_row(0)->name, "Big") && drive_list_row(3)->is_dir && !strcmp(drive_list_row(4)->name, "top.nes"),
           "folders first: %s .. %s", drive_list_row(0)->name, drive_list_row(4)->name);
-  CHECK(drive_list_read("usb:/NES") == NULL && drive_list_count() == 8, "usb:/NES: %d rows", drive_list_count());
+  /* (a folder, seven games as files and one in a zip) */
+  CHECK(drive_list_read("usb:/NES") == NULL && drive_list_count() == 9, "usb:/NES: %d rows", drive_list_count());
   CHECK(drive_list_find("Cr\xC3\xA8me br\xC3\xBBl\xC3\xA9" "e.nes") >= 0, "a name outside ASCII, as the drive has it");
   CHECK(drive_list_read("usb:/Nowhere") != NULL, "a folder that is not there");
 
