@@ -23,3 +23,4 @@ thumbs.db
 build/
 *.o
 .claude/
+*.d

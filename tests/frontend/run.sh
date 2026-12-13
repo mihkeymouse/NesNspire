@@ -1,0 +1,95 @@
+#!/bin/bash
+# NesNspire's calculator frontend on the PC: src/ndless/InfoNES_System_Ndless.cpp, the menu, the pacer and the
+# core as the calculator gets them, with tests/frontend/fake_platform.cpp for the hardware (a scripted keypad, a
+# clock, the LCD's two layouts) and the sanitizers on. Not a test of the hardware layer (src/ndless/
+# nes_platform.cpp), which only a calculator runs.
+#   tests/frontend/run.sh       builds, runs the cases, writes build/frontend-shots/*.png; exits 1 on a failure
+set -u
+cd "$(dirname "$0")/../.."
+ROMS=${NES_ROMS:-$HOME/nspire/build/nes-testroms}
+B=build/frontend
+OUT=build/frontend-shots
+mkdir -p $B $OUT
+rm -f $OUT/*.png $OUT/*.ppm
+SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
+M=src/ndless/menu
+set -e
+for c in $M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M/nes_osd.c src/ndless/pacer.c; do
+    gcc -std=gnu99 -O1 -g $SAN -w -c $c -o $B/$(basename $c .c).o
+done
+# the mapper's variables are read and written as one block by NES_State: neither is instrumented
+g++ -O1 -g -w -Isrc -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o $B/mapper.o
+tools/check_mapper_state.sh nm $B/mapper.o > /dev/null
+g++ -O1 -g -w -Isrc -c src/NES_State.cpp -o $B/state.o
+g++ -O1 -g $SAN -w -Isrc -Itests/frontend/fake -Dmain=frontend_main -c src/ndless/InfoNES_System_Ndless.cpp -o $B/frontend.o
+g++ -O1 -g $SAN -w -Isrc -o $B/frontend-test tests/frontend/fake_platform.cpp $B/frontend.o \
+    src/InfoNES.cpp src/K6502.cpp src/InfoNES_pAPU.cpp src/NES_Video.cpp $B/mapper.o $B/state.o \
+    $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o
+set +e
+
+bad=0
+# run NAME LAYOUT COST SCRIPT [expected exit]: a fresh calculator folder with two games
+run() {
+    local name=$1 layout=$2 cost=$3 script=$4 want=${5:-0}
+    local d=$B/calc-$name
+    if [ -z "${KEEP:-}" ]; then
+        rm -rf "$d"; mkdir -p "$d"
+        cp "$ROMS/smb.nes" "$d/Mario.nes.tns"; cp "$ROMS/smb3.nes" "$d/Mario3.nes.tns"
+        head -c 300000 /dev/urandom > "$d/NesNspire.tns"
+    fi
+    ASAN_OPTIONS=detect_leaks=0 $B/frontend-test "$d/NesNspire.tns" $layout $cost $OUT "$script" > $B/$name.out 2>&1
+    local rc=$?
+    if [ $rc != $want ]; then echo "frontend: $name FAILED (exit $rc)"; tail -15 $B/$name.out; bad=1
+    else echo "frontend: $name ok: $(tail -1 $B/$name.out)"; fi
+}
+expect() {   # expect NAME WORDS: a line of the case's output or its log
+    if ! grep -q -- "$2" $B/$1.out $B/calc-$1/InfoNES.log 2>/dev/null; then echo "frontend: $1: no '$2'"; bad=1; fi
+}
+
+# The list, a game, its menu, a save, play on, the state back from the menu, quit from the menu.
+# Mario: start at 3 s, run right; menu at 9 s: enter on RESUME's neighbour SAVE (right, enter) saves; play on;
+# menu again at 13 s, down to the state's tile... (SAVES opens on RESUME: right = SAVE, right again = the state)
+GAME="500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,6000:RIGHT+CTRL,6400:RIGHT"
+run play-l landscape 300 "200:=l-list,$GAME,8000:=l-game,9000:MENU,9100:-,9600:=l-menu,9700:RIGHT,9800:-,10000:=l-menu-save,10100:ENTER,10200:-,11000:=l-saved,12500:RIGHT,13000:MENU,13100:-,13500:RIGHT,13600:-,13800:RIGHT,13900:-,14200:=l-menu-state,14300:ENTER,14400:-,15000:=l-loaded,16000:HOME"
+expect play-l "ROM loaded"
+run play-p portrait 300 "200:=p-list,$GAME,8000:=p-game,9000:MENU,9100:-,9600:=p-menu,9700:RIGHT,9800:-,10100:ENTER,10200:-,11000:=p-saved,13000:MENU,13100:-,13500:RIGHT,13600:-,13800:RIGHT,13900:-,14300:ENTER,14400:-,15000:=p-loaded,16000:HOME"
+
+# The keys outside the menu: S saves, L loads, P changes the palette, tab fast forwards; then the menu's
+# settings (left of SAVES in the top row: up, left, down, ...) are left alone; GAMES goes back to the list and
+# the other game starts; On leaves.
+run keys landscape 300 "500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,7000:RIGHT+S,7100:RIGHT,7500:=k-saved,9000:L,9100:-,9500:=k-loaded,10000:P,10100:-,10500:=k-ntsc,11000:TAB,13000:-,13500:=k-after-ff,14000:HOME"
+expect keys "Shutdown rc=0"
+
+# A calculator too slow for 60 pictures (a drawn frame costs 1.4 frames' time): the pacer leaves pictures out and
+# the game keeps its speed; with the fps counter on (SETTINGS) the readout is on the picture.
+run slow portrait 760 "500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT,9000:=s-game,12000:HOME"
+
+# The menu's settings. SETTINGS' tiles: VOLUME, SCREEN SIZE, FRAMESKIP / FPS COUNTER, PALETTE, EDGES / KEYS,
+# RESET GAME, ABOUT. From the open menu: up (the top row), left (SETTINGS), down (VOLUME).
+# SCREEN SIZE to ORIGINAL, FPS COUNTER on, EDGES hidden; back in the game the picture is 256 wide between black
+# borders with the readout over the left one; S's message goes over the border too and both leave it black
+# again; then FIT.
+TO_SETTINGS="9000:MENU,9100:-,9500:UP,9600:-,9800:LEFT,9900:-,10100:DOWN,10200:-"
+SET="$TO_SETTINGS,10400:RIGHT,10500:-,10700:ENTER,10800:-,11000:DOWN,11100:-,11300:LEFT,11400:-,11600:ENTER,11700:-,11900:RIGHT,12000:-,12200:RIGHT,12300:-,12500:ENTER,12600:-,12800:=X-settings,13000:ESC,13100:-,13300:ESC,13400:-"
+REST="15000:=X-original,15500:S,15600:-,16000:=X-original-saved,21000:=X-original-after,22000:MENU,22100:-,22500:UP,22600:-,22800:LEFT,22900:-,23100:DOWN,23200:-,23400:RIGHT,23500:-,23700:ENTER,23800:-,24000:ESC,24100:-,24300:ESC,24400:-,25500:=X-fit,26000:HOME"
+START="500:ENTER,600:-,3500:ENTER,3600:-,5000:RIGHT"
+run sizes-l landscape 300 "$START,${SET//X/zl},${REST//X/zl}"
+run sizes-p portrait 300 "$START,${SET//X/zp},${REST//X/zp}"
+# the settings were kept in the program's file: a second start of the same folder has them (FIT, counter on)
+KEEP=1 run sizes-p portrait 300 "$START,9000:=zp-again,9500:HOME"
+
+# KEYS and ABOUT (down twice from VOLUME: KEYS; right twice: ABOUT), RESET GAME (asks; any arrow picks RESET)
+run pages landscape 300 "$START,$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:ENTER,11100:-,11400:=m-keys,11500:ESC,11600:-,11800:RIGHT,11900:-,12100:RIGHT,12200:-,12400:ENTER,12500:-,12800:=m-about,12900:ESC,13000:-,13200:LEFT,13300:-,13500:ENTER,13600:-,13900:=m-reset-ask,14000:RIGHT,14100:-,14300:ENTER,14400:-,16500:=m-after-reset,17000:HOME"
+
+# GAMES: back to the list (enter still down as it opens must not start a game), the other game, QUIT leaves.
+run games landscape 300 "$START,9000:MENU,9100:-,9500:UP,9600:-,9800:RIGHT,9900:-,10100:ENTER,10600:-,11000:=g-list,11200:DOWN,11300:-,11500:ENTER,11600:-,16000:ENTER,16100:-,19000:=g-mario3,20000:MENU,20100:-,20500:UP,20600:-,20800:RIGHT,20900:-,21100:RIGHT,21200:-,21400:=g-quit,21500:ENTER,21600:-"
+expect games "ROM selected: .*Mario3.nes.tns"
+
+# A slow calculator with the counter on (the settings of sizes-p's folder are not this one's: set here)
+run slow-fps portrait 760 "$START,$TO_SETTINGS,10400:DOWN,10500:-,10700:ENTER,10800:-,11000:ESC,11100:-,11300:ESC,11400:-,16000:=s-fps,17000:HOME"
+
+for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
+import sys
+from PIL import Image
+Image.open(sys.argv[1]).save(sys.argv[1][:-4] + '.png')" "$f" && rm -f "$f"; done
+[ $bad = 0 ] && echo "frontend: all cases ran" || { echo "frontend: FAILED"; exit 1; }
