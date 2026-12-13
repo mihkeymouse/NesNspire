@@ -67,8 +67,10 @@ void Map11_Init()
 /*-------------------------------------------------------------------*/
 void Map11_Write( WORD wAddr, BYTE byData )
 {
-  BYTE byPrgBank = ( byData & 0x01 ) << 2;
-  BYTE byChrBank = ( ( byData & 0x70 ) >> 4 ) << 3;
+  /* bits 0-1: the 32K program bank, bits 4-7: the 8K pattern bank ( Color Dreams' 128K and 256K games use
+     them all ) */
+  DWORD byPrgBank = (DWORD)( byData & 0x03 ) << 2;
+  DWORD byChrBank = (DWORD)( byData >> 4 ) << 3;
 
   /* Set ROM Banks */
   ROMBANK0 = ROMPAGE( ( byPrgBank + 0 ) % ROM_8K_Banks );
