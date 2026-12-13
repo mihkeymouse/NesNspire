@@ -175,7 +175,21 @@ struct MapperTable_tag MapperTable[] =
   { 140, Map140_Init },
   { 151, Map151_Init }, 
   { 152, Map70_Init  },   /* the same board with the one-screen switch: what Map70 does with bit 7 */
+  { 153, Map153_Init },
+  { 154, Map154_Init },
+  { 155, Map1_Init   },   /* MMC1A: the RAM at $6000 cannot be switched off, which Map1 never does anyway */
+  { 156, Map156_Init },
+  { 157, Map157_Init },
+  { 158, Map158_Init },
+  { 159, Map16_Init  },   /* the LZ93D50 with the 128 byte EEPROM: Map16 has no EEPROM of either size */
   { 160, Map160_Init }, 
+  { 161, Map1_Init   },   /* a number once given to Hanjuku Hero, which is an MMC1 game */
+  { 162, Map162_Init },
+  { 163, Map163_Init },
+  { 164, Map164_Init },
+  { 165, Map165_Init },
+  { 166, Map166_Init },
+  { 167, Map167_Init },
   { 172, Map172_Init },
   { 173, Map173_Init },
   { 174, Map174_Init },
@@ -336,7 +350,18 @@ struct MapperTable_tag MapperTable[] =
 #include "mapper/InfoNES_Mapper_135.cpp"
 #include "mapper/InfoNES_Mapper_140.cpp"
 #include "mapper/InfoNES_Mapper_151.cpp"
+#include "mapper/InfoNES_Mapper_153.cpp"
+#include "mapper/InfoNES_Mapper_154.cpp"
+#include "mapper/InfoNES_Mapper_156.cpp"
+#include "mapper/InfoNES_Mapper_157.cpp"
+#include "mapper/InfoNES_Mapper_158.cpp"
 #include "mapper/InfoNES_Mapper_160.cpp"
+#include "mapper/InfoNES_Mapper_162.cpp"
+#include "mapper/InfoNES_Mapper_163.cpp"
+#include "mapper/InfoNES_Mapper_164.cpp"
+#include "mapper/InfoNES_Mapper_165.cpp"
+#include "mapper/InfoNES_Mapper_166.cpp"
+#include "mapper/InfoNES_Mapper_167.cpp"
 #include "mapper/InfoNES_Mapper_172.cpp"
 #include "mapper/InfoNES_Mapper_173.cpp"
 #include "mapper/InfoNES_Mapper_174.cpp"
