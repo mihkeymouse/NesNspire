@@ -1,0 +1,11 @@
+# name | rom (under $NES_ROMS, default ~/nspire/build/nes-testroms) | first timed frame | last frame | input
+# input: frame:buttons, held until the next entry (R L D U, T start, S select, B, A; - none)
+smb-1-1     | smb.nes      | 400  | 700  | 150:T,160:-,340:R,420:RA,450:R,520:RA,560:R,600:RA,640:R
+smb3-map    | smb3.nes     | 600  | 900  | 240:T,250:-,370:T,380:-
+smb3-1-1    | smb3.nes     | 1350 | 1650 | 240:T,250:-,370:T,380:-,1000:R,1010:-,1100:U,1110:-,1200:A,1210:-,1400:R,1460:RA,1490:R,1560:RA,1590:R
+mm5-stage   | mm5.nes      | 1700 | 2000 | 200:T,210:-,400:T,410:-,600:T,610:-,900:R,910:-,1000:A,1010:-,1750:R,1800:RA,1830:R,1850:RB,1870:R,1900:RA,1930:R,1950:RB,1970:R
+punchout    | punchout.nes | 1500 | 1800 | 200:T,210:-,400:T,410:-,600:T,610:-,800:T,810:-,1000:T,1010:-,1200:T,1210:-,1520:A,1530:-,1560:B,1570:-,1600:UA,1610:-,1650:L,1660:-,1700:A,1710:-,1750:B,1760:-
+zelda-title | zelda.nes    | 100  | 400  | 0:-
+zelda-play  | zelda.nes    | 700  | 1000 | 60:T,70:-,200:T,210:-,300:A,310:-,330:T,340:-,400:S,410:-,430:S,440:-,460:S,470:-,500:T,510:-,560:T,570:-,640:R,760:U,820:RA,850:R,900:D,950:LA
+ff1-intro   | finalf.nes   | 200  | 500  | 0:-
+tetris-play | tetris.nes   | 700  | 1000 | 300:T,310:-,400:T,410:-,500:T,510:-,600:T,610:-,720:L,740:-,760:A,770:-,800:D,860:-,900:R,920:-,940:D
