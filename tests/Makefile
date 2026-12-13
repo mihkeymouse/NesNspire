@@ -14,6 +14,12 @@ build/host/nes-host: $(DEPS)
 	@tools/check_mapper_state.sh nm build/host/mapper.o
 	g++ -O2 -g -Isrc -w -o $@ tests/host_main.cpp $(filter-out src/InfoNES_Mapper.cpp,$(CORE)) build/host/mapper.o
 
+# The same without the background row cache (tests/rowcache.sh)
+build/norow/nes-host: $(DEPS)
+	@mkdir -p build/norow
+	g++ -O2 -g -Isrc -w -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o build/norow/mapper.o
+	g++ -O2 -g -Isrc -w -DNES_BG_ROW_CACHE=0 -o $@ tests/host_main.cpp $(filter-out src/InfoNES_Mapper.cpp,$(CORE)) build/norow/mapper.o
+
 build/asan/nes-host: $(DEPS)
 	@mkdir -p build/asan
 	g++ -g -O1 -Isrc -w -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o build/asan/mapper-plain.o

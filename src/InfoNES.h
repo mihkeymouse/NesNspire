@@ -219,6 +219,10 @@ struct ChrRamPage_tag
 };
 extern struct ChrRamPage_tag ChrRamPage[];
 
+/* To be counted up by whoever changes the contents of name table memory
+   ( the tiles or the attributes ) other than through $2007 */
+extern uint32_t BgGen;
+
 extern WORD PalTable[];
 
 /*-------------------------------------------------------------------*/
