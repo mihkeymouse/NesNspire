@@ -20,6 +20,8 @@ for c in $M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M
          src/ndless/nes_sound.c src/ndless/rom_source.c tests/frontend/fake_devices.c; do
     gcc -std=gnu99 -O1 -g $SAN $([ "${c#src/ndless/menu}" = "$c" ] && echo -Wall || echo -w) -c $c -o $B/$(basename $c .c).o
 done
+# (the USB drive's rows and paths in the list: src/ndless/drive_list.h)
+gcc -std=gnu99 -O1 -g $SAN -Wall -c src/ndless/drive_list.c -o $B/drive_list.o
 # the mapper's variables are read and written as one block by NES_State: neither is instrumented
 g++ -O1 -g -w -Isrc -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o $B/mapper.o
 tools/check_mapper_state.sh nm $B/mapper.o > /dev/null
@@ -27,7 +29,7 @@ g++ -O1 -g -w -Isrc -c src/NES_State.cpp -o $B/state.o
 g++ -O1 -g $SAN -w -Isrc -Itests/frontend/fake -Dmain=frontend_main -c src/ndless/InfoNES_System_Ndless.cpp -o $B/frontend.o
 g++ -O1 -g $SAN -w -Isrc -o $B/frontend-test tests/frontend/fake_platform.cpp $B/frontend.o \
     src/InfoNES.cpp src/K6502.cpp src/InfoNES_pAPU.cpp src/NES_Video.cpp $B/mapper.o $B/state.o \
-    $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o \
+    $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o $B/drive_list.o \
     $B/nes_sound.o $B/rom_source.o $B/fake_devices.o
 set +e
 
@@ -168,6 +170,106 @@ expect bluetooth "devices: bt forget Pro Controller"
 expect bluetooth "devices: bt on at the end"
 KEEP=1 FAKE_BT=1 run bluetooth landscape 300 "$START,9000:HOME"
 expect bluetooth "devices: bt on at the start"
+
+# The USB flash drive (fake_devices.c's pretend drive: a folder on the PC, plugged in and pulled out by the
+# script; the calculator's side is gpSP's nspire_drive.c, which tests/drive.sh runs on FAT images).
+# A drive's folder: NES/ with three games (one named as on a PC, one as on the calculator, one with letters
+# outside ASCII), an empty folder, and at the top a game with a battery and a file that is no game.
+drive_make() {
+    local f=$B/drive-$1
+    rm -rf "$f"; mkdir -p "$f/NES" "$f/Other"
+    cp "$ROMS/smb.nes" "$f/NES/Mario.nes"; cp "$ROMS/smb3.nes" "$f/NES/Mario3.nes.tns"
+    cp "$ROMS/smb.nes" "$f/NES/Crème brûlée.nes"; cp "$ROMS/zelda.nes" "$f/Zelda (USA).nes"
+    echo "not a game" > "$f/notes.txt"
+    ( cd "$f" && find . | sort && find . -type f | sort | xargs -d '\n' sha256sum ) > $B/drive-$1.sums
+}
+drive_same() {   # nothing on the drive was written, added or removed
+    ( cd "$B/drive-$1" && find . | sort && find . -type f | sort | xargs -d '\n' sha256sum ) | cmp -s - $B/drive-$1.sums ||
+        { echo "frontend: $1: the drive's files are not as they were"; bad=1; }
+}
+have() {   # have NAME FILE-PATTERN: a file of the case's calculator folder
+    compgen -G "$B/calc-$1/$2" > /dev/null || { echo "frontend: $1: no file $2 on the calculator's side"; ls $B/calc-$1; bad=1; }
+}
+# The reference: Mario from the calculator, started at 4.5 s (no drive driver: the list as it always was).
+PLAY="4500:ENTER,4600:-,7500:ENTER,7600:-,9000:RIGHT"
+run drive-ref landscape 300 "$PLAY,12000:=c-play,15000:=c-later,15500:HOME"
+# The list has the drive's row above the games and starts on the first game. Up, enter: the drive's top (its two
+# folders, then its game; notes.txt is not listed). Enter on NES/: its three games; down to Mario, whose details
+# are read from the drive when it has stayed picked. Enter at 4.5 s: the game is read from the drive and plays as
+# the calculator's copy does (the same picture 7.5 s later). S saves a state: beside the program, under the name
+# the calculator's copy has. Nothing asks the drive anything while the game runs, and nothing is written to it.
+TO_NES="300:UP,400:-,600:=X-row,700:ENTER,800:-,1000:=X-top,1100:ENTER,1200:-,1500:=X-nes"
+drive_make drive
+FAKE_DRIVE=$B/drive-drive run drive landscape 300 "200:=d-list,${TO_NES//X/d},1600:DOWN,1700:-,2200:=d-mario,$PLAY,12000:=d-play,12500:RIGHT+S,12600:RIGHT,13500:=d-saved,14000:HOME"
+expect drive "ROM selected: usb:/NES/Mario.nes$"
+expect drive "SRAM path: $B/calc-drive/Mario.nes.srm"
+expect drive "ROM loaded"
+expect drive "drive asked [0-9]* times (0 inside a game): 2 folders listed, 3 files opened"
+have drive Mario.nes.st1.tns
+drive_same drive
+cmp -s $OUT/d-play.ppm $OUT/c-play.ppm || { echo "frontend: drive: the game from the drive is not the picture of the calculator's copy"; bad=1; }
+# A game with a battery from the drive's top (down twice: after the two folders): its battery save and its state
+# are files on the calculator; the next run finds them (the list's SRAM and STA, "SRAM loaded").
+drive_make drive-save
+ZELDA="300:UP,400:-,700:ENTER,800:-,1100:DOWN,1200:-,1400:DOWN,1500:-,1900:=X-zelda,2000:ENTER,2100:-,6000:=X-play,6500:S,6600:-,7500:HOME"
+FAKE_DRIVE=$B/drive-drive-save run drive-save landscape 300 "${ZELDA//X/e}"
+expect drive-save "ROM selected: usb:/Zelda (USA).nes$"
+expect drive-save "SRAM saved"
+have drive-save "Zelda (USA).nes.srm"
+have drive-save "Zelda (USA).nes.st1.tns"
+KEEP=1 FAKE_DRIVE=$B/drive-drive-save run drive-save landscape 300 "${ZELDA//X/e2}"
+expect drive-save "SRAM loaded"
+drive_same drive-save
+# A name the calculator may not hold as it is (letters outside ASCII): the game is listed (its letters as ?),
+# loads, and its state is a file under a name in ASCII with a sum of the real name.
+drive_make drive-name
+FAKE_DRIVE=$B/drive-drive-name run drive-name landscape 300 "${TO_NES//X/n},2000:ENTER,2100:-,6000:S,6100:-,7000:HOME"
+expect drive-name "ROM selected: usb:/NES/Crème brûlée.nes$"
+expect drive-name "ROM loaded"
+have drive-name "Cr_me br_l_e.nes-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].st1.tns"
+drive_same drive-name
+# The drive pulled out while its game runs (10 s): the game goes on, said once on the message line; 5 s later
+# the picture is the calculator's copy's again. GAMES from the menu: the drive's list is back with the drive's
+# line where its rows were. The drive plugged in again (19 s): opened and listed from its top; Mario3 (named with
+# .tns) starts from it.
+drive_make drive-out
+FAKE_DRIVE=$B/drive-drive-out FAKE_DEVICES="10000:nodrive,19000:drive" run drive-out landscape 300 "${TO_NES//X/o},1600:DOWN,1700:-,$PLAY,10500:=o-removed,15000:=o-later,16000:MENU,16100:-,16500:UP,16600:-,16800:RIGHT,16900:-,17100:ENTER,17600:-,18500:=o-gone,19500:=o-back,19700:ENTER,19800:-,20100:DOWN,20200:-,20400:DOWN,20500:-,20900:=o-mario3,21000:ENTER,21100:-,26000:=o-play3,27000:HOME"
+expect drive-out 'devices: said "USB drive removed; game is in memory" at 100[0-9][0-9] ms'
+expect drive-out "ROM selected: usb:/NES/Mario3.nes.tns$"
+expect drive-out "(0 inside a game)"
+expect drive-out "out 1 times"
+expect drive-out "Shutdown rc=0"
+cmp -s $OUT/o-later.ppm $OUT/c-later.ppm || { echo "frontend: drive-out: the game after its drive went is not the calculator's copy's picture"; bad=1; }
+cmp -s $OUT/o-removed.ppm $OUT/o-later.ppm && { echo "frontend: drive-out: no message on the picture"; bad=1; }
+drive_same drive-out
+# The drive pulled out while its list is up (2 s): the drive's line, no rows. Esc: the calculator's list, on the
+# drive's row; down, and Mario from the calculator plays as ever (the reference's picture).
+drive_make drive-list
+FAKE_DRIVE=$B/drive-drive-list FAKE_DEVICES="2000:nodrive" run drive-list landscape 300 "${TO_NES//X/l},2500:=l-gone,3000:ESC,3100:-,3400:=l-calc,3500:DOWN,3600:-,$PLAY,12000:=l-play,12500:HOME"
+expect drive-list "ROM selected: $B/calc-drive-list/Mario.nes.tns"
+cmp -s $OUT/l-play.ppm $OUT/c-play.ppm || { echo "frontend: drive-list: the calculator's game after the drive went is not the reference's picture"; bad=1; }
+# The drive pulled out in the middle of a game's load (after 20000 of Mario's 40976 bytes): the drive's reason in
+# a box, then the drive's list again (no drive); esc twice leaves the program in order.
+drive_make drive-load
+FAKE_DRIVE=$B/drive-drive-load FAKE_DRIVE_PULL=20000 run drive-load landscape 300 "${TO_NES//X/q},1600:DOWN,1700:-,4500:ENTER,4600:-,5500:=q-after,6000:ESC,6100:-,6500:=q-calc,7000:ESC,7100:-"
+expect drive-load "MSGBOX NesNspire: The USB drive was removed while the game was loading. Replug it and try again."
+expect drive-load "ROM load failed"
+expect drive-load "Shutdown rc=0"
+# A drive that can't be opened (a card reader without its card): its line; enter tries again and it is listed.
+# No drive at the start and one plugged in later: the row's line, then the drive's list by itself.
+drive_make drive-bad
+FAKE_DRIVE=$B/drive-drive-bad FAKE_DRIVE_BAD=1 run drive-bad landscape 300 "300:UP,400:-,700:ENTER,800:-,1200:=r-bad,1500:ENTER,1600:-,2000:=r-retried,2500:ESC,2600:-,3000:ESC,3100:-"
+drive_make drive-late
+FAKE_DRIVE=$B/drive-drive-late FAKE_DRIVE_OUT=1 FAKE_DEVICES="2500:drive" run drive-late landscape 300 "300:UP,400:-,600:=t-row,700:ENTER,800:-,1200:=t-none,3000:=t-in,3500:ESC,3600:-,4000:ESC,4100:-"
+expect drive-late "devices: drive in at 25[0-9][0-9] ms"
+expect drive-late "1 folders listed"
+# No game on the calculator: the list is the drive's row alone (not "No ROM Files found"), and a game starts
+# from the drive.
+drive_make drive-only
+rm -rf $B/calc-drive-only; mkdir -p $B/calc-drive-only; head -c 300000 /dev/urandom > $B/calc-drive-only/NesNspire.tns
+KEEP=1 FAKE_DRIVE=$B/drive-drive-only run drive-only landscape 300 "300:=y-list,700:ENTER,800:-,1100:ENTER,1200:-,1500:DOWN,1600:-,2000:ENTER,2100:-,6000:=y-play,6500:HOME"
+expect drive-only "ROM selected: usb:/NES/Mario.nes$"
+expect drive-only "ROM loaded"
 
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
 import sys

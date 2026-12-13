@@ -1,5 +1,6 @@
 /* rom_source.h: a game's image from the file the list named. */
 #include "rom_source.h"
+#include "nes_devices.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,14 +15,15 @@
 static const char *const game_ends[] = { ".nes" };
 #define GAME_ENDS (sizeof game_ends / sizeof game_ends[0])
 
-/* ---- A file's bytes, wherever the file lies (the calculator's own file system today). Everything below reads
- * through these five. ---- */
+/* ---- A file's bytes, wherever the file lies: the calculator's own file system, or the USB flash drive for a
+ * path that starts with "usb:/" (nes_devices.h: the drive's stream is read only and unbuffered, each read a read
+ * of the drive, short when the drive is pulled out). Everything below reads through these five. ---- */
 typedef struct raw_file {
   FILE *fp;
 } raw_file;
 
 static raw_file *raw_open(const char *path) {
-  FILE *fp = fopen(path, "rb");
+  FILE *fp = devices_drive_path(path) ? devices_drive_fopen(path) : fopen(path, "rb");
   if (!fp)
     return NULL;
   raw_file *f = (raw_file *)malloc(sizeof *f);
@@ -44,7 +46,11 @@ static long raw_size(raw_file *f) {
 }
 
 __attribute__((unused)) static int raw_seek(raw_file *f, long at) {   /* 0: done */
-  return fseek(f->fp, at, SEEK_SET);
+  if (fseek(f->fp, at, SEEK_SET) != 0)
+    return -1;
+  /* (the drive's stream refuses a place past the file's end, and the calculator's C library does not pass that
+   * on: its fseek says 0 and the place is the old one. The place asked back says it: tests/drive/arm_test.c) */
+  return ftell(f->fp) == at ? 0 : -1;
 }
 
 static size_t raw_read(raw_file *f, void *buf, size_t n) {
@@ -75,6 +81,15 @@ size_t rom_source_title_len(const char *file_name) {
       return title;
   }
   return 0;
+}
+
+size_t rom_source_drive_title_len(const char *file_name) {
+  size_t title = rom_source_title_len(file_name);
+  if (title || strlen(file_name) >= 256)
+    return title;
+  for (size_t i = 0; i < GAME_ENDS && !title; ++i)
+    title = ends_with(file_name, game_ends[i]);
+  return title;
 }
 
 const char *rom_source_read(const char *path, uint8_t **image, size_t *size) {

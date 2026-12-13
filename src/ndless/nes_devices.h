@@ -1,4 +1,5 @@
-/* USB sound and USB controllers for NesNspire: all the frontend calls of the device layer (src/ndless/dev: gpSP's, vendored; its
+/* USB sound, USB controllers, Bluetooth and the USB flash drive for NesNspire: all the frontend calls of the device
+ * layer (src/ndless/dev: gpSP's, vendored; its
  * README.md). On the calculator dev/devices_nspire.c is behind these; on the PC tests/frontend/fake_devices.c, which
  * has the same sound path (nes_sound.c) and a pretend adapter.
  *
@@ -17,6 +18,7 @@
 #define NES_DEVICES_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -107,6 +109,45 @@ void devices_write_begin(const char *what);
 void devices_write_end(void);
 /* 1: a log line may be written to its file now (nothing streams, the USB tree is quiet); 0: keep it in memory. */
 int devices_write_quiet(void);
+
+/* ---- the USB flash drive: games read from a drive in the OTG adapter or on a hub (gpSP's nspire_drive.c over the
+ * owner's nspire-usbms: dev/dev_drive.c, dev/devices_nspire.c). A file or a folder on it has a path that starts
+ * with DEVICES_DRIVE_ROOT, gpSP's prefix: "usb:/NES/Zelda.nes". Nothing here writes to a drive. A game's frame
+ * costs the drive one look at a word (inside devices_poll and devices_frame); the calls below that ask the drive
+ * something (they say so) wait for it, milliseconds to seconds, and belong to the list, the loader and the menus
+ * only. A drive pulled out ends each of them with its failure, at once or within the driver's time limit. ---- */
+#define DEVICES_DRIVE_ROOT "usb:/"
+/* 1 for a path on the drive. */
+int devices_drive_path(const char *path);
+/* What the last key read found: no driver (no timer; the PC's test without a drive), no drive, one the OS has
+ * attached and nothing has opened yet, one opened (its folders can be read), one that can't be used. */
+enum { DEVICES_DRIVE_OFF, DEVICES_DRIVE_NONE, DEVICES_DRIVE_OPENING, DEVICES_DRIVE_READY, DEVICES_DRIVE_ERROR };
+int devices_drive_state(void);
+/* Changes whenever a drive comes, goes, is opened or fails: what was listed or picked before is stale. */
+unsigned devices_drive_epoch(void);
+/* One line for the user: "Plug in a USB drive (into the adapter or a USB hub)", "Opening USB drive...",
+ * "USB drive: SanDisk Cruzer, 15.6 GB FAT32", why it can't be used. */
+const char *devices_drive_status(void);
+/* The list's pass while it shows the drive: the OS gets its time, and a drive that is attached and not opened
+ * yet is opened (asks the drive: its first commands, seconds for one that spins up). 1: the epoch changed. */
+int devices_drive_look(void);
+/* A drive that is in and could not be opened (a card reader whose card went in later, a read error, no memory)
+ * is tried again by the next devices_drive_look, without being pulled out. */
+void devices_drive_retry(void);
+/* A folder's entries (asks the drive), each with its name as the drive has it (UTF-8, up to 255 bytes) and
+ * whether it is a folder; names that start with a dot and "System Volume Information" are left out. each returns
+ * 0 to stop. 0, or -1 when the folder can't be read (no drive, not opened, pulled out meanwhile, no such folder). */
+int devices_drive_list(const char *folder, int (*each)(const char *name, int is_dir, void *arg), void *arg);
+/* A file's bytes (asks the drive): a stream for fread, fseek, ftell and fclose, read only and unbuffered; NULL
+ * when there is no such file or no drive. Opens a drive that is attached and not opened yet. A drive pulled out
+ * makes the next fread short. */
+FILE *devices_drive_fopen(const char *path);
+/* Around a game's load: its path before, and after it whether its image is in memory. A drive's game that is in
+ * memory goes on when its drive is pulled out; the layer says so once on the message line. */
+void devices_drive_game_begin(const char *path);
+void devices_drive_game_end(int loaded);
+/* After a load that failed: the drive's reason when it is the drive's (pulled out meanwhile), else NULL. */
+const char *devices_drive_load_error(void);
 
 #ifdef __cplusplus
 }

@@ -1,9 +1,10 @@
 /* nes_devices.h on the calculator: gpSP's device layer (this folder's nspire_*.c, vendored from gpSP final/r19
  * 6ad8116; README.md) called the way gpSP calls it. Each part names gpSP's place: "g:" nspire_host_main.c, "in:"
  * nspire_input.c of that commit; the frame-loop contract is ps-port/notes/gpsp-devices.md 3.1. After PocketSNES's
- * frontend/devices_nspire.c (f166d34), without its USB drive, its per-player glue patches (the players' buttons are
+ * frontend/devices_nspire.c (f166d34), without its per-player glue patches (the players' buttons are
  * read with the glue's own peek calls here) and its rule that stops
- * polling an empty port (gpSP polls its driver at every key read; that is what ran on the calculators).
+ * polling an empty port (gpSP polls its driver at every key read; that is what ran on the calculators). The USB
+ * flash drive is gpSP's nspire_drive.c called at gpSP's places here; what the frontend asks of it is dev_drive.c.
  *
  * NOT called, on purpose: gpSP's mid-frame input latch of Dec 11-12 (nspire_usbpad_latch_keys,
  * nspire_bt_glue_latch, nspire_usbpad_wait_look, nspire_bt_glue_wait_look). The key read is the frame's
@@ -24,6 +25,7 @@
 #include "nspire_audio.h"
 #include "nspire_usbpad_glue.h"
 #include "nspire_bt_glue.h"
+#include "nspire_drive.h"
 #include "usbpad.h"
 #include "src/backend_os.h"
 #include "ua_os.h"
@@ -77,6 +79,9 @@ const char *devices_start(const struct devices_host *host)
     nspire_bt_glue_start();    /* (registered before the pads' first come-up of the port; nothing while off) */
     nspire_usbpad_start();
     nspire_bt_glue_atexit();   /* (its exit handler runs before the pad driver's) */
+    /* in:932: the drive's driver registered with the OS (no memory taken until a drive is opened; its stop is
+     * devices_quit's, and an exit handler's if that never ran) */
+    nspire_drive_start();
     dev_link_driver_registered();
     nspire_audio_start();
     audio_started = ua_state() != UA_OFF;
@@ -236,6 +241,8 @@ void devices_poll(int game)
   /* in:200-201: Bluetooth's run loop (a menu's pass may write its key store; a game's never does) */
   if (!NSPIRE_BT_IDLE())
     (void)nspire_bt_glue_poll(game ? 1 + (int)(++game_polls & 0x3FFFFFFF) : 0);
+  /* in:203: the drive came or went (a look at one word: no transfer, nothing read from it) */
+  nspire_drive_poll();
   /* each player's buttons (nothing but four compares while no controller is in and none was) */
   if (pads_in || nspire_usbpad_pads() > 0 || !NSPIRE_BT_IDLE())
     read_pads();
@@ -257,6 +264,9 @@ void devices_frame(int mode)
   nspire_usbpad_frame(0);
   if (!NSPIRE_BT_IDLE())
     nspire_bt_glue_frame(0);
+  /* in:912: the drive's look again, and "USB drive removed; game is in memory" once when the game's own drive
+   * went (never a command to the drive) */
+  nspire_drive_frame();
   if (mode)
   {
     in_game = 1;
@@ -282,6 +292,21 @@ void devices_frame(int mode)
     replug_said = 0;
     nspire_osd_withdraw(replug_text());
   }
+}
+
+/* ---- the USB flash drive's one line (nes_devices.h; the drive's other calls are dev_drive.c's). gpSP's words
+ * (nspire_drive_summary) and two cases gpSP has no line for: no timer, so no driver at all (SEAM-1); and a device
+ * that was on the port before the drivers registered, which the OS never offers them, so a drive among them is
+ * not seen until it is plugged in again (usbms.h; PocketSNES's devices_drive_status_text). ---- */
+const char *devices_drive_status(void)
+{
+  enum drive_state st = nspire_drive_state();
+
+  if (st == DRIVE_OFF && !driver_started)
+    return "No timer: no USB drive";
+  if (st == DRIVE_NONE && dev_link_before_driver() && nspire_usb_plugged() > 0)
+    return replug_text();
+  return nspire_drive_summary();
 }
 
 /* g:1268 nspire_frameskip_begin_frame's first part: USB sound's OS time (a window or a sleep now if its queue
@@ -457,6 +482,20 @@ void devices_quit(void)
   nspire_exit_step("pad driver shut down");
   nspire_os_keypad_keep_off();
   nspire_os_after_os_time();
+  /* g:984-997: the drive's driver stopped within what is left (a drive in: unmounted, its pipes aborted and
+   * closed, a callback still inside the program waited for); with nothing ever offered, without those waits */
+  nspire_exit_trail(nspire_drive_state() >= DRIVE_ATTACHED ? "the USB drive's stop (a drive in: unmounted, its pipes closed)" :
+                                                            "the USB drive's stop (no drive in)");
+  if (untouched && nspire_drive_stop_quiet() == 0)
+    nspire_exit_step("USB drive shut down (no wait)");
+  else
+  {
+    if (nspire_drive_stop_within(nspire_exit_usb_left_ms()) != 0)
+      nspire_exit_usb_timed_out("USB drive");
+    nspire_os_keypad_keep_off();
+    nspire_os_after_os_time();
+    nspire_exit_step("USB drive shut down");
+  }
   nspire_exit_trail("the USB shutdowns' end (the backstop off)");
   dev_log_quiet(1);
   nspire_exit_usb_end();
@@ -505,6 +544,10 @@ void devices_abort(void)
   nspire_exit_trail("abort: the pad driver's stop");
   if (nspire_usbpad_stop_within(nspire_exit_usb_left_ms()) != 0)
     nspire_exit_usb_timed_out("pad driver (after an abort)");
+  /* (abort() runs no exit handler, so nspire_drive.c's own never would: PocketSNES's third drive review, R1) */
+  nspire_exit_trail("abort: the USB drive's stop");
+  if (nspire_drive_stop_within(nspire_exit_usb_left_ms()) != 0)
+    nspire_exit_usb_timed_out("USB drive (after an abort)");
   nspire_os_keypad_keep_off();
   nspire_os_after_os_time();
   nspire_exit_trail("abort: the USB shutdowns' end, then the screen and Ndless's crash box");
