@@ -342,11 +342,17 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             addr &= 0x3fff;
 
             // Write to PPU Memory
-            if ( addr < 0x2000 && byVramWriteEnable )
+            if ( addr < 0x2000 )
             {
-              // Pattern Data
-              ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
-              PPUBANK[ addr >> 10 ][ addr & 0x3ff ] = byData;
+              // Pattern Data, if the cartridge has RAM there. ( A write
+              // to CHR ROM does nothing; it used to fall into the name
+              // table case below and change the ROM image in memory, in
+              // this page and in the one $1000 away. )
+              if ( byVramWriteEnable )
+              {
+                ChrBufUpdate |= ( 1 << ( addr >> 10 ) );
+                PPUBANK[ addr >> 10 ][ addr & 0x3ff ] = byData;
+              }
             }
             else
             if ( addr < 0x3f00 )  /* 0x2000 - 0x3eff */
