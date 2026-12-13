@@ -1304,6 +1304,10 @@ void InfoNES_GetSprHitY()
     pdwChrData = (DWORD *)( PPU_SP_Base + ( SPRRAM[ SPR_CHR ] << 6 ) + nYBit );
   }
 
+  // No hit, unless a row of the sprite has a pixel ( a sprite #0 with
+  // an empty tile kept the scanline of the frame before )
+  SpriteJustHit = SCAN_UNKNOWN_START + 1;
+
   if ( ( SPRRAM[ SPR_Y ] + 1 <= SCAN_UNKNOWN_START ) && ( SPRRAM[SPR_Y] > 0 ) )
 	{
 		for ( int nLine = 0; nLine < PPU_SP_Height; nLine++ )
