@@ -71,6 +71,19 @@ $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_OS))) $(DEV)/audio_uac.o: DEV_OPT := -O
 OBJS += $(DEV_OBJS)
 # abort() and the exit's watchdog backstop: src/ndless/dev/dev_exit_wraps.c
 LDFLAGS += -Wl,--wrap=nspire_os_backstop_arm,--wrap=abort
+# No format in the program prints a floating point number (tools/check_formats.sh looks, at every build): the
+# printf family is newlib's integer-only one, without its 30 KB of floating point conversion.
+# Only the four functions the program calls are renamed (a --defsym of one nobody calls would be a symbol at
+# address 0): if another of the family comes into use, the link rule below stops and says so.
+LDFLAGS += -Wl,--defsym=snprintf=sniprintf,--defsym=vsnprintf=vsniprintf,--defsym=fprintf=fiprintf,--defsym=vfprintf=vfiprintf
+
+# What runs once a frame or less ( the menu, its drawing, the settings, save states, the screen and timer set-up,
+# the frontend but for its scanline function, which says O3 for itself ) is compiled for size.
+COLD_OBJS := src/ndless/menu/nes_menu.o src/ndless/menu/nes_menu_screens.o src/ndless/menu/nspire_ui.o \
+             src/ndless/menu/nes_settings.o src/ndless/menu/nes_osd.o src/ndless/InfoNES_System_Ndless.o \
+             src/ndless/nes_platform.o src/ndless/tickrate.o src/NES_State.o
+$(COLD_OBJS): CFLAGS := $(CFLAGS:-O3=-Os)
+$(COLD_OBJS): CXXFLAGS := $(CXXFLAGS:-O3=-Os)
 
 .PHONY: all clean FORCE
 all: $(TARGET).tns
@@ -80,7 +93,10 @@ $(TARGET).tns: $(TARGET).elf
 	$(MAKE_PRG) $(TARGET).zehn $@
 
 $(TARGET).elf: $(OBJS) $(USBPAD_OBJ) $(BT_LIB)
+	tools/check_formats.sh
 	$(CXX) $^ -o $@ $(LDFLAGS)
+	@if arm-none-eabi-nm $@ | grep -qE ' (_svfprintf_r|_vfprintf_r)$$'; then \
+	  echo "$@: newlib's floating point printf is linked: a printf function without its --defsym (Makefile, LDFLAGS)"; rm -f $@; exit 1; fi
 
 # The mapper file's variables stay in the order written: a save state keeps what lies between its two marks
 # (src/NES_State.cpp), and the check fails the build if a variable is outside them.
