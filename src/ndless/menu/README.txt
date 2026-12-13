@@ -161,6 +161,10 @@ The host's functions. Slots are numbered from 0 here; the menu shows them from 1
 
 Any of the five may be NULL (no states: slots = 0).
 
+  disk_sides, disk_side(), disk_insert(side)   a Disk System game: how many sides its disk has, the side in
+                           the drive (from 0, -1 none), and put one in (-1 takes the disk out). With
+                           disk_sides 0 (a cartridge) there is no Disk tile.
+
 The settings' values:
 
   volume       0..20
@@ -223,6 +227,8 @@ SETTINGS' tiles, three across, a name over its value:
                  KEYS: the page of keys (up and down move along it, going round; esc or menu: back)
                  RESET GAME: "RESET THE GAME?", then NES_MENU_RESET
                  ABOUT: its page (esc or menu: back)
+                 DISK (a Disk System game's first tile, with disk_sides set): the next side in, after the last
+                 none ("NO DISK"), then the first again; the band says which went in
   esc, menu      to the top row (from there esc is the game)
 
 A question ("NO, KEEP IT" / "DELETE"): the safe answer is picked first; any arrow picks the other; enter takes
