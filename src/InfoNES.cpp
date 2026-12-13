@@ -591,6 +591,11 @@ void InfoNES_Mirroring( int nType )
  *        5 : Special for Mapper #233
  */
 
+  // A cartridge with its own RAM for four name tables has them wired:
+  // nothing the mapper's mirroring register says changes that
+  if ( ROM_FourScr )
+    nType = 4;
+
   PPUBANK[ NAME_TABLE0 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 0 ] * 0x400 ];
   PPUBANK[ NAME_TABLE1 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 1 ] * 0x400 ];
   PPUBANK[ NAME_TABLE2 ] = &PPURAM[ PPU_MirrorTable[ nType ][ 2 ] * 0x400 ];
