@@ -2176,37 +2176,6 @@ static const BYTE g_abyBiosFont[ BIOS_GLYPHS * 8 ] =
   0x3c, 0x42, 0x99, 0xa1, 0xa1, 0x99, 0x42, 0x3c,
 };
 
-/* The zero page as a real BIOS leaves it for a game it started after
-   power on with the disk in the drive: what its screen with the moving
-   picture and its look at the disk's first file had there ( address,
-   count, bytes; 0 ends ). $0E, the number of files loaded, and $18-$1F,
-   the last letter's rows turned over, are put in apart. */
-static const BYTE g_abyBiosLeft[] =
-{
-  0x00, 14, 0x20, 0x00, 0x00, 0x00, 0x80, 0xae, 0xf4, 0xc2, 0x90, 0x2b, 0x12, 0x00, 0xff, 0xff,
-  0x10, 8,  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-  0x21, 4,  0x34, 0x10, 0x00, 0xd0,
-  0x40, 8,  0x0f, 0x30, 0x21, 0x01, 0x0f, 0x10, 0x00, 0x16,
-  0x60, 9,  0x70, 0x48, 0xa8, 0x39, 0x69, 0x1b, 0xc9, 0xfe, 0x60,
-  0x80, 1,  0x09,
-  0xa1, 1,  0x24,
-  0xb1, 1,  0x0a,
-  0xc0, 2,  0x80, 0xb8,
-  0xc8, 3,  0x10, 0x00, 0x32,
-  0xce, 1,  0x01,
-  0xd0, 4,  0x80, 0xb8, 0x00, 0xf0,
-  0xd9, 3,  0x01, 0x32, 0x18,
-  0xde, 1,  0xff,
-  0, 0
-};
-
-/* The colours it leaves */
-static const BYTE g_abyBiosColours[ 32 ] =
-{
-  0x0f, 0x20, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x30, 0x21, 0x01, 0x0f, 0x10, 0x00, 0x16,
-  0x0f, 0x27, 0x16, 0x01, 0x0f, 0x27, 0x30, 0x1a, 0x0f, 0x0f, 0x01, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f
-};
-
 /*
  *  The machine as the BIOS' reset code leaves it, the files the disk
  *  names for power on loaded, and into the game through its reset vector
@@ -2215,15 +2184,21 @@ static const BYTE g_abyBiosColours[ 32 ] =
  *
  *  A real BIOS shows a picture while it waits for the disk, shows the
  *  text of the disk's first file and compares it with its own before it
- *  starts the game: none of that is done ( any disk starts ), but memory
- *  and the PPU are left as it leaves them where a game could tell: the
- *  zero page, the colours, the letters in the second pattern table, the
- *  screen off, the registers.
+ *  starts the game: none of that is done ( any disk starts ). What a game
+ *  could count on is left as it leaves it: the registers and their copies
+ *  at $F9-$FF, the files loaded ( $0E ), the letters in the second pattern
+ *  table, the screen off. The rest of the zero page and the colours are
+ *  left as power on and the loading have them ( a cartridge's power-on
+ *  colours ), not as a real one's: there, they are what its moving picture
+ *  and its look at the disk last had ( machine state seen after a real
+ *  BIOS' boot, not BIOS code ), which depends on when the disk went in.
+ *  The test disks run the same either way; no commercial disk was tried.
+ *  ( tests/fds/cases.h, fds_boot_mask(), leaves those bytes out of the
+ *  comparison with a real BIOS. )
  */
 static void Bios_Boot( struct BiosCpu *c )
 {
   int nErr;
-  const BYTE *pby;
 
   RAM[ 0xff ] = 0x10;
   Bios_Wr( 0x2000, 0x10 );
@@ -2308,19 +2283,13 @@ static void Bios_Boot( struct BiosCpu *c )
   RAM[ 0x101 ] = 0x80;
   RAM[ 0x102 ] = 0x35;
   RAM[ 0x103 ] = 0xac;
-  for ( pby = g_abyBiosLeft; pby[ 1 ]; pby += 2 + pby[ 1 ] )
-    InfoNES_MemoryCopy( &RAM[ pby[ 0 ] ], pby + 2, pby[ 1 ] );
   for ( int n = 0; n < 8; ++n )
     RAM[ 0x18 + n ] = (BYTE)~g_abyBiosFont[ ( BIOS_GLYPHS - 1 ) * 8 + n ];
   RAM[ 0xfa ] = 0x2f;
   Bios_Wr( 0x4025, 0x2f );
 
-  /* The colours; the letters: the shape in colour 1 on colour 3 */
+  /* The letters: the shape in colour 1 on colour 3 */
   Bios_Rd( 0x2002 );
-  Bios_Wr( 0x2006, 0x3f );
-  Bios_Wr( 0x2006, 0x00 );
-  for ( int n = 0; n < 32; ++n )
-    Bios_Wr( 0x2007, g_abyBiosColours[ n ] );
   Bios_Wr( 0x2006, 0x10 );
   Bios_Wr( 0x2006, 0x00 );
   for ( int n = 0; n < BIOS_GLYPHS * 16; ++n )

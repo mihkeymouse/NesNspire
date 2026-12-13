@@ -1066,7 +1066,14 @@ static void fds_boot_mask( int nKind, FdsOutcome *pOut )
     memcpy( kept.abyRam, pOut->abyRam, 0x18 );
     memcpy( kept.abyRam + 0x20, pOut->abyRam + 0x20, 0xe0 );
     memcpy( kept.abyRam + 0x300, pOut->abyRam + 0x300, 3 );
-    memcpy( kept.abyPpu + 0x3f00, pOut->abyPpu + 0x3f00, 0x20 );
+    /* ( not the zero page a real BIOS' moving picture and its look at the disk leave, nor its colours:
+       the emulator leaves them as power on has them, src/mapper/InfoNES_Mapper_020_Bios.cpp, Bios_Boot() ) */
+    static const BYTE abyLeft[][ 2 ] = {
+      { 0x00, 14 }, { 0x10, 8 }, { 0x21, 4 }, { 0x40, 8 }, { 0x60, 9 }, { 0x80, 1 }, { 0xa1, 1 },
+      { 0xb1, 1 }, { 0xc0, 2 }, { 0xc8, 3 }, { 0xce, 1 }, { 0xd0, 4 }, { 0xd9, 3 }, { 0xde, 1 },
+    };
+    for ( unsigned n = 0; n < sizeof abyLeft / sizeof abyLeft[ 0 ]; ++n )
+      memset( kept.abyRam + abyLeft[ n ][ 0 ], 0, abyLeft[ n ][ 1 ] );
     for ( int n = 0; n < 41 * 16; ++n )
       if ( !( n & 8 ) )
         kept.abyPpu[ 0x1000 + n ] = pOut->abyPpu[ 0x1000 + n ];
