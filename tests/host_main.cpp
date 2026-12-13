@@ -4,7 +4,7 @@
 // (tests/speed.sh runs it as an ARM binary under an instruction counter).
 //
 //   nes-host ROM [-f frames] [-i "frame:buttons[,frame:buttons...]"] [-p out.ppm]
-//            [-e every] [-w out.raw] [-s] [-k skip] [-m marker_frame] [-r seed] [-E]
+//            [-e every] [-w out.raw] [-s] [-k skip] [-m marker_frame] [-r seed] [-E] [-T]
 // buttons: letters of R L D U T(start) S(select) B A, '-' for none; held until
 // the next entry. -s turns the sound chip on; -k is InfoNES's FrameSkip.
 // -r SEED presses pseudo-random buttons from where the -i script ends (start
@@ -37,6 +37,7 @@ static const char *rom_path;
 static int frames_to_run = 600;
 static int hash_every = 0;
 static int hash_each = 0;     // -E: print the hash of every single picture
+static int test_rom = 0;      // -T: stop when a test ROM reports its result at $6000
 static const char *ppm_path;
 static const char *wav_path;
 static FILE *wav_fp;
@@ -202,6 +203,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-s")) sound = 1;
     else if (!strcmp(argv[i], "-n")) no_hash = 1;
     else if (!strcmp(argv[i], "-E")) hash_each = 1;
+    else if (!strcmp(argv[i], "-T")) test_rom = 1;
     else if (!strcmp(argv[i], "-P")) present = 1;
     else rom_path = argv[i];
   }
@@ -259,6 +261,14 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system) {
   *system = 0;
   if (marker_frame >= 0 && frame_no >= marker_frame) timing_frame_mark();
   ++frame_no;
+  // blargg's test ROMs: $6001-$6003 = DE B0 61, $6000 = 0x80 while running, then the result (0 = passed), text from $6004
+  if (test_rom && SRAM[1] == 0xDE && SRAM[2] == 0xB0 && SRAM[3] == 0x61 && SRAM[0] != 0x80) {
+    char text[512]; int n = 0;
+    for (int i = 4; i < 0x1000 && SRAM[i] && n < 510; ++i) text[n++] = SRAM[i] == '\n' ? ' ' : (char)SRAM[i];
+    text[n] = 0;
+    printf("test result %02x at frame %d: %s\n", SRAM[0], frame_no, text);
+    frames_to_run = frame_no;
+  }
   if (frame_no >= frames_to_run) {
     quit = 1;
     *system = PAD_SYS_QUIT;

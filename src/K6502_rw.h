@@ -98,10 +98,10 @@ static inline BYTE K6502_Read( WORD wAddr )
         // Set return value
         byRet = PPU_R2;
 
-#if 0
-        // Reset a V-Blank flag
+        // Reading resets the V-Blank flag ( a program that waits for the
+        // next V-Blank in a loop on this bit waits for the next one, not
+        // for the rest of this one )
         PPU_R2 &= ~R2_IN_VBLANK;
-#endif
 
         // Reset address latch
         PPU_Latch_Flag = 0;
@@ -222,6 +222,11 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
       switch ( wAddr & 0x7 )
       {
         case 0:    /* 0x2000 */
+          // NMI switched on while the V-Blank flag is still set: the NMI
+          // comes now ( at the next scanline's start in this emulation )
+          if ( ( byData & R0_NMI_VB ) && !( PPU_R0 & R0_NMI_VB ) && ( PPU_R2 & R2_IN_VBLANK ) )
+            NMI_REQ;
+
           PPU_R0 = byData;
           PPU_Increment = ( PPU_R0 & R0_INC_ADDR ) ? 32 : 1;
           // The horizontal name table bit counts from the next scanline
