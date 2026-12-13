@@ -479,6 +479,7 @@ void InfoNES_SetupPPU()
   // Clear PPU and Sprite Memory
   InfoNES_MemorySet( PPURAM, 0, sizeof PPURAM );
   InfoNES_MemorySet( SPRRAM, 0, sizeof SPRRAM );
+  SprDirty = 1;
 
   // Reset PPU Register
   PPU_R0 = PPU_R1 = PPU_R2 = PPU_R3 = PPU_R7 = 0;
@@ -788,34 +789,78 @@ static BYTE LineBuf[ LINE_PAD + 33 * 8 + 8 ] __attribute__((aligned(8)));
    background. Kept all zero between lines. */
 static BYTE SprBuf[ NES_DISP_WIDTH + 8 ];
 
+/* The sprites on each scanline, a bit a sprite ( sprite 0: bit 0 of
+   [ 0 ] ). Made again from SPRRAM when it or the sprites' height has
+   changed ( SprDirty ). */
+static uint32_t SprLine[ NES_DISP_HEIGHT ][ 2 ];
+BYTE SprDirty;
+
+static void InfoNES_SetupSprLines()
+{
+  int nHeight = PPU_SP_Height;
+
+  InfoNES_MemorySet( SprLine, 0, sizeof SprLine );
+  for ( int nIdx = 0; nIdx < 64; ++nIdx )
+  {
+    int nY = SPRRAM[ ( nIdx << 2 ) + SPR_Y ] + 1;
+    int nEnd = nY + nHeight;
+    if ( nEnd > NES_DISP_HEIGHT ) nEnd = NES_DISP_HEIGHT;
+    uint32_t dwBit = (uint32_t)1 << ( nIdx & 31 );
+    for ( ; nY < nEnd; ++nY )
+      SprLine[ nY ][ nIdx >> 5 ] |= dwBit;
+  }
+  SprDirty = 0;
+}
+
+/* One background tile's row to pOut. bLatch: the mapper watches the
+   fetches of tiles $FD and $FE ( the MMC2 and MMC4 latches ) and may
+   switch the pattern banks after one. */
+#define BG_TILE( dwAttr ) \
+  { \
+    unsigned nTile = *pbyNameTable++; \
+    const PIXWORD *pRow = (const PIXWORD *)( ppBank[ nTile >> 6 ] + ( ( nTile & 63 ) << 6 ) + nYBit ); \
+    pOut[ 0 ] = pRow[ 0 ] | ( dwAttr ); \
+    pOut[ 1 ] = pRow[ 1 ] | ( dwAttr ); \
+    pOut += 2; \
+    if ( bLatch && __builtin_expect( nTile - 0xfd < 2, 0 ) ) \
+    { \
+      /* Callback at PPU read/write: the pattern table address of the row */ \
+      MapperPPU( (WORD)( ( nTable << 10 ) + ( nTile << 4 ) + ( nYBit >> 2 ) ) ); \
+    } \
+  }
+
+/* The attribute of the two tiles nX and nX ^ 1 */
+#define BG_ATTR( nX )  AttrWord[ ( pAttrBase[ ( nX ) >> 2 ] >> ( ( ( nX ) & 2 ) + nY4 ) ) & 3 ]
+
 /* Background tiles nX0..nX1-1 of one name table row into pOut, 8 pixels
-   each. bHook: the mapper watches the pattern fetches ( MMC2, MMC4 ) and
-   may switch the tiles after any of them. */
+   each */
 static inline __attribute__((always_inline)) PIXWORD *InfoNES_BgRun( PIXWORD *pOut, const BYTE *pbyNameTable, const BYTE *pAttrBase,
-                                                                   int nX0, int nX1, int nY4, int nYBit, int nTable, const int bHook )
+                                                                   int nX0, int nX1, int nY4, int nYBit, int nTable, const int bLatch )
 {
   BYTE **ppBank = &ChrBank[ nTable ];
+  int nX = nX0;
 
-  for ( int nX = nX0; nX < nX1; ++nX )
+  if ( ( nX & 1 ) && nX < nX1 )
   {
-    unsigned nTile = *pbyNameTable++;
-    const PIXWORD *pRow = (const PIXWORD *)( ppBank[ nTile >> 6 ] + ( ( nTile & 63 ) << 6 ) + nYBit );
-    uint32_t dwAttr = AttrWord[ ( pAttrBase[ nX >> 2 ] >> ( ( nX & 2 ) + nY4 ) ) & 3 ];
-
-    pOut[ 0 ] = pRow[ 0 ] | dwAttr;
-    pOut[ 1 ] = pRow[ 1 ] | dwAttr;
-    pOut += 2;
-
-    if ( bHook )
-    {
-      // Callback at PPU read/write: the pattern table address of the row
-      MapperPPU( (WORD)( ( nTable << 10 ) + ( nTile << 4 ) + ( nYBit >> 2 ) ) );
-    }
+    uint32_t dwAttr = BG_ATTR( nX );
+    BG_TILE( dwAttr );
+    ++nX;
+  }
+  for ( ; nX + 1 < nX1; nX += 2 )
+  {
+    uint32_t dwAttr = BG_ATTR( nX );
+    BG_TILE( dwAttr );
+    BG_TILE( dwAttr );
+  }
+  if ( nX < nX1 )
+  {
+    uint32_t dwAttr = BG_ATTR( nX );
+    BG_TILE( dwAttr );
   }
   return pOut;
 }
 
-static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bHook )
+static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bLatch )
 {
   int nNameTable = PPU_NameTableBank;
   int nY = PPU_Scr_V_Byte + ( PPU_Scanline >> 3 );
@@ -842,17 +887,17 @@ static inline __attribute__((always_inline)) void InfoNES_DrawBg( const int bHoo
 
   // The left table: from the scroll's tile to its right edge
   pOut = InfoNES_BgRun( pOut, PPUBANK[ nNameTable ] + nY * 32 + nX, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8,
-                        nX, 32, nY4, nYBit, nTable, bHook );
+                        nX, 32, nY4, nYBit, nTable, bLatch );
 
   // Holizontal Mirror
   nNameTable ^= NAME_TABLE_H_MASK;
 
   // The right table: its first tiles, the last one shown in part
   InfoNES_BgRun( pOut, PPUBANK[ nNameTable ] + nY * 32, PPUBANK[ nNameTable ] + 0x3c0 + ( nY / 4 ) * 8,
-                 0, nX + 1, nY4, nYBit, nTable, bHook );
+                 0, nX + 1, nY4, nYBit, nTable, bLatch );
 }
 
-static __attribute__((noinline)) void InfoNES_DrawBgHooked()
+static __attribute__((noinline)) void InfoNES_DrawBgLatch()
 {
   InfoNES_DrawBg( 1 );
 }
@@ -883,7 +928,7 @@ void InfoNES_DrawLine()
     if ( MapperPPU == Map0_PPU )
       InfoNES_DrawBg( 0 );
     else
-      InfoNES_DrawBgHooked();
+      InfoNES_DrawBgLatch();
 
     // The 256 pixels shown start at the fine scroll
     pLine += PPU_Scr_H_Bit;
@@ -924,12 +969,30 @@ void InfoNES_DrawLine()
     // Reset Scanline Sprite Count
     PPU_R2 &= ~R2_MAX_SP;
 
-    // Render a sprite to the sprite buffer
-    for ( BYTE *pSPRRAM = SPRRAM + ( 63 << 2 ); pSPRRAM >= SPRRAM; pSPRRAM -= 4 )
+    // The sprites on this line
+    if ( SprDirty )
+      InfoNES_SetupSprLines();
+    uint32_t dwSprs = SprLine[ nScanline ][ 1 ];
+    int nHalf = 32;
+    if ( !dwSprs )
     {
+      dwSprs = SprLine[ nScanline ][ 0 ];
+      nHalf = 0;
+    }
+
+    // Render a sprite to the sprite buffer: the last one first
+    while ( dwSprs )
+    {
+      int nBit = 31 - __builtin_clz( dwSprs );
+      const BYTE *pSPRRAM = SPRRAM + ( ( nHalf + nBit ) << 2 );
       int nY = pSPRRAM[ SPR_Y ] + 1;
-      if ( nY > nScanline || nY + nHeight <= nScanline )
-        continue;  // Next sprite
+
+      dwSprs &= ~( (uint32_t)1 << nBit );
+      if ( !dwSprs && nHalf )
+      {
+        dwSprs = SprLine[ nScanline ][ 0 ];
+        nHalf = 0;
+      }
 
      /*-------------------------------------------------------------------*/
      /*  A sprite in scanning line                                        */

@@ -67,6 +67,9 @@ extern BYTE *PPUBANK[];
 /* Sprite RAM */
 extern BYTE SPRRAM[];
 
+/* To be set when SPRRAM or PPU_SP_Height is written */
+extern BYTE SprDirty;
+
 #define SPR_Y    0
 #define SPR_CHR  1
 #define SPR_ATTR 2

@@ -233,7 +233,11 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
           PPU_NameTableBank = NAME_TABLE0 + ( PPU_R0 & R0_NAME_ADDR );
           PPU_BG_Base = ( PPU_R0 & R0_BG_ADDR ) ? ChrBuf + 256 * 64 : ChrBuf;
           PPU_SP_Base = ( PPU_R0 & R0_SP_ADDR ) ? ChrBuf + 256 * 64 : ChrBuf;
-          PPU_SP_Height = ( PPU_R0 & R0_SP_SIZE ) ? 16 : 8;
+          if ( PPU_SP_Height != ( ( PPU_R0 & R0_SP_SIZE ) ? 16 : 8 ) )
+          {
+            PPU_SP_Height = ( PPU_R0 & R0_SP_SIZE ) ? 16 : 8;
+            SprDirty = 1;
+          }
 
           // Account for Loopy's scrolling discoveries
 	  PPU_Temp = ( PPU_Temp & 0xF3FF ) | ( ( ( (WORD)byData ) & 0x0003 ) << 10 );
@@ -257,6 +261,7 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
         case 4:   /* 0x2004 */
           // Write data to Sprite RAM
           SPRRAM[ PPU_R3++ ] = byData;
+          SprDirty = 1;
           break;
 
         case 5:   /* 0x2005 */
@@ -386,6 +391,7 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
           break;
 
         case 0x14:  /* 0x4014 */
+          SprDirty = 1;
           // Sprite DMA
           switch ( byData >> 5 )
           {
