@@ -729,16 +729,25 @@ static bool encode_pointer(BYTE *ptr, PtrRef *out) {
   return false;
 }
 
-static BYTE *decode_pointer(const PtrRef *ref) {
+// The pointer a state file names, or NULL when it does not lie in the region
+// with `span` bytes behind it (a bank is read up to that far from its start).
+// A file that is damaged, or made with another ROM of the same name, must be
+// refused here: a bank pointer outside its memory is a freeze on the
+// calculator.
+static BYTE *decode_pointer(const PtrRef *ref, DWORD span) {
+  BYTE *base;
+  DWORD size;
   switch (ref->region) {
-    case PTR_NONE:   return NULL;
-    case PTR_ROM:    return ROM ? ROM + ref->offset : NULL;
-    case PTR_SRAM:   return SRAM + ref->offset;
-    case PTR_PPURAM: return PPURAM + ref->offset;
-    case PTR_CHRBUF: return ChrBuf + ref->offset;
-    case PTR_VROM:   return VROM ? VROM + ref->offset : NULL;
+    case PTR_ROM:    base = ROM;    size = (DWORD)NesHeader.byRomSize * 0x4000;  break;
+    case PTR_SRAM:   base = SRAM;   size = SRAM_SIZE;                            break;
+    case PTR_PPURAM: base = PPURAM; size = PPURAM_SIZE;                          break;
+    case PTR_CHRBUF: base = ChrBuf; size = CHRBUF_SIZE;                          break;
+    case PTR_VROM:   base = VROM;   size = (DWORD)NesHeader.byVRomSize * 0x2000; break;
     default:         return NULL;
   }
+  if (!base || span > size || ref->offset > size - span)
+    return NULL;
+  return base + ref->offset;
 }
 
 static void apply_nes_palette(const WORD *palette) {
@@ -1079,8 +1088,14 @@ static bool load_state_file(void) {
   quick_state.byVramWriteEnable = disk_state.byVramWriteEnable;
   quick_state.PPU_SP_Height = disk_state.PPU_SP_Height;
   quick_state.SpriteJustHit = disk_state.SpriteJustHit;
-  quick_state.ppu_bg_base = decode_pointer(&disk_state.ppu_bg_base);
-  quick_state.ppu_sp_base = decode_pointer(&disk_state.ppu_sp_base);
+  // The tile cache has two halves of 256 tiles of 64 bytes
+  quick_state.ppu_bg_base = decode_pointer(&disk_state.ppu_bg_base, 256 * 64);
+  quick_state.ppu_sp_base = decode_pointer(&disk_state.ppu_sp_base, 256 * 64);
+  if (disk_state.ppu_bg_base.region != PTR_CHRBUF || disk_state.ppu_bg_base.offset % (256 * 64) ||
+      disk_state.ppu_sp_base.region != PTR_CHRBUF || disk_state.ppu_sp_base.offset % (256 * 64)) {
+    log_message("Invalid tile base in state file");
+    return false;
+  }
 
   quick_state.FrameIRQ_Enable = disk_state.FrameIRQ_Enable;
   quick_state.FrameStep = disk_state.FrameStep;
@@ -1088,10 +1103,24 @@ static bool load_state_file(void) {
   quick_state.FrameCnt = disk_state.FrameCnt;
 
   for (int i = 0; i < 4; ++i)
-    quick_state.rom_bank[i] = decode_pointer(&disk_state.rom_bank[i]);
-  quick_state.sram_bank = decode_pointer(&disk_state.sram_bank);
+    quick_state.rom_bank[i] = decode_pointer(&disk_state.rom_bank[i], 0x2000);
+  quick_state.sram_bank = decode_pointer(&disk_state.sram_bank, 0x2000);
   for (int i = 0; i < 16; ++i)
-    quick_state.ppu_bank[i] = decode_pointer(&disk_state.ppu_bank[i]);
+    quick_state.ppu_bank[i] = decode_pointer(&disk_state.ppu_bank[i], 0x400);
+
+  // Numbers the core uses as an index or a divisor
+  if (disk_state.PPU_Scanline > 262 ||
+      disk_state.PPU_NameTableBank < 8 || disk_state.PPU_NameTableBank > 11 ||
+      (disk_state.PPU_SP_Height != 8 && disk_state.PPU_SP_Height != 16) ||
+      (disk_state.PPU_Increment != 1 && disk_state.PPU_Increment != 32) ||
+      disk_state.PPU_Scr_V_Byte > 31 || disk_state.PPU_Scr_V_Byte_Next > 31 ||
+      disk_state.PPU_Scr_V_Bit > 7 || disk_state.PPU_Scr_V_Bit_Next > 7 ||
+      disk_state.PPU_Scr_H_Byte > 31 || disk_state.PPU_Scr_H_Byte_Next > 31 ||
+      disk_state.PPU_Scr_H_Bit > 7 || disk_state.PPU_Scr_H_Bit_Next > 7 ||
+      disk_state.PAD1_Bit > 23 || disk_state.PAD2_Bit > 23) {
+    log_message("Invalid PPU state in state file");
+    return false;
+  }
 
   memcpy(quick_state.RAM, disk_state.RAM, sizeof(quick_state.RAM));
   memcpy(quick_state.SRAM, disk_state.SRAM, sizeof(quick_state.SRAM));
