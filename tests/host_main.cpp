@@ -162,12 +162,34 @@ static WORD HostFrame[NES_DISP_WIDTH * NES_DISP_HEIGHT];
 #define HOST_PIXEL(i) (HostFrame[i] & 0x7fff)
 
 // What the calculator build does with a line (-P n): through NES_Video into a frame the LCD shows, which is never
-// read. n: 1-3 a landscape frame at 256, 292, 320 pixels across; 4-6 a portrait one (the CX II's).
-// -V: every line through all six, each compared with the same picture made a pixel at a time.
+// read. n: 1-3 a landscape frame at 256, 292, 320 pixels across; 4-6 a portrait one (the CX II's); 7-9 a
+// landscape one of 8-bit pixels (an older CX's fast screen), in three buffers taken in turn as the calculator's.
+// -V: every line through all nine (the 8-bit ones at one of the four places a line can start in a word, in turn), each
+// compared with the same picture made a pixel at a time; and each 8-bit frame once more when its buffer is
+// taken again, through the screen's palette as it is by then (a frame keeps its colours while it can be seen).
 static uint32_t lcd_fb[320 * 240 / 2];
 static const BYTE *upper_line;
 static int verify, verify_bad, verify_odd;
 static uint16_t ref_fb[320 * 240], got_fb[320 * 240];
+static WORD screen_palette[256];
+void NesVideo8_Colors(int nFirst, const WORD *pwColors, int nCount) { memcpy(screen_palette + nFirst, pwColors, nCount * sizeof(WORD)); }
+static BYTE (*frames8)[240][256];        // -V: the last frame drawn into each buffer, 8-bit pixels as stored
+static uint16_t (*frames8_ref)[240][256];   // ... and the colours they had
+static int frames8_drawn[NES_BUFFERS], frame8_buffer = -1, frame8_count, late_bad;
+static void verify_frame8_begin(void) {
+  if (!frames8) {
+    frames8 = (BYTE (*)[240][256])calloc(NES_BUFFERS, sizeof *frames8);
+    frames8_ref = (uint16_t (*)[240][256])calloc(NES_BUFFERS, sizeof *frames8_ref);
+  }
+  frame8_buffer = frame8_count++ % NES_BUFFERS;
+  // what this buffer held was on the screen until now at the latest
+  if (frames8_drawn[frame8_buffer])
+    for (int y = 0; y < 240; ++y)
+      for (int x = 0; x < 256; ++x)
+        if (screen_palette[frames8[frame8_buffer][y][x]] != frames8_ref[frame8_buffer][y][x]) { ++late_bad; y = 240; break; }
+  frames8_drawn[frame8_buffer] = 1;
+  NesVideo8_Begin(frame8_buffer);
+}
 static int src_of(int width, int x) {   // the scanline's pixel shown at x of a picture this wide
   if (width == NES_WIDTH_256) return x;
   if (width == NES_WIDTH_320) return x / 5 * 4 + (x % 5 ? x % 5 - 1 : 0);
@@ -195,14 +217,57 @@ static void verify_line(int nLine, const BYTE *px) {
   }
   prev = px;
 }
+static void verify_line8(int nLine, const BYTE *px) {
+  static uint32_t shifted[(8 + 256 + 8) / 4 + 1];
+  static uint32_t got8[320 / 4];
+  if (nLine == 0) verify_frame8_begin();
+  NesVideo8_Sync();
+  for (int width = 0; width < NES_WIDTHS; ++width) {
+    int w = NesVideo_Width(width), left = NesVideo8_Left(width);
+    memset(ref_fb, 0xa5, 320 * 2);
+    for (int x = 0; x < w; ++x) ref_fb[left + x] = PalTable[px[src_of(width, x)]];
+    // (one of the four places of a line, another one each line, frame and width)
+    for (int at = (nLine + frame8_count + width) & 3, once = 0; !once; once = 1) {
+      BYTE *line = (BYTE *)shifted + 8 + at;
+      memset(shifted, 0xee, sizeof shifted);
+      memcpy(line, px, 256);
+      memset(got8, 0, sizeof got8);
+      NesVideo8_Line(width, line, got8 + left / 4);
+      int bad = 0;
+      for (int x = 0; x < 320; ++x) {
+        BYTE b = ((BYTE *)got8)[x];
+        if (x < left || x >= left + w ? b != 0 : screen_palette[b] != ref_fb[x]) bad = 1;
+      }
+      if (bad && !verify_bad++) fprintf(stderr, "verify: 8-bit width %d line %d differs (line at %d in its word)\n", w, nLine, at);
+      if (bad) return;
+    }
+  }
+  // the frame as its buffer keeps it
+  uint32_t row[256 / 4];
+  NesVideo8_Line(NES_WIDTH_256, px, row);
+  memcpy(frames8[frame8_buffer][nLine], row, 256);
+  for (int x = 0; x < 256; ++x) frames8_ref[frame8_buffer][nLine][x] = PalTable[px[x]];
+}
 NES_HOT_PIECE( front, 576 )
 NES_HOT_IN( front ) void InfoNES_LineOut(int nLine, const BYTE *px) {
-  if (present || verify) NesVideo_Sync();
+  if (verify) {
+    // (the banks first: they clear PalDirty without the 16-bit table)
+    DWORD dirty = PalDirty;
+    verify_line8(nLine, px);
+    PalDirty = dirty;
+  }
+  if ((present >= 1 && present <= 6) || verify) NesVideo_Sync();
   if (verify) {
     verify_line(nLine, px);
     verify_odd += (int)((uintptr_t)px & 1);
   }
-  if (present >= 1 && present <= 3) {
+  if (present >= 7) {
+    int width = present - 7;
+    static int buffer;
+    if (nLine == 0) { NesVideo8_Begin(buffer); buffer = (buffer + 1) % NES_BUFFERS; }
+    NesVideo8_Sync();
+    NesVideo8_Line(width, px, lcd_fb + (nLine * 320 + NesVideo8_Left(width)) / 4);
+  } else if (present >= 1 && present <= 3) {
     int width = present - 1;
     NesVideo_Line(width, px, lcd_fb + (nLine * 320 + NesVideo_Left(width)) / 2);
   } else if (present >= 4) {
@@ -263,6 +328,8 @@ int main(int argc, char **argv) {
   if (wav_fp) fclose(wav_fp);
   printf("frames %d video %08x audio %08x samples %ld\n", frame_no, (unsigned)video_hash, (unsigned)audio_hash, audio_samples);
   if (verify_bad) { fprintf(stderr, "verify: %d lines differ\n", verify_bad); return 3; }
+  if (late_bad) { fprintf(stderr, "verify: %d 8-bit frames had other colours by the time their buffer was taken again\n", late_bad); return 3; }
+  if (verify && getenv("NES_VERIFY_NOTE")) fprintf(stderr, "verify: %d 8-bit frames, %u times a bank taken from a frame that could be seen\n", frame8_count, (unsigned)NesBankStolen);
   if (verify && getenv("NES_VERIFY_NOTE")) fprintf(stderr, "verify: %d lines at odd addresses, all as the reference\n", verify_odd);
   return 0;
 }

@@ -437,9 +437,30 @@ static int saves_key(int a)
  * puts it back. A tile that only opens something is its name alone. */
 
 enum { SET_VOLUME, SET_SCREEN, SET_FRAMESKIP, SET_FPS, SET_PALETTE, SET_EDGES, SET_KEYS, SET_RESET, SET_ABOUT,
-       SET_BLUETOOTH, SETS };
-/* (the Bluetooth tile, the last one, only with a host that has Bluetooth: nine tiles without, three rows) */
-#define SET_COUNT (host && host->bluetooth ? SETS : SETS - 1)
+       SET_BLUETOOTH, SET_MODE, SETS };
+/* (the Bluetooth tile only with a host that has Bluetooth, the Screen mode tile only on a calculator with the
+ * fast screen: nine tiles without either, three rows. A tile's place among those shown is not its number:
+ * set_at gives the number.) */
+static int set_shown(int i)
+{
+  return i == SET_BLUETOOTH ? host && host->bluetooth != NULL : i == SET_MODE ? host && host->fast_screen : 1;
+}
+static int set_count(void)
+{
+  int i, n = 0;
+  for (i = 0; i < SETS; i++)
+    n += set_shown(i);
+  return n;
+}
+static int set_at(int place)
+{
+  int i;
+  for (i = 0; i < SETS; i++)
+    if (set_shown(i) && place-- == 0)
+      return i;
+  return SET_VOLUME;
+}
+#define SET_COUNT set_count()
 #define CYCLE_MAX 4
 
 static const struct
@@ -448,7 +469,7 @@ static const struct
   uint8_t values;         /* how many values it has; 0: it opens something */
 } sets[SETS] = {
   { "Volume", 21 }, { "Screen size", 3 }, { "Frameskip", 5 }, { "FPS counter", 2 }, { "Palette", 2 },
-  { "Edges", 2 }, { "Keys", 0 }, { "Reset game", 0 }, { "About", 0 }, { "Bluetooth", 0 },
+  { "Edges", 2 }, { "Keys", 0 }, { "Reset game", 0 }, { "About", 0 }, { "Bluetooth", 0 }, { "Screen mode", 2 },
 };
 
 static int set_picked, editing;
@@ -465,6 +486,7 @@ static uint8_t *set_value(int i)
     case SET_FPS: return &s->fps_counter;
     case SET_PALETTE: return &s->palette;
     case SET_EDGES: return &s->hide_edges;
+    case SET_MODE: return &s->full_colour;
     default: return NULL;
   }
 }
@@ -497,6 +519,7 @@ static void set_text(int i, char *out, size_t size)
     case SET_FPS: snprintf(out, size, "%s", v ? "On" : "Off"); break;
     case SET_PALETTE: snprintf(out, size, "%s", v ? "NTSC" : "Default"); break;
     case SET_EDGES: snprintf(out, size, "%s", v ? "Hidden" : "Shown"); break;
+    case SET_MODE: snprintf(out, size, "%s", v ? "16-bit" : "Fast"); break;
   }
 }
 
@@ -521,6 +544,7 @@ static const char *set_help(int i)
     case SET_KEYS: return host && host->keys_status ? host->keys_status() : NULL;
     case SET_RESET: return "Starts the game again from its first screen.";
     case SET_BLUETOOTH: return "Controllers and headphones by a USB dongle.";
+    case SET_MODE: return v ? "The picture as the menu is drawn. Slower." : "The screen's 8-bit mode. Faster.";
     default: return NULL;
   }
 }
@@ -545,12 +569,12 @@ static void settings_draw(void)
   v.picked = on_row ? -1 : set_picked;
   v.editing = editing;
   v.status = status;
-  v.help = on_row ? NULL : set_help(set_picked);
+  v.help = on_row ? NULL : set_help(set_at(set_picked));
   v.picked_ms = ms_since(moved_at);
-  for (i = 0; i < SET_COUNT; i++)
+  for (i = 0; i < v.count; i++)
   {
-    v.tiles[i].name = sets[i].name;
-    set_text(i, v.tiles[i].value, sizeof(v.tiles[i].value));
+    v.tiles[i].name = sets[set_at(i)].name;
+    set_text(set_at(i), v.tiles[i].value, sizeof(v.tiles[i].value));
   }
   ui_settings_draw(&v);
 }
@@ -896,8 +920,8 @@ static void bluetooth_page(void)
 /* A key in the settings' tiles. Returns a result of the menu's, or -1. */
 static int settings_key(int a)
 {
-  uint8_t *p = set_value(set_picked);
-  int values = sets[set_picked].values, was = set_picked;
+  uint8_t *p = set_value(set_at(set_picked));
+  int values = sets[set_at(set_picked)].values, was = set_picked;
 
   if (!editing && a == A_SELECT && p)
   {
@@ -973,13 +997,13 @@ static int settings_key(int a)
       break;
 
     case A_SELECT:
-      if (set_picked == SET_KEYS)
+      if (set_at(set_picked) == SET_KEYS)
         keys_page();
-      else if (set_picked == SET_ABOUT)
+      else if (set_at(set_picked) == SET_ABOUT)
         about_page();
-      else if (set_picked == SET_BLUETOOTH)
+      else if (set_at(set_picked) == SET_BLUETOOTH)
         bluetooth_page();
-      else if (set_picked == SET_RESET &&
+      else if (set_at(set_picked) == SET_RESET &&
                ask("Reset the game?", "It goes back to its first screen. Anything you haven't saved is lost.",
                    "Keep playing", "Reset"))
         return NES_MENU_RESET;

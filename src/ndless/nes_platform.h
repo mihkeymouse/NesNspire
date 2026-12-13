@@ -86,6 +86,19 @@ void plat_frame_present(void);
 /* How frames reach the LCD, for the log: "flip", "turned flip" or "lcd_blit". */
 const char *plat_output_name(void);
 
+/* ---- the fast screen: a CX before hardware W with its LCD reading 8-bit pixels through the LCD's own palette
+ * of 256 colours (the mode Ndless's lcd_init(SCR_320x240_8) sets). A game's frame is then 240 lines of 320
+ * bytes, half of what a 16-bit frame is. */
+int plat_fast_screen(void);          /* 1: this calculator has it */
+/* The buffer for the next frame, as plat_frame_begin (black is 0). *buffer: which of the three buffers it is;
+ * *palette_lost: 1 when the LCD's palette holds nothing the caller wrote any more (the first frame, and the first
+ * after any 16-bit picture). plat_frame_overlay, _black and _present do with it what they do with a 16-bit one:
+ * what is laid over is shown in the 16 greys from PLAT_GRAY_FIRST on. */
+#define PLAT_GRAY_FIRST 240
+uint8_t *plat_frame_begin8(uint32_t look, int *buffer, int *palette_lost);
+/* count colours (5:6:5) into the LCD's palette from index first on (1 .. PLAT_GRAY_FIRST - 1: 0 stays black) */
+void plat_palette8(int first, const uint16_t *colors, int count);
+
 #ifdef __cplusplus
 }
 #endif

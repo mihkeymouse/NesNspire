@@ -122,6 +122,19 @@ if len(left) < 100000 or len(set(left)) < 200:
 print('frontend: sound: %d samples taken, %d distinct values, mean %d' % (len(left), len(set(left)), sum(left) // len(left)))
 PY
 
+# The fast screen (fake_platform.cpp's "fast": an older CX's 8-bit frames through the LCD's palette). The same
+# keys as sound-none give the same pictures, in the game and in the menu over it; no frame changes its colours
+# while it may still be seen (the fake platform's own check). Then SETTINGS has an eleventh... a tenth tile,
+# SCREEN MODE (down three times from VOLUME): enter makes it 16-bit, the game goes on as on any landscape
+# screen, enter again and the frames are 8-bit again.
+run fast fast 300 "${SOUND//X/f}"
+for shot in play menu end; do
+    cmp -s $OUT/f-$shot.ppm $OUT/v-$shot.ppm || { echo "frontend: fast: the picture at '$shot' differs from the 16-bit screen's"; bad=1; }
+done
+expect fast "fast screen: 8-bit frames"
+TO_MODE="$TO_SETTINGS,10400:DOWN,10500:-,10700:DOWN,10800:-,11000:DOWN,11100:-"
+run fast-mode fast 300 "$START,$TO_MODE,11300:=fm-tile,11400:ENTER,11500:-,11800:=fm-16,12000:ESC,12100:-,12300:ESC,12400:-,14000:=fm-game-16,15000:MENU,15100:-,15500:UP,15600:-,15800:LEFT,15900:-,16100:DOWN,16200:-,16400:DOWN,16500:-,16700:DOWN,16800:-,17000:DOWN,17100:-,17400:ENTER,17500:-,17800:=fm-fast,18000:ESC,18100:-,18300:ESC,18400:-,20000:=fm-game-fast,20500:HOME"
+
 # USB controllers (fake_devices.c's pretend pads). Player 1's controller does what the keypad does: the game
 # started from the title with its Start, run right, jump with the right face button; the picture at 8 s is the
 # keypad's of the same script (sound-none's v-play). Home opens the menu (the game pauses; the bottom face button

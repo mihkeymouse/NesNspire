@@ -4,12 +4,15 @@
 /*                                                                   */
 /*===================================================================*/
 
+#include <string.h>
 #include "NES_Video.h"
 
 /* The pair table's rows in use are 1K apart ( a row a colour of the second pixel ), 128 bytes each: all of them
    in two stretches of the data cache's 2K, which they fill by themselves. They are put where nothing else of
-   every scanline lies: 728-855 and 1752-1879 ( the places of the rest: tools/check_hot_layout.py -d ). */
-NES_DATA_AT( 724 )
+   every scanline lies: 728-855 and 1752-1879 ( the places of the rest: tools/check_hot_layout.py -d ). The
+   8-bit screen's variables ( the end of this file ) lie before the table, from 308 on: the offset below is what
+   leaves the table at 728, and tools/check_hot_layout.py -d shows whether it still does. */
+NES_DATA_AT( 304 )
 
 uint32_t NesPair[ NES_PAIRS ];
 
@@ -288,4 +291,94 @@ NES_HOT_IN( turn ) void NesVideo_Turn( int nWidth, const BYTE *pbyUpper, const B
     NesVideo_Turn292( pbyUpper, pbyLower, pdwDst );
   else
     NesVideo_Turn256( pbyUpper, pbyLower, pdwDst );
+}
+
+/*-------------------------------------------------------------------*/
+/*  An 8-bit frame buffer ( NES_Video.h )                            */
+/*-------------------------------------------------------------------*/
+
+uint32_t NesBankAdd;
+BYTE NesBankPending;
+uint32_t NesBankStolen;
+
+static WORD awBankColor[ NES_BANKS ][ PIX_BLACK + 1 ];   /* what each bank holds */
+static BYTE abyBankValid[ NES_BANKS ];
+static BYTE abyBufferBanks[ NES_BUFFERS ];               /* the banks each buffer's frame has pixels of */
+static BYTE byBankNow;                                   /* the lines' bank now + 1, 0: none yet */
+static BYTE byBuffer;                                    /* the buffer drawn into */
+
+void NesVideo8_Reset()
+{
+  memset( abyBankValid, 0, sizeof abyBankValid );
+  memset( abyBufferBanks, 0, sizeof abyBufferBanks );
+  byBankNow = 0;
+  NesBankPending = 1;
+}
+
+void NesVideo8_Begin( int nBuffer )
+{
+  byBuffer = (BYTE)nBuffer;
+  abyBufferBanks[ nBuffer ] = 0;
+  NesBankPending = 1;
+}
+
+static inline int BankIs( int nIdx )
+{
+  return abyBankValid[ nIdx ] && memcmp( awBankColor[ nIdx ], PalTable, sizeof awBankColor[ 0 ] ) == 0;
+}
+
+void NesVideo8_Update()
+{
+  int nIdx, nNew = -1, nBank = (int)byBankNow - 1;
+
+  // ( NesPair is not brought up to date: NES_Video.h )
+  PalDirty = 0;
+  NesBankPending = 0;
+
+  if ( nBank >= 0 && BankIs( nBank ) )
+    nNew = nBank;
+  for ( nIdx = 0; nNew < 0 && nIdx < NES_BANKS; ++nIdx )
+    if ( BankIs( nIdx ) )
+      nNew = nIdx;
+
+  if ( nNew < 0 )
+  {
+    // A bank no frame has pixels of; else one this frame has none of ( another frame's colours go wrong
+    // until it leaves the screen ); else the lines' own
+    BYTE byUsed = 0;
+    for ( nIdx = 0; nIdx < NES_BUFFERS; ++nIdx )
+      byUsed |= abyBufferBanks[ nIdx ];
+    for ( nIdx = 0; nNew < 0 && nIdx < NES_BANKS; ++nIdx )
+      if ( !( ( byUsed >> nIdx ) & 1 ) )
+        nNew = nIdx;
+    if ( nNew < 0 )
+    {
+      ++NesBankStolen;
+      for ( nIdx = 0; nNew < 0 && nIdx < NES_BANKS; ++nIdx )
+        if ( !( ( abyBufferBanks[ byBuffer ] >> nIdx ) & 1 ) )
+          nNew = nIdx;
+      if ( nNew < 0 )
+        nNew = nBank < 0 ? 0 : nBank;
+    }
+    memcpy( awBankColor[ nNew ], PalTable, sizeof awBankColor[ 0 ] );
+    abyBankValid[ nNew ] = 1;
+    NesVideo8_Colors( NES_BANK_FIRST + nNew * NES_BANK_SIZE, awBankColor[ nNew ], PIX_BLACK + 1 );
+  }
+
+  byBankNow = (BYTE)( nNew + 1 );
+  abyBufferBanks[ byBuffer ] |= (BYTE)( 1 << nNew );
+  NesBankAdd = (uint32_t)( NES_BANK_FIRST + nNew * NES_BANK_SIZE ) * 0x01010101u;
+}
+
+/* The lines: whole words read at the multiples of 4 around the pixels, the bank added, and the words to store
+   put together from them: as they are or with a pixel twice, and for each place the first pixel can have in
+   its word ( tools/gen_video8.py writes them ). On an older CX they run in place of the 16-bit lines above, so
+   they lie at those lines' places. */
+typedef uint32_t __attribute__((may_alias)) PIXWORD;
+
+#include "NES_Video8.inc"
+
+NES_HOT_IN( video ) void NesVideo8_Line( int nWidth, const BYTE *pbyLine, uint32_t *pdwDst )
+{
+  apfnLine8[ nWidth ][ (uintptr_t)pbyLine & 3 ]( (const PIXWORD *)( (uintptr_t)pbyLine & ~(uintptr_t)3 ), pdwDst );
 }

@@ -7,6 +7,15 @@
  * at its next refresh: nothing is copied and nothing tears. Any other screen gets Ndless's lcd_blit.
  * (PocketSNES frontend/platform_nspire.cpp: "flip"; ndspire src/app/platform_nspire.c.)
  *
+ * The fast screen. On a CX before hardware W a game's frames can be 8-bit pixels instead: the PL111 looks each
+ * up in its palette (256 entries at 0xC0000200, two to a word, each 5 bits of red, green and blue and green's
+ * sixth in bit 15, the order of a 5:6:5 pixel's) when its control register's pixel size is 3 rather than 6: what
+ * Ndless's lcd_init(SCR_320x240_8) sets. The same three buffers are used (their first halves) and flipped the
+ * same way. The control register takes effect at once, in the middle of a refresh, so the LCD is first given a
+ * buffer of zeros, which is black read either way, and the size is changed while it shows that (lcd_set_depth):
+ * going from the menu to the game and back costs a black refresh, and never shows a picture read the wrong way.
+ * The menu, the list and everything of the OS stay 16-bit.
+ *
  * The timer. The first SP804 at 0x900C0000. On the CX II its clock select (0x900C0080) is shared with the OS's
  * USB timer and is never written: the timer is taken only if the OS does not run it, else its count is followed,
  * and its speed is timed against the CPU clock read from the clock register (ndspire's "own" and "borrowed").
@@ -274,6 +283,14 @@ static int output = OUT_BLIT, next_frame, lcd_ours;
 static uint16_t *drawing;
 static uint32_t os_lcd_base;
 
+#define LCD_CONTROL REG(0xC0000018)
+#define LCD_PALETTE ((volatile uint32_t *) 0xC0000200)
+static int lcd_depth = 16;          /* bits a pixel the LCD reads now */
+static int drawing_depth;           /* ... and of the frame being drawn */
+static uint8_t frame_depth[FRAMES]; /* what each buffer was last made black as */
+static int palette_lost = 1;
+static uint16_t palette_now[256];   /* the LCD's palette as written (its own format) */
+
 /* Writes back and drops a range's cached lines. */
 static void flush_dcache(const void *start, size_t size)
 {
@@ -334,6 +351,7 @@ static void screen_setup(void)
 {
     os_lcd_base = LCD_BASE;
     lcd_ours = 1;
+    lcd_depth = 16;
     output = OUT_BLIT;
     int all = 1;
     for (int k = 0; k < FRAMES; k++) {
@@ -367,10 +385,13 @@ int plat_init(void)
     return 1;
 }
 
+static void lcd_set_depth(int depth);
+
 static void lcd_hand_back(void)
 {
     if (!lcd_ours) return;
     lcd_ours = 0;
+    lcd_set_depth(16);
     if (os_lcd_base) LCD_BASE = os_lcd_base;
     lcd_init(SCR_TYPE_INVALID);
 }
@@ -408,16 +429,92 @@ static void lcd_leave(int k)
     }
 }
 
+/* ---- the fast screen ---- */
+
+int plat_fast_screen(void) { return output == PLAT_LANDSCAPE && has_colors && !is_cx2; }
+
+/* a 5:6:5 colour as the palette holds one */
+static uint16_t palette_entry(uint16_t c) { return (uint16_t) (((c >> 1) & 0x7FE0) | (c & 0x1F) | ((c & 0x20) << 10)); }
+
+static void palette_write(int first, int count)
+{
+    for (int w = first >> 1; w <= (first + count - 1) >> 1; w++)
+        LCD_PALETTE[w] = palette_now[2 * w] | ((uint32_t) palette_now[2 * w + 1] << 16);
+}
+
+void plat_palette8(int first, const uint16_t *colors, int count)
+{
+    if (first < 1 || count < 1 || first + count > PLAT_GRAY_FIRST) return;
+    for (int i = 0; i < count; i++) palette_now[first + i] = palette_entry(colors[i]);
+    palette_write(first, count);
+}
+
+/* The LCD reads buffer k (its refresh after LCD_BASE was pointed there has begun). Bounded as lcd_leave is. */
+static void lcd_arrive(int k)
+{
+    uint32_t start = frame_phys[k], end = start + PIXELS * 2;
+    for (int polls = 0; polls < 3000000; polls++) {
+        uint32_t at = LCD_CURRENT;
+        if (at >= start && at < end) break;
+    }
+}
+
+/* The size of the pixels the LCD reads: 16 or 8 bits. Through a black buffer, so nothing is seen read wrongly. */
+static void lcd_set_depth(int depth)
+{
+    if (output != PLAT_LANDSCAPE || lcd_depth == depth) return;
+    int k = next_frame;
+    lcd_leave(k);
+    memset(frame[k], 0, PIXELS * 2);
+    frame_fresh[k] = 0;
+    if (depth == 8) {
+        /* black at 0 and everywhere a frame's colours are not yet; the 16 greys */
+        memset(palette_now, 0, sizeof palette_now);
+        for (int g = 0; g < 16; g++)
+            palette_now[PLAT_GRAY_FIRST + g] = palette_entry((uint16_t) (((g * 31 / 15) << 11) | ((g * 63 / 15) << 5) | (g * 31 / 15)));
+        palette_write(0, 256);
+        palette_lost = 1;
+    }
+    drain_write_buffer();
+    LCD_BASE = frame_phys[k];
+    next_frame = (k + 1) % FRAMES;
+    lcd_arrive(k);
+    LCD_CONTROL = (LCD_CONTROL & ~0xEu) | ((depth == 8 ? 3u : 6u) << 1);
+    lcd_depth = depth;
+}
+
+uint8_t *plat_frame_begin8(uint32_t look, int *buffer, int *lost)
+{
+    lcd_set_depth(8);
+    int k = next_frame;
+    lcd_leave(k);
+    if (!frame_fresh[k] || frame_look[k] != look || frame_depth[k] != 8) {
+        memset(frame[k], 0, PIXELS);
+        frame_fresh[k] = 1;
+        frame_look[k] = look;
+        frame_depth[k] = 8;
+    }
+    drawing = frame[k];
+    drawing_depth = 8;
+    *buffer = k;
+    *lost = palette_lost;
+    palette_lost = 0;
+    return (uint8_t *) drawing;
+}
+
 uint16_t *plat_frame_begin(uint32_t look)
 {
+    lcd_set_depth(16);
     int k = next_frame;
     if (output != OUT_BLIT) lcd_leave(k);
-    if (!frame_fresh[k] || frame_look[k] != look) {
+    if (!frame_fresh[k] || frame_look[k] != look || frame_depth[k] != 16) {
         memset(frame[k], 0, PIXELS * 2);
         frame_fresh[k] = 1;
         frame_look[k] = look;
+        frame_depth[k] = 16;
     }
     drawing = frame[k];
+    drawing_depth = 16;
     return drawing;
 }
 
@@ -429,6 +526,15 @@ void plat_frame_overlay(const uint16_t *screen, int x, int y, int w, int h)
     if (x + w > PLAT_W) w = PLAT_W - x;
     if (y + h > PLAT_H) h = PLAT_H - y;
     if (w <= 0 || h <= 0) return;
+    if (drawing_depth == 8) {
+        /* a byte a pixel: the grey its green is nearest (what is laid over is white, black and between) */
+        for (int j = 0; j < h; j++) {
+            const uint16_t *s = screen + (y + j) * PLAT_W + x;
+            uint8_t *d = (uint8_t *) drawing + (y + j) * PLAT_W + x;
+            for (int i = 0; i < w; i++) d[i] = (uint8_t) (PLAT_GRAY_FIRST + ((s[i] >> 7) & 15));
+        }
+        return;
+    }
     if (output == PLAT_PORTRAIT) {
         for (int j = 0; j < h; j++) {
             const uint16_t *s = screen + (y + j) * PLAT_W + x;
@@ -449,6 +555,10 @@ void plat_frame_black(int x, int y, int w, int h)
     if (x + w > PLAT_W) w = PLAT_W - x;
     if (y + h > PLAT_H) h = PLAT_H - y;
     if (w <= 0 || h <= 0) return;
+    if (drawing_depth == 8) {
+        for (int j = 0; j < h; j++) memset((uint8_t *) drawing + (y + j) * PLAT_W + x, 0, (size_t) w);
+        return;
+    }
     if (output == PLAT_PORTRAIT) {
         for (int i = 0; i < w; i++)
             memset(drawing + (x + i) * PLAT_H + (PLAT_H - y - h), 0, (size_t) h * 2);
@@ -476,6 +586,7 @@ void plat_present_screen(const uint16_t *screen)
         lcd_blit((void *) screen, SCR_320x240_565);
         return;
     }
+    lcd_set_depth(16);
     int k = next_frame;
     lcd_leave(k);
     uint16_t *d = frame[k];

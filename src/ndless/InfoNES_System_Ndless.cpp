@@ -582,6 +582,8 @@ static bool back_to_list = false;       // the menu's GAMES: to the ROM list ins
 // A frame: the LCD buffer its lines go into (NULL between frames), and the scanline before (a portrait buffer
 // takes two at a time)
 static uint16_t *game_frame = NULL;
+static uint8_t *game_frame8 = NULL;     // ... the same buffer when it is one of the fast screen's 8-bit ones
+static bool frames_fast = false;        // the last frame begun was one of those
 static const BYTE *upper_line = NULL;
 static bool frame_drawn = false;        // a picture went out since the last vertical blank
 static uint32_t frame_look = 1;         // changes when what lies around the picture has to be made black again
@@ -682,21 +684,51 @@ static void draw_osd(void) {
   osd_toast_was_on = toast;
 }
 
-// A scanline of a frame that is drawn
-NES_HOT_PIECE( front, 576 )
-NES_HOT_IN( front ) void InfoNES_LineOut(int nLine, const BYTE *pbyLine) {
-  if (nLine == 0)
+// The fast screen's palette (NES_Video.h): the LCD's own
+static_assert(NES_GRAY_FIRST == PLAT_GRAY_FIRST && NES_BUFFERS == 3, "NES_Video.h and nes_platform.h describe the same screen");
+void NesVideo8_Colors(int nFirst, const WORD *pwColors, int nCount) { plat_palette8(nFirst, pwColors, nCount); }
+
+// A frame's buffer: an 8-bit one on a calculator with the fast screen, unless the setting says 16-bit
+static void frame_begin(void) {
+  bool fast = plat_fast_screen() && !settings.full_colour;
+  // (each kind of picture clears PalDirty for itself alone: the other's colours are brought up whole)
+  if (fast != frames_fast)
+    PalDirty = 0xffffffff;
+  frames_fast = fast;
+  if (fast) {
+    int buffer = 0, lost = 0;
+    game_frame8 = plat_frame_begin8(frame_look, &buffer, &lost);
+    game_frame = (uint16_t *)game_frame8;
+    if (!game_frame8)
+      return;
+    if (lost)
+      NesVideo8_Reset();
+    NesVideo8_Begin(buffer);
+  } else {
+    game_frame8 = NULL;
     game_frame = plat_frame_begin(frame_look);
+  }
+}
+
+// A scanline of a frame that is drawn ( the file is compiled for size: this function is not )
+NES_HOT_PIECE( front, 576 )
+NES_HOT_IN( front ) __attribute__((optimize("O3"))) void InfoNES_LineOut(int nLine, const BYTE *pbyLine) {
+  if (nLine == 0)
+    frame_begin();
   if (!game_frame)
     return;
-  NesVideo_Sync();
   int width = settings.screen_size;
-  if (plat_layout() == PLAT_PORTRAIT) {
+  if (game_frame8) {
+    NesVideo8_Sync();
+    NesVideo8_Line(width, pbyLine, (uint32_t *)(game_frame8 + nLine * 320 + NesVideo8_Left(width)));
+  } else if (plat_layout() == PLAT_PORTRAIT) {
+    NesVideo_Sync();
     if (nLine & 1)
       NesVideo_Turn(width, upper_line, pbyLine, (uint32_t *)(game_frame + NesVideo_Left(width) * 240 + 239 - nLine));
     else
       upper_line = pbyLine;
   } else {
+    NesVideo_Sync();
     NesVideo_Line(width, pbyLine, (uint32_t *)(game_frame + nLine * 320 + NesVideo_Left(width)));
   }
   if (capturing) {
@@ -716,6 +748,7 @@ void InfoNES_LoadFrame() {
   plat_frame_present();
   devices_os_point(DEVICES_OSP_FLIP);
   game_frame = NULL;
+  game_frame8 = NULL;
   frame_drawn = true;
   if (capturing) {
     capturing = false;
@@ -865,6 +898,7 @@ static bool run_menu(void) {
   host.slot_load = host_slot_load;
   host.slot_delete = host_slot_delete;
   host.settings_changed = host_settings_changed;
+  host.fast_screen = plat_fast_screen();
   switch (nes_menu_run(&host)) {
     case NES_MENU_RESET:
       InfoNES_Reset();
@@ -1248,7 +1282,9 @@ int main(int argc, char *argv[]) {
     devices_os_dialog(0);
     return 1;
   }
-  log_message("Screen: %s; timer %s; CPU %u MHz", plat_output_name(), plat_timer_runs() ? "runs" : "does not run",
+  log_message("Screen: %s%s; timer %s; CPU %u MHz", plat_output_name(),
+              plat_fast_screen() ? (settings.full_colour ? " (fast screen: off)" : " (fast screen: 8-bit frames)") : "",
+              plat_timer_runs() ? "runs" : "does not run",
     (unsigned)plat_cpu_mhz());
 
   memset(screen_buf, 0, sizeof(screen_buf));
@@ -1293,6 +1329,7 @@ int main(int argc, char *argv[]) {
     want           = WANT_NOTHING;
     capturing = captured = false;
     game_frame     = NULL;
+    game_frame8    = NULL;
     frame_drawn    = false;
 
     // The sound chip always runs (about 1% of a frame; a game can read its state at $4015, and an output that

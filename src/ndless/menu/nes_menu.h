@@ -23,7 +23,8 @@ typedef struct {
   uint8_t palette;       /* 0 default, 1 NTSC */
   uint8_t hide_edges;    /* 0 shown, 1 hidden */
   uint8_t bluetooth;     /* 0 off, 1 on (the Bluetooth page's switch) */
-  uint8_t reserved[9];
+  uint8_t full_colour;   /* 0 the fast screen where the calculator has one, 1 a 16-bit picture always */
+  uint8_t reserved[8];
 } nes_settings;
 
 /* Bluetooth, for Settings > Bluetooth (gpSP's page: its nspire_bluetooth.h, said again here so that the menu needs
@@ -76,6 +77,7 @@ typedef struct {
   const nes_bt_ops *bluetooth;                                     /* optional: Settings gets a Bluetooth tile and its page; NULL: neither */
   const char *(*keys_status)(void);                                /* optional: the KEYS tile's help line ("Controller 1: Xbox 360 pad") */
   const char *(*sound_status)(void);                               /* optional: the Volume tile's help line ("USB audio connected: 48000 Hz"); NULL or returning NULL: "Needs a USB sound adapter" */
+  int fast_screen;                                                 /* 1: the calculator has the fast screen: Settings gets a Screen mode tile */
 } nes_menu_host;
 enum { NES_MENU_RESUME, NES_MENU_LOADED, NES_MENU_GAMES, NES_MENU_RESET, NES_MENU_QUIT };
 int nes_menu_run(const nes_menu_host *host);

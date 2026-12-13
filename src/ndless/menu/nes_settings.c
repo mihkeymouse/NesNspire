@@ -138,6 +138,7 @@ void nes_settings_defaults(nes_settings *s)
   s->palette = 0;        /* default */
   s->hide_edges = 0;     /* shown */
   s->bluetooth = 0;      /* off: nothing of it runs until its page's switch is turned on */
+  s->full_colour = 0;    /* the fast screen where there is one */
 }
 
 int nes_settings_load(const char *program_path, nes_settings *s)
@@ -170,6 +171,8 @@ int nes_settings_load(const char *program_path, nes_settings *s)
     s->palette = d.palette;
   if (s->hide_edges > 1)
     s->hide_edges = d.hide_edges;
+  if (s->full_colour > 1)
+    s->full_colour = d.full_colour;
   return 0;
 }
 
