@@ -291,6 +291,7 @@ extern struct NesHeader_tag NesHeader;
 
 /* Mapper No. */
 extern BYTE MapperNo;
+extern BYTE MapperSub;
 
 /* Other */
 extern BYTE ROM_Mirroring;

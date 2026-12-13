@@ -82,6 +82,11 @@ static inline BYTE *InfoNES_CramPage( DWORD dwPage )
 /* Translate the pointer to ChrBuf into the address of Pattern Table */ 
 #define PATTBL(a)      ( ( (a) - ChrBuf ) >> 2 )
 
+/* For a mapper's function: compiled for size. At -O3 a clone's write
+   function gets the whole MMC3 it calls copied into it, and every loop
+   over the eight pattern banks is written out eight times. */
+#define MAP_SMALL      __attribute__(( optimize( "Os" ) ))
+
 /*-------------------------------------------------------------------*/
 /*  Macros ( Mapper specific )                                       */
 /*-------------------------------------------------------------------*/
@@ -527,6 +532,21 @@ void Map160_Init();
 void Map160_Write( WORD wAddr, BYTE byData );
 void Map160_HSync();
 
+void Map172_Init();
+void Map172_Write( WORD wAddr, BYTE byData );
+void Map172_Apu( WORD wAddr, BYTE byData );
+BYTE Map172_ReadApu( WORD wAddr );
+void Map172_Set_Chr( DWORD dwBank );
+
+void Map173_Init();
+void Map173_Write( WORD wAddr, BYTE byData );
+void Map173_Apu( WORD wAddr, BYTE byData );
+BYTE Map173_ReadApu( WORD wAddr );
+void Map173_Sync();
+
+void Map174_Init();
+void Map174_Write( WORD wAddr, BYTE byData );
+
 void Map180_Init();
 void Map180_Write( WORD wAddr, BYTE byData );
 
@@ -562,6 +582,9 @@ void Map189_Init();
 void Map189_Apu( WORD wAddr, BYTE byData );
 void Map189_Write( WORD wAddr, BYTE byData );
 void Map189_HSync();
+
+void Map190_Init();
+void Map190_Write( WORD wAddr, BYTE byData );
 
 void Map191_Init();
 void Map191_Apu( WORD wAddr, BYTE byData );
