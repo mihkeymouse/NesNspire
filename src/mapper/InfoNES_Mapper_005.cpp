@@ -117,8 +117,9 @@ BYTE Map5_ReadApu( WORD wAddr )
   switch ( wAddr )
   {
     case 0x5204:
+      /* Bit 7: IRQ pending ( reading acknowledges it ), bit 6: in frame */
       byRet = Map5_IRQ_Status;
-      Map5_IRQ_Status = 0;
+      Map5_IRQ_Status &= ~0x80;
       break;
 
     case 0x5205:
@@ -252,16 +253,16 @@ void Map5_Apu( WORD wAddr, BYTE byData )
       break;
 
     case 0x5203:
-      if ( Map5_IRQ_Line >= 0x40 )
-      {
-        Map5_IRQ_Line = byData;
-      } else {
-        Map5_IRQ_Line += byData;
-      }
+      /* The scanline the IRQ is wanted on */
+      Map5_IRQ_Line = byData;
       break;
 
     case 0x5204:
-      Map5_IRQ_Enable = byData;
+      Map5_IRQ_Enable = byData & 0x80;
+      if ( Map5_IRQ_Enable && ( Map5_IRQ_Status & 0x80 ) )
+      {
+        IRQ_REQ;
+      }
       break;
 
     case 0x5205:
@@ -345,23 +346,30 @@ void Map5_Write( WORD wAddr, BYTE byData )
 /*-------------------------------------------------------------------*/
 void Map5_HSync()
 {
-  if ( PPU_Scanline <= 240 )
+/*
+ *  The MMC5 counts the scanlines the PPU draws: 0 on scanline 0, one more
+ *  at the start of each one after it, and the IRQ is pending from the start
+ *  of the scanline whose number is in $5203 ( never for 0 ). "In frame" is
+ *  set while the PPU draws. This is the H-Sync at the end of PPU_Scanline:
+ *  the scanline that starts now is the next one.
+ */
+  int nNext = ( PPU_Scanline == SCAN_VBLANK_END ) ? 0 : PPU_Scanline + 1;
+
+  if ( nNext < SCAN_UNKNOWN_START && ( PPU_R1 & ( R1_SHOW_SCR | R1_SHOW_SP ) ) )
   {
-    if ( PPU_Scanline == Map5_IRQ_Line )
+    Map5_IRQ_Status |= 0x40;
+
+    if ( nNext != 0 && nNext == Map5_IRQ_Line )
     {
       Map5_IRQ_Status |= 0x80;
-
-      if ( Map5_IRQ_Enable && Map5_IRQ_Line < 0xf0 )
+      if ( Map5_IRQ_Enable )
       {
         IRQ_REQ;
       }
-      if ( Map5_IRQ_Line >= 0x40 )
-      {
-        Map5_IRQ_Enable = 0;
-      }
     }
   } else {
-    Map5_IRQ_Status |= 0x40;
+    /* Not drawing: out of the frame, and nothing pending any more */
+    Map5_IRQ_Status = 0;
   }
 }
 
@@ -375,7 +383,7 @@ void Map5_RenderScreen( BYTE byMode )
   switch ( Map5_Chr_Size )
   {
     case 0:
-      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 3 ) % ( NesHeader.byVRomSize << 3 );
+      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 3 ) % VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 7 ] + 0 );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 7 ] + 1 );
@@ -389,8 +397,8 @@ void Map5_RenderScreen( BYTE byMode )
       break;
 
     case 1:
-      dwPage[ 3 ] = ( (DWORD)Map5_Chr_Reg[3][byMode] << 2 ) % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 2 ) % ( NesHeader.byVRomSize << 3 );
+      dwPage[ 3 ] = ( (DWORD)Map5_Chr_Reg[3][byMode] << 2 ) % VROM_1K_Banks;
+      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 2 ) % VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 3 ] + 0 );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 3 ] + 1 );
@@ -404,10 +412,10 @@ void Map5_RenderScreen( BYTE byMode )
       break;
 
     case 2:
-      dwPage[ 1 ] = ( (DWORD)Map5_Chr_Reg[1][byMode] << 1 ) % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 3 ] = ( (DWORD)Map5_Chr_Reg[3][byMode] << 1 ) % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 5 ] = ( (DWORD)Map5_Chr_Reg[5][byMode] << 1 ) % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 1 ) % ( NesHeader.byVRomSize << 3 );
+      dwPage[ 1 ] = ( (DWORD)Map5_Chr_Reg[1][byMode] << 1 ) % VROM_1K_Banks;
+      dwPage[ 3 ] = ( (DWORD)Map5_Chr_Reg[3][byMode] << 1 ) % VROM_1K_Banks;
+      dwPage[ 5 ] = ( (DWORD)Map5_Chr_Reg[5][byMode] << 1 ) % VROM_1K_Banks;
+      dwPage[ 7 ] = ( (DWORD)Map5_Chr_Reg[7][byMode] << 1 ) % VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 1 ] + 0 );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 1 ] + 1 );
@@ -421,14 +429,14 @@ void Map5_RenderScreen( BYTE byMode )
       break;
 
     default:
-      dwPage[ 0 ] = (DWORD)Map5_Chr_Reg[0][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 1 ] = (DWORD)Map5_Chr_Reg[1][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 2 ] = (DWORD)Map5_Chr_Reg[2][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 3 ] = (DWORD)Map5_Chr_Reg[3][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 4 ] = (DWORD)Map5_Chr_Reg[4][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 5 ] = (DWORD)Map5_Chr_Reg[5][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 6 ] = (DWORD)Map5_Chr_Reg[6][byMode] % ( NesHeader.byVRomSize << 3 );
-      dwPage[ 7 ] = (DWORD)Map5_Chr_Reg[7][byMode] % ( NesHeader.byVRomSize << 3 );
+      dwPage[ 0 ] = (DWORD)Map5_Chr_Reg[0][byMode] % VROM_1K_Banks;
+      dwPage[ 1 ] = (DWORD)Map5_Chr_Reg[1][byMode] % VROM_1K_Banks;
+      dwPage[ 2 ] = (DWORD)Map5_Chr_Reg[2][byMode] % VROM_1K_Banks;
+      dwPage[ 3 ] = (DWORD)Map5_Chr_Reg[3][byMode] % VROM_1K_Banks;
+      dwPage[ 4 ] = (DWORD)Map5_Chr_Reg[4][byMode] % VROM_1K_Banks;
+      dwPage[ 5 ] = (DWORD)Map5_Chr_Reg[5][byMode] % VROM_1K_Banks;
+      dwPage[ 6 ] = (DWORD)Map5_Chr_Reg[6][byMode] % VROM_1K_Banks;
+      dwPage[ 7 ] = (DWORD)Map5_Chr_Reg[7][byMode] % VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( dwPage[ 0 ] );
       PPUBANK[ 1 ] = VROMPAGE( dwPage[ 1 ] );
@@ -455,10 +463,10 @@ void Map5_Sync_Prg_Banks( void )
       Map5_Wram_Reg[ 5 ] = 0xff;
       Map5_Wram_Reg[ 6 ] = 0xff;
 
-      ROMBANK0 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 0 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 1 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK2 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 2 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK3 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 3 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 0 ) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 1 ) % ROM_8K_Banks );
+      ROMBANK2 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 2 ) % ROM_8K_Banks );
+      ROMBANK3 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7c) + 3 ) % ROM_8K_Banks );
       break;
 
     case 1:
@@ -466,8 +474,8 @@ void Map5_Sync_Prg_Banks( void )
       {
         Map5_Wram_Reg[ 4 ] = 0xff;
         Map5_Wram_Reg[ 5 ] = 0xff;
-        ROMBANK0 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 0 ) % ( NesHeader.byRomSize << 1 ) );
-        ROMBANK1 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 1 ) % ( NesHeader.byRomSize << 1 ) );
+        ROMBANK0 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 0 ) % ROM_8K_Banks );
+        ROMBANK1 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 1 ) % ROM_8K_Banks );
       } else {
         Map5_Wram_Reg[ 4 ] = ( Map5_Prg_Reg[ 5 ] & 0x06 ) + 0;
         Map5_Wram_Reg[ 5 ] = ( Map5_Prg_Reg[ 5 ] & 0x06 ) + 1;
@@ -476,8 +484,8 @@ void Map5_Sync_Prg_Banks( void )
       }
 
       Map5_Wram_Reg[ 6 ] = 0xff;
-      ROMBANK2 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 0 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK3 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 1 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK2 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 0 ) % ROM_8K_Banks );
+      ROMBANK3 = ROMPAGE( ( (Map5_Prg_Reg[7] & 0x7e) + 1 ) % ROM_8K_Banks );
       break;
 
     case 2:
@@ -485,8 +493,8 @@ void Map5_Sync_Prg_Banks( void )
       {
         Map5_Wram_Reg[ 4 ] = 0xff;
         Map5_Wram_Reg[ 5 ] = 0xff;
-        ROMBANK0 = ROMPAGE( ( (Map5_Prg_Reg[5] & 0x7e) + 0 ) % ( NesHeader.byRomSize << 1 ) );
-        ROMBANK1 = ROMPAGE( ( (Map5_Prg_Reg[5] & 0x7e) + 1 ) % ( NesHeader.byRomSize << 1 ) );
+        ROMBANK0 = ROMPAGE( ( (Map5_Prg_Reg[5] & 0x7e) + 0 ) % ROM_8K_Banks );
+        ROMBANK1 = ROMPAGE( ( (Map5_Prg_Reg[5] & 0x7e) + 1 ) % ROM_8K_Banks );
       } else {
         Map5_Wram_Reg[ 4 ] = ( Map5_Prg_Reg[ 5 ] & 0x06 ) + 0;
         Map5_Wram_Reg[ 5 ] = ( Map5_Prg_Reg[ 5 ] & 0x06 ) + 1;
@@ -497,20 +505,20 @@ void Map5_Sync_Prg_Banks( void )
       if ( Map5_Prg_Reg[ 6 ] & 0x80 )
       {
         Map5_Wram_Reg[ 6 ] = 0xff;
-        ROMBANK2 = ROMPAGE( (Map5_Prg_Reg[6] & 0x7f) % ( NesHeader.byRomSize << 1 ) );
+        ROMBANK2 = ROMPAGE( (Map5_Prg_Reg[6] & 0x7f) % ROM_8K_Banks );
       } else {
         Map5_Wram_Reg[ 6 ] = Map5_Prg_Reg[ 6 ] & 0x07;
         ROMBANK2 = Map5_ROMPAGE( Map5_Wram_Reg[ 6 ] );
       }
 
-      ROMBANK3 = ROMPAGE( (Map5_Prg_Reg[7] & 0x7f) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK3 = ROMPAGE( (Map5_Prg_Reg[7] & 0x7f) % ROM_8K_Banks );
       break;
 
     default:
       if ( Map5_Prg_Reg[ 4 ] & 0x80 )
       {
         Map5_Wram_Reg[ 4 ] = 0xff;
-        ROMBANK0 = ROMPAGE( (Map5_Prg_Reg[4] & 0x7f) % ( NesHeader.byRomSize << 1 ) );
+        ROMBANK0 = ROMPAGE( (Map5_Prg_Reg[4] & 0x7f) % ROM_8K_Banks );
       } else {
         Map5_Wram_Reg[ 4 ] = Map5_Prg_Reg[ 4 ] & 0x07;
         ROMBANK0 = Map5_ROMPAGE( Map5_Wram_Reg[ 4 ] );
@@ -519,7 +527,7 @@ void Map5_Sync_Prg_Banks( void )
       if ( Map5_Prg_Reg[ 5 ] & 0x80 )
       {
         Map5_Wram_Reg[ 5 ] = 0xff;
-        ROMBANK1 = ROMPAGE( (Map5_Prg_Reg[5] & 0x7f) % ( NesHeader.byRomSize << 1 ) );
+        ROMBANK1 = ROMPAGE( (Map5_Prg_Reg[5] & 0x7f) % ROM_8K_Banks );
       } else {
         Map5_Wram_Reg[ 5 ] = Map5_Prg_Reg[ 5 ] & 0x07;
         ROMBANK1 = Map5_ROMPAGE( Map5_Wram_Reg[ 5 ] );
@@ -528,13 +536,13 @@ void Map5_Sync_Prg_Banks( void )
       if ( Map5_Prg_Reg[ 6 ] & 0x80 )
       {
         Map5_Wram_Reg[ 6 ] = 0xff;
-        ROMBANK2 = ROMPAGE( (Map5_Prg_Reg[6] & 0x7f) % ( NesHeader.byRomSize << 1 ) );
+        ROMBANK2 = ROMPAGE( (Map5_Prg_Reg[6] & 0x7f) % ROM_8K_Banks );
       } else {
         Map5_Wram_Reg[ 6 ] = Map5_Prg_Reg[ 6 ] & 0x07;
         ROMBANK2 = Map5_ROMPAGE( Map5_Wram_Reg[ 6 ] );
       }
 
-      ROMBANK3 = ROMPAGE( (Map5_Prg_Reg[7] & 0x7f) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK3 = ROMPAGE( (Map5_Prg_Reg[7] & 0x7f) % ROM_8K_Banks );
       break;
   }
 }

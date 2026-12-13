@@ -56,17 +56,17 @@ void Map244_Write( WORD wAddr, BYTE byData )
 {
   if( wAddr>=0x8065 && wAddr<=0x80A4 ) {
     /* Set ROM Banks */
-    ROMBANK0 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+3) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE(((((wAddr-0x8065)&0x3)<<2)+3) % ROM_8K_Banks);
   }
   
   if( wAddr>=0x80A5 && wAddr<=0x80E4 ) {
     /* Set ROM Banks */
-    ROMBANK0 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+3) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE(((((wAddr-0x80A5)&0x7)<<2)+3) % ROM_8K_Banks);
   }
 }

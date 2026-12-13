@@ -76,65 +76,65 @@ void Map117_Write( WORD wAddr, BYTE byData )
   
     /* Set ROM Banks */
     case 0x8000:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK0 = ROMPAGE( byData );
       break;
 
     case 0x8001:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
     case 0x8002:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK2 = ROMPAGE( byData );
       break;
 
     /* Set PPU Banks */
     case 0xA000:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 0 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA001:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 1 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA002:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 2 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA003:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 3 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA004:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 4 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA005:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 5 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA006:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 6 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xA007:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 7 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;

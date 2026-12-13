@@ -73,7 +73,7 @@ void Map25_Write( WORD wAddr, BYTE byData )
   {
     case 0x8000:
       /* Set ROM Banks */
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       if ( Map25_Bank_Selector ) 
       {
         ROMBANK2 = ROMPAGE( byData );
@@ -109,7 +109,7 @@ void Map25_Write( WORD wAddr, BYTE byData )
 
     case 0xa000:
       /* Set ROM Banks */
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
     
@@ -172,7 +172,7 @@ void Map25_Sync_Vrom( int nBank )
   
   byValue  = Map25_VBank[ ( nBank << 1 ) - ( nBank & 0x01 ) ];
   byValue |= Map25_VBank[ ( nBank << 1 ) - ( nBank & 0x01 ) + 2] << 4;
-  byValue %= ( NesHeader.byVRomSize << 3 );
+  byValue %= VROM_1K_Banks;
   PPUBANK[ nBank ] = VROMPAGE( byValue );
   InfoNES_SetupChr();
 }

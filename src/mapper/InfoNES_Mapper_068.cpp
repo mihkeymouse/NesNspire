@@ -64,7 +64,7 @@ void Map68_Write( WORD wAddr, BYTE byData )
   {
     case 0x8000:  
       /* Set PPU Banks */
-      byData %= ( NesHeader.byVRomSize << 2 );
+      byData %= ( VROM_1K_Banks >> 1 );
       byData <<= 1;
       PPUBANK[ 0 ] = VROMPAGE( byData );
       PPUBANK[ 1 ] = VROMPAGE( byData + 1);
@@ -73,7 +73,7 @@ void Map68_Write( WORD wAddr, BYTE byData )
 
     case 0x9000:  
       /* Set PPU Banks */
-      byData %= ( NesHeader.byVRomSize << 2 );
+      byData %= ( VROM_1K_Banks >> 1 );
       byData <<= 1;
       PPUBANK[ 2 ] = VROMPAGE( byData );
       PPUBANK[ 3 ] = VROMPAGE( byData + 1);
@@ -82,7 +82,7 @@ void Map68_Write( WORD wAddr, BYTE byData )
 
     case 0xA000:  
       /* Set PPU Banks */
-      byData %= ( NesHeader.byVRomSize << 2 );
+      byData %= ( VROM_1K_Banks >> 1 );
       byData <<= 1;
       PPUBANK[ 4 ] = VROMPAGE( byData );
       PPUBANK[ 5 ] = VROMPAGE( byData + 1);
@@ -91,7 +91,7 @@ void Map68_Write( WORD wAddr, BYTE byData )
 
     case 0xB000:  
       /* Set PPU Banks */
-      byData %= ( NesHeader.byVRomSize << 2 );
+      byData %= ( VROM_1K_Banks >> 1 );
       byData <<= 1;
       PPUBANK[ 6 ] = VROMPAGE( byData );
       PPUBANK[ 7 ] = VROMPAGE( byData + 1);
@@ -116,7 +116,7 @@ void Map68_Write( WORD wAddr, BYTE byData )
 
     case 0xF000:  
       /* Set ROM Banks */
-      byData %= NesHeader.byRomSize;
+      byData %= ( ROM_8K_Banks >> 1 );
       byData <<= 1;
       ROMBANK0 = ROMPAGE( byData );
       ROMBANK1 = ROMPAGE( byData + 1 );

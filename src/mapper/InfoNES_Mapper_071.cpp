@@ -70,8 +70,8 @@ void Map71_Write( WORD wAddr, BYTE byData )
     case 0xd000:
     case 0xe000:
     case 0xf000:
-      ROMBANK0 = ROMPAGE( ( ( byData << 1 ) + 0 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ( ( byData << 1 ) + 1 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ( ( byData << 1 ) + 0 ) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ( ( byData << 1 ) + 1 ) % ROM_8K_Banks );
       break;
   }
 }

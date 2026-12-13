@@ -66,7 +66,7 @@ void Map93_Sram( WORD wAddr, BYTE byData )
   if ( wAddr == 0x6000 )
   {
     byData <<= 1;
-    byData %= ( NesHeader.byRomSize << 1 );
+    byData %= ROM_8K_Banks;
   
     ROMBANK0 = ROMPAGE( byData );
     ROMBANK1 = ROMPAGE( byData + 1 );

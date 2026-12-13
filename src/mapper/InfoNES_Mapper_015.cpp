@@ -64,7 +64,7 @@ void Map15_Write( WORD wAddr, BYTE byData )
       
       /* Set ROM Banks */
       byBank = byData & 0x1f;
-      byBank %= ( NesHeader.byRomSize << 1 );
+      byBank %= ROM_8K_Banks;
       byBank <<= 1;
 
       ROMBANK0 = ROMPAGE( byBank );
@@ -76,7 +76,7 @@ void Map15_Write( WORD wAddr, BYTE byData )
     case 0x8001:
       /* Set ROM Banks */
       byData &= 0x3f;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       byData <<= 1;
 
       ROMBANK2 = ROMPAGE( byData );
@@ -86,7 +86,7 @@ void Map15_Write( WORD wAddr, BYTE byData )
     case 0x8002:
       /* Set ROM Banks */
       byBank = byData & 0x3f; 
-      byBank %= ( NesHeader.byRomSize << 1 );
+      byBank %= ROM_8K_Banks;
       byBank <<= 1;
       byBank += ( byData & 0x80 ? 1 : 0 );
 
@@ -102,7 +102,7 @@ void Map15_Write( WORD wAddr, BYTE byData )
       
       /* Set ROM Banks */
       byData &= 0x1f;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       byData <<= 1;
 
       ROMBANK2 = ROMPAGE( byData );

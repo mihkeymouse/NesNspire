@@ -75,7 +75,7 @@ void Map26_Write( WORD wAddr, BYTE byData )
     /* Set ROM Banks */
     case 0x8000:
       byData <<= 1;      
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       
       ROMBANK0 = ROMPAGE( byData + 0 );
       ROMBANK1 = ROMPAGE( byData + 1 );
@@ -103,56 +103,56 @@ void Map26_Write( WORD wAddr, BYTE byData )
 
     /* Set ROM Banks */
     case 0xc000:
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK2 = ROMPAGE( byData );      
       InfoNES_SetupChr();
       break;
 
     /* Set PPU Bank */
     case 0xd000:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 0 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xd001:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 2 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xd002:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 1 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xd003:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 3 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xe000:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 4 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xe001:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 6 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xe002:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 5 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;
 
     case 0xe003:
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ 7 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;

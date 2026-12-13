@@ -69,7 +69,7 @@ void Map65_Write( WORD wAddr, BYTE byData )
   switch ( wAddr )
   {
     case 0x8000:
-      ROMBANK0 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+      ROMBANK0 = ROMPAGE( byData % ROM_8K_Banks );
       break;
 
     case 0x9000:
@@ -99,52 +99,52 @@ void Map65_Write( WORD wAddr, BYTE byData )
 
     /* Set PPU Banks */
     case 0xb000:
-      PPUBANK[ 0 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 0 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb001:
-      PPUBANK[ 1 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 1 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb002:
-      PPUBANK[ 2 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 2 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb003:
-      PPUBANK[ 3 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 3 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb004:
-      PPUBANK[ 4 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 4 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb005:
-      PPUBANK[ 5 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 5 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb006:
-      PPUBANK[ 6 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 6 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     case 0xb007:
-      PPUBANK[ 7 ] = VROMPAGE( byData % ( NesHeader.byVRomSize << 3 ) );
+      PPUBANK[ 7 ] = VROMPAGE( byData % VROM_1K_Banks );
       InfoNES_SetupChr();
       break;
 
     /* Set ROM Banks */
     case 0xa000:
-      ROMBANK1 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+      ROMBANK1 = ROMPAGE( byData % ROM_8K_Banks );
       break;
 
     case 0xc000:
-      ROMBANK2 = ROMPAGE( byData % ( NesHeader.byRomSize << 1) );
+      ROMBANK2 = ROMPAGE( byData % ROM_8K_Banks );
       break;
   }
 }

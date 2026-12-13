@@ -54,5 +54,5 @@ void Map194_Init()
 /*-------------------------------------------------------------------*/
 void Map194_Write( WORD wAddr, BYTE byData )
 {
-  SRAMBANK = ROMPAGE( byData % ( NesHeader.byRomSize << 1 ) );
+  SRAMBANK = ROMPAGE( byData % ROM_8K_Banks );
 }

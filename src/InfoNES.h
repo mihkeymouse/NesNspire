@@ -144,17 +144,9 @@ extern BYTE PPU_UpDown_Clip;
 #define STEP_PER_SCANLINE             113
 #define STEP_PER_FRAME                29828
 
-/* Develop Scroll Registers */
-#define InfoNES_SetupScr() \
-{ \
-  /* V-Scroll Register */ \
-  /* PPU_Scr_V_Byte_Next = ( BYTE )( ( PPU_Addr & 0x03e0 ) >> 5 ); */ \
-  /* PPU_Scr_V_Bit_Next = ( BYTE )( ( PPU_Addr & 0x7000 ) >> 12 ); */ \
-  /* H-Scroll Register */ \
-  /* PPU_Scr_H_Byte_Next = ( BYTE )( PPU_Addr & 0x001f ); */ \
-  /* NameTableBank */ \
-  PPU_NameTableBank = NAME_TABLE0 + ( ( PPU_Addr & 0x0C00 ) >> 10 ); \
-}
+/* The scroll position from the PPU's own address registers ( see InfoNES.cpp ) */
+void InfoNES_ScrollFromTemp();
+void InfoNES_ScrollFromAddr();
 
 /* Current Scanline */
 extern WORD PPU_Scanline;
@@ -164,6 +156,15 @@ extern BYTE PPU_ScanTable[];
 
 /* Name Table Bank */
 extern BYTE PPU_NameTableBank;
+
+/* Name Table Bank from the next scanline on ( like PPU_Scr_H_Next ) */
+extern BYTE PPU_NameTableBank_Next;
+
+/* PPU_Addr was set by $2006 on a visible scanline while the screen was off */
+extern BYTE PPU_Addr_Set_Blank;
+
+/* Clocks of this scanline before the running K6502_Step() call */
+extern WORD PPU_SliceClock;
 
 /* BG Base Address */
 extern BYTE *PPU_BG_Base;
@@ -294,6 +295,9 @@ void InfoNES_Fin();
 
 /* Load a cassette */
 int InfoNES_Load( const char *pszFileName );
+
+/* Mapper number of a .nes header ( -1: not supported ) */
+int InfoNES_MapperNumber( const struct NesHeader_tag *pHeader );
 
 /* Reset InfoNES */
 int InfoNES_Reset();

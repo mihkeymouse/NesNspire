@@ -57,35 +57,35 @@ void Map246_Sram( WORD wAddr, BYTE byData )
   if( wAddr>=0x6000 && wAddr<0x8000 ) {
     switch( wAddr ) {
     case 0x6000:
-      ROMBANK0 = ROMPAGE(((byData<<2)+0) % (NesHeader.byRomSize<<1));
+      ROMBANK0 = ROMPAGE(((byData<<2)+0) % ROM_8K_Banks);
       break;
     case 0x6001:
-      ROMBANK1 = ROMPAGE(((byData<<2)+1) % (NesHeader.byRomSize<<1));
+      ROMBANK1 = ROMPAGE(((byData<<2)+1) % ROM_8K_Banks);
       break;
     case 0x6002:
-      ROMBANK2 = ROMPAGE(((byData<<2)+2) % (NesHeader.byRomSize<<1));
+      ROMBANK2 = ROMPAGE(((byData<<2)+2) % ROM_8K_Banks);
       break;
     case 0x6003: 
-      ROMBANK3 = ROMPAGE(((byData<<2)+3) % (NesHeader.byRomSize<<1));
+      ROMBANK3 = ROMPAGE(((byData<<2)+3) % ROM_8K_Banks);
       break;
     case 0x6004:
-      PPUBANK[ 0 ] = VROMPAGE(((byData<<1)+0) % (NesHeader.byVRomSize<<3)); 
-      PPUBANK[ 1 ] = VROMPAGE(((byData<<1)+1) % (NesHeader.byVRomSize<<3)); 
+      PPUBANK[ 0 ] = VROMPAGE(((byData<<1)+0) % VROM_1K_Banks); 
+      PPUBANK[ 1 ] = VROMPAGE(((byData<<1)+1) % VROM_1K_Banks); 
       InfoNES_SetupChr();
       break;
     case 0x6005:
-      PPUBANK[ 2 ] = VROMPAGE(((byData<<1)+0) % (NesHeader.byVRomSize<<3)); 
-      PPUBANK[ 3 ] = VROMPAGE(((byData<<1)+1) % (NesHeader.byVRomSize<<3)); 
+      PPUBANK[ 2 ] = VROMPAGE(((byData<<1)+0) % VROM_1K_Banks); 
+      PPUBANK[ 3 ] = VROMPAGE(((byData<<1)+1) % VROM_1K_Banks); 
       InfoNES_SetupChr();
       break;
     case 0x6006:
-      PPUBANK[ 4 ] = VROMPAGE(((byData<<1)+0) % (NesHeader.byVRomSize<<3)); 
-      PPUBANK[ 5 ] = VROMPAGE(((byData<<1)+1) % (NesHeader.byVRomSize<<3)); 
+      PPUBANK[ 4 ] = VROMPAGE(((byData<<1)+0) % VROM_1K_Banks); 
+      PPUBANK[ 5 ] = VROMPAGE(((byData<<1)+1) % VROM_1K_Banks); 
       InfoNES_SetupChr();
       break;
     case 0x6007:
-      PPUBANK[ 6 ] = VROMPAGE(((byData<<1)+0) % (NesHeader.byVRomSize<<3)); 
-      PPUBANK[ 7 ] = VROMPAGE(((byData<<1)+1) % (NesHeader.byVRomSize<<3)); 
+      PPUBANK[ 6 ] = VROMPAGE(((byData<<1)+0) % VROM_1K_Banks); 
+      PPUBANK[ 7 ] = VROMPAGE(((byData<<1)+1) % VROM_1K_Banks); 
       InfoNES_SetupChr();
       break;
     default:

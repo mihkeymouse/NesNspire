@@ -85,7 +85,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
       {
         case 0x00:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           if ( Map64_Chr )
           {
             PPUBANK[ 4 ] = VROMPAGE( byData );
@@ -99,7 +99,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x01:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           if ( Map64_Chr )
           {
             PPUBANK[ 6 ] = VROMPAGE( byData );
@@ -113,7 +113,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x02:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           if ( Map64_Chr )
           {
             PPUBANK[ 0 ] = VROMPAGE( byData );
@@ -125,7 +125,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x03:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           if ( Map64_Chr )
           {
             PPUBANK[ 1 ] = VROMPAGE( byData );
@@ -137,7 +137,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x04:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           if ( Map64_Chr )
           {
             PPUBANK[ 2 ] = VROMPAGE( byData );
@@ -149,7 +149,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x05:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           if ( Map64_Chr )
           {
             PPUBANK[ 3 ] = VROMPAGE( byData );
@@ -161,7 +161,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x06:
           /* Set ROM Banks */
-          byData %= ( NesHeader.byRomSize << 1 );
+          byData %= ROM_8K_Banks;
           if ( Map64_Prg )
           {
             ROMBANK1 = ROMPAGE( byData );
@@ -172,7 +172,7 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x07:
           /* Set ROM Banks */
-          byData %= ( NesHeader.byRomSize << 1 );
+          byData %= ROM_8K_Banks;
           if ( Map64_Prg )
           {
             ROMBANK2 = ROMPAGE( byData );
@@ -183,21 +183,21 @@ void Map64_Write( WORD wAddr, BYTE byData )
 
         case 0x08:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           PPUBANK[ 1 ] = VROMPAGE( byData );
           InfoNES_SetupChr();
           break;
 
         case 0x09:
           /* Set PPU Banks */
-          byData %= ( NesHeader.byVRomSize << 3 );
+          byData %= VROM_1K_Banks;
           PPUBANK[ 3 ] = VROMPAGE( byData );
           InfoNES_SetupChr();
           break;
 
         case 0x0f:
           /* Set ROM Banks */
-          byData %= ( NesHeader.byRomSize << 1 );
+          byData %= ROM_8K_Banks;
           if ( Map64_Prg )
           {
             ROMBANK0 = ROMPAGE( byData );

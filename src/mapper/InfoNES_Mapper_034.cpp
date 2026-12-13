@@ -64,7 +64,7 @@ void Map34_Write( WORD wAddr, BYTE byData )
 {
   /* Set ROM Banks */
   byData <<= 2;
-  byData %= ( NesHeader.byRomSize << 1);
+  byData %= ROM_8K_Banks;
 
   ROMBANK0 = ROMPAGE( byData );
   ROMBANK1 = ROMPAGE( byData + 1 );
@@ -82,7 +82,7 @@ void Map34_Sram( WORD wAddr, BYTE byData )
     /* Set ROM Banks */
     case 0x7ffd:
       byData <<= 2;
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
 
       ROMBANK0 = ROMPAGE( byData );
       ROMBANK1 = ROMPAGE( byData + 1 );
@@ -93,7 +93,7 @@ void Map34_Sram( WORD wAddr, BYTE byData )
     /* Set PPU Banks */
     case 0x7ffe:
       byData <<= 2;
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       
       PPUBANK[ 0 ] = VROMPAGE( byData );
       PPUBANK[ 1 ] = VROMPAGE( byData + 1 );
@@ -105,7 +105,7 @@ void Map34_Sram( WORD wAddr, BYTE byData )
     /* Set PPU Banks */
     case 0x7fff:
       byData <<= 2;
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       
       PPUBANK[ 4 ] = VROMPAGE( byData );
       PPUBANK[ 5 ] = VROMPAGE( byData + 1 );

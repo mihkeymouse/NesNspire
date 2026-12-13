@@ -56,9 +56,9 @@ void Map242_Write( WORD wAddr, BYTE byData )
 {
   if( wAddr & 0x01 ) {
     /* Set ROM Banks */
-    ROMBANK0 = ROMPAGE((((wAddr&0xF8)>>1)+0) % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE((((wAddr&0xF8)>>1)+1) % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE((((wAddr&0xF8)>>1)+2) % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE((((wAddr&0xF8)>>1)+3) % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE((((wAddr&0xF8)>>1)+0) % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE((((wAddr&0xF8)>>1)+1) % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE((((wAddr&0xF8)>>1)+2) % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE((((wAddr&0xF8)>>1)+3) % ROM_8K_Banks);
   }
 }

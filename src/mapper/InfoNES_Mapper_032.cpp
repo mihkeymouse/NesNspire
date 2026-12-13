@@ -71,7 +71,7 @@ void Map32_Write( WORD wAddr, BYTE byData )
   {
     case 0x8000:
       /* Set ROM Banks */
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
 
       if ( Map32_Saved & 0x02 ) 
       {
@@ -90,13 +90,13 @@ void Map32_Write( WORD wAddr, BYTE byData )
 
     case 0xa000:
       /* Set ROM Banks */
-      byData %= ( NesHeader.byRomSize << 1 );
+      byData %= ROM_8K_Banks;
       ROMBANK1 = ROMPAGE( byData );
       break;
 
     case 0xb000:
       /* Set PPU Banks */
-      byData %= ( NesHeader.byVRomSize << 3 );
+      byData %= VROM_1K_Banks;
       PPUBANK[ wAddr & 0x0007 ] = VROMPAGE( byData );
       InfoNES_SetupChr();
       break;

@@ -115,24 +115,24 @@ void Map251_Set_Banks()
   }
 
   if( Map251_Reg[8] & 0x80 ) {
-    PPUBANK[ 0 ] = VROMPAGE(nChr[2] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 1 ] = VROMPAGE(nChr[3] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 2 ] = VROMPAGE(nChr[4] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 3 ] = VROMPAGE(nChr[5] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 4 ] = VROMPAGE(nChr[0] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 5 ] = VROMPAGE((nChr[0]+1) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 6 ] = VROMPAGE(nChr[1] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 7 ] = VROMPAGE((nChr[1]+1) % (NesHeader.byVRomSize<<3));
+    PPUBANK[ 0 ] = VROMPAGE(nChr[2] % VROM_1K_Banks);
+    PPUBANK[ 1 ] = VROMPAGE(nChr[3] % VROM_1K_Banks);
+    PPUBANK[ 2 ] = VROMPAGE(nChr[4] % VROM_1K_Banks);
+    PPUBANK[ 3 ] = VROMPAGE(nChr[5] % VROM_1K_Banks);
+    PPUBANK[ 4 ] = VROMPAGE(nChr[0] % VROM_1K_Banks);
+    PPUBANK[ 5 ] = VROMPAGE((nChr[0]+1) % VROM_1K_Banks);
+    PPUBANK[ 6 ] = VROMPAGE(nChr[1] % VROM_1K_Banks);
+    PPUBANK[ 7 ] = VROMPAGE((nChr[1]+1) % VROM_1K_Banks);
     InfoNES_SetupChr();
   } else {
-    PPUBANK[ 0 ] = VROMPAGE(nChr[0] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 1 ] = VROMPAGE((nChr[0]+1) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 2 ] = VROMPAGE(nChr[1] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 3 ] = VROMPAGE((nChr[1]+1) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 4 ] = VROMPAGE(nChr[2] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 5 ] = VROMPAGE(nChr[3] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 6 ] = VROMPAGE(nChr[4] % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 7 ] = VROMPAGE(nChr[5] % (NesHeader.byVRomSize<<3));
+    PPUBANK[ 0 ] = VROMPAGE(nChr[0] % VROM_1K_Banks);
+    PPUBANK[ 1 ] = VROMPAGE((nChr[0]+1) % VROM_1K_Banks);
+    PPUBANK[ 2 ] = VROMPAGE(nChr[1] % VROM_1K_Banks);
+    PPUBANK[ 3 ] = VROMPAGE((nChr[1]+1) % VROM_1K_Banks);
+    PPUBANK[ 4 ] = VROMPAGE(nChr[2] % VROM_1K_Banks);
+    PPUBANK[ 5 ] = VROMPAGE(nChr[3] % VROM_1K_Banks);
+    PPUBANK[ 6 ] = VROMPAGE(nChr[4] % VROM_1K_Banks);
+    PPUBANK[ 7 ] = VROMPAGE(nChr[5] % VROM_1K_Banks);
     InfoNES_SetupChr();
   }
 
@@ -142,14 +142,14 @@ void Map251_Set_Banks()
   nPrg[2] &= (NesHeader.byRomSize<<1)-1;
 
   if( Map251_Reg[8] & 0x40 ) {
-    ROMBANK0 = ROMPAGE(nPrg[2] % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE(nPrg[1] % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE(nPrg[0] % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE(nPrg[3] % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE(nPrg[2] % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE(nPrg[1] % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE(nPrg[0] % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE(nPrg[3] % ROM_8K_Banks);
   } else { 
-    ROMBANK0 = ROMPAGE(nPrg[0] % (NesHeader.byRomSize<<1));
-    ROMBANK1 = ROMPAGE(nPrg[1] % (NesHeader.byRomSize<<1));
-    ROMBANK2 = ROMPAGE(nPrg[2] % (NesHeader.byRomSize<<1));
-    ROMBANK3 = ROMPAGE(nPrg[3] % (NesHeader.byRomSize<<1));
+    ROMBANK0 = ROMPAGE(nPrg[0] % ROM_8K_Banks);
+    ROMBANK1 = ROMPAGE(nPrg[1] % ROM_8K_Banks);
+    ROMBANK2 = ROMPAGE(nPrg[2] % ROM_8K_Banks);
+    ROMBANK3 = ROMPAGE(nPrg[3] % ROM_8K_Banks);
   }
 }

@@ -69,17 +69,17 @@ void Map89_Write( WORD wAddr, BYTE byData )
     BYTE byChrBank = ((byData & 0x80) >> 4) | (byData & 0x07);
 
     /* Set ROM Banks */
-    ROMBANK0 = ROMPAGE( (byPrgBank*2+0) % (NesHeader.byRomSize << 1) );
-    ROMBANK1 = ROMPAGE( (byPrgBank*2+1) % (NesHeader.byRomSize << 1) );
+    ROMBANK0 = ROMPAGE( (byPrgBank*2+0) % ROM_8K_Banks );
+    ROMBANK1 = ROMPAGE( (byPrgBank*2+1) % ROM_8K_Banks );
 
-    PPUBANK[ 0 ] = VROMPAGE( (byChrBank*8+0) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 1 ] = VROMPAGE( (byChrBank*8+1) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 2 ] = VROMPAGE( (byChrBank*8+2) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 3 ] = VROMPAGE( (byChrBank*8+3) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 4 ] = VROMPAGE( (byChrBank*8+4) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 5 ] = VROMPAGE( (byChrBank*8+5) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 6 ] = VROMPAGE( (byChrBank*8+6) % (NesHeader.byVRomSize << 3) );
-    PPUBANK[ 7 ] = VROMPAGE( (byChrBank*8+7) % (NesHeader.byVRomSize << 3) );
+    PPUBANK[ 0 ] = VROMPAGE( (byChrBank*8+0) % VROM_1K_Banks );
+    PPUBANK[ 1 ] = VROMPAGE( (byChrBank*8+1) % VROM_1K_Banks );
+    PPUBANK[ 2 ] = VROMPAGE( (byChrBank*8+2) % VROM_1K_Banks );
+    PPUBANK[ 3 ] = VROMPAGE( (byChrBank*8+3) % VROM_1K_Banks );
+    PPUBANK[ 4 ] = VROMPAGE( (byChrBank*8+4) % VROM_1K_Banks );
+    PPUBANK[ 5 ] = VROMPAGE( (byChrBank*8+5) % VROM_1K_Banks );
+    PPUBANK[ 6 ] = VROMPAGE( (byChrBank*8+6) % VROM_1K_Banks );
+    PPUBANK[ 7 ] = VROMPAGE( (byChrBank*8+7) % VROM_1K_Banks );
     InfoNES_SetupChr();
 
     if ( byData & 0x08 )

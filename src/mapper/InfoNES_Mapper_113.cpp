@@ -80,7 +80,7 @@ void Map113_Apu( WORD wAddr, BYTE byData )
       }
 
       /* Set ROM Banks */
-      byPrgBank = ( byPrgBank << 2 ) % ( NesHeader.byRomSize << 1 );
+      byPrgBank = ( byPrgBank << 2 ) % ROM_8K_Banks;
 
       ROMBANK0 = ROMPAGE( byPrgBank + 0 );
       ROMBANK1 = ROMPAGE( byPrgBank + 1 );
@@ -88,7 +88,7 @@ void Map113_Apu( WORD wAddr, BYTE byData )
       ROMBANK3 = ROMPAGE( byPrgBank + 3 );
 
       /* Set PPU Banks */
-      byChrBank = ( byChrBank << 3 ) % ( NesHeader.byVRomSize << 3 );
+      byChrBank = ( byChrBank << 3 ) % VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( byChrBank + 0 );
       PPUBANK[ 1 ] = VROMPAGE( byChrBank + 1 );
@@ -125,7 +125,7 @@ void Map113_Write( WORD wAddr, BYTE byData )
       }
 
       /* Set ROM Banks */
-      byPrgBank = ( byPrgBank << 2 ) % ( NesHeader.byRomSize << 1 );
+      byPrgBank = ( byPrgBank << 2 ) % ROM_8K_Banks;
 
       ROMBANK0 = ROMPAGE( byPrgBank + 0 );
       ROMBANK1 = ROMPAGE( byPrgBank + 1 );
@@ -133,7 +133,7 @@ void Map113_Write( WORD wAddr, BYTE byData )
       ROMBANK3 = ROMPAGE( byPrgBank + 3 );
 
       /* Set PPU Banks */
-      byChrBank = ( byChrBank << 3 ) % ( NesHeader.byVRomSize << 3 );
+      byChrBank = ( byChrBank << 3 ) % VROM_1K_Banks;
 
       PPUBANK[ 0 ] = VROMPAGE( byChrBank + 0 );
       PPUBANK[ 1 ] = VROMPAGE( byChrBank + 1 );

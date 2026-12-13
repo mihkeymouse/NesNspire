@@ -106,12 +106,6 @@ static inline BYTE K6502_Read( WORD wAddr )
         // Reset address latch
         PPU_Latch_Flag = 0;
 
-        // Make a Nametable 0 in V-Blank
-        if ( PPU_Scanline >= SCAN_VBLANK_START && !( PPU_R0 & R0_NMI_VB ) )
-        {
-          PPU_R0 &= ~R0_NAME_ADDR;
-          PPU_NameTableBank = NAME_TABLE0;
-        }
         return byRet;
       }
       else /* $2000, $2001, $2003, $2005, $2006 */
@@ -230,7 +224,9 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
         case 0:    /* 0x2000 */
           PPU_R0 = byData;
           PPU_Increment = ( PPU_R0 & R0_INC_ADDR ) ? 32 : 1;
-          PPU_NameTableBank = NAME_TABLE0 + ( PPU_R0 & R0_NAME_ADDR );
+          // The horizontal name table bit counts from the next scanline
+          // on, the vertical one from the next frame on ( PPU_Temp )
+          PPU_NameTableBank_Next = ( PPU_NameTableBank_Next & ~NAME_TABLE_H_MASK ) | ( byData & NAME_TABLE_H_MASK );
           PPU_BG_Base = ( PPU_R0 & R0_BG_ADDR ) ? ChrBuf + 256 * 64 : ChrBuf;
           PPU_SP_Base = ( PPU_R0 & R0_SP_ADDR ) ? ChrBuf + 256 * 64 : ChrBuf;
           if ( PPU_SP_Height != ( ( PPU_R0 & R0_SP_SIZE ) ? 16 : 8 ) )
@@ -244,6 +240,14 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
           break;
 
         case 1:   /* 0x2001 */
+          // The screen comes back on in mid-frame, after $2006 was written
+          // while it was off: the picture goes on from that address
+          if ( PPU_Addr_Set_Blank && !( PPU_R1 & ( R1_SHOW_SCR | R1_SHOW_SP ) ) && ( byData & ( R1_SHOW_SCR | R1_SHOW_SP ) ) )
+          {
+            PPU_Addr_Set_Blank = 0;
+            if ( PPU_Scanline >= 1 && PPU_Scanline < SCAN_UNKNOWN_START )
+              InfoNES_ScrollFromAddr();
+          }
           PPU_R1 = byData;
           break;
 
@@ -268,13 +272,8 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
           // Set Scroll Register
           if ( PPU_Latch_Flag )
           {
-            // V-Scroll Register
-            PPU_Scr_V_Next = ( byData > 239 ) ? byData - 240 : byData;	    
-	    if ( byData > 239 ) PPU_NameTableBank ^= NAME_TABLE_V_MASK; 
-            PPU_Scr_V_Byte_Next = PPU_Scr_V_Next >> 3;
-            PPU_Scr_V_Bit_Next = PPU_Scr_V_Next & 7;
-
-            // Added : more Loopy Stuff
+            // V-Scroll Register: into the address latch only, the picture
+            // moves with the next frame ( InfoNES_ScrollFromTemp )
 	    PPU_Temp = ( PPU_Temp & 0xFC1F ) | ( ( ( (WORD)byData ) & 0xF8 ) << 2);
 	    PPU_Temp = ( PPU_Temp & 0x8FFF ) | ( ( ( (WORD)byData ) & 0x07 ) << 12);
           }
@@ -302,16 +301,22 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
             PPU_Temp = ( PPU_Temp & 0xFF00 ) | ( ( (WORD)byData ) & 0x00FF);
 	    PPU_Addr = PPU_Temp;
 #endif
-	    if ( !( PPU_R2 & R2_IN_VBLANK ) ) {
-	      InfoNES_SetupScr();
-	    }
+            // On a visible scanline this is also where the picture goes on
+            // ( scanline 0's H-Sync is the start of the frame, which takes
+            // the latch anyway )
+            if ( PPU_Scanline >= 1 && PPU_Scanline < SCAN_UNKNOWN_START )
+            {
+              if ( PPU_R1 & ( R1_SHOW_SCR | R1_SHOW_SP ) )
+                InfoNES_ScrollFromAddr();
+              else
+                PPU_Addr_Set_Blank = 1;   // when the screen is back on
+            }
           }
           else
           {
             /* High */
 #if 0
             PPU_Addr = ( PPU_Addr & 0x00ff ) | ( (WORD)( byData & 0x3f ) << 8 );
-            InfoNES_SetupScr();
 #else
             PPU_Temp = ( PPU_Temp & 0x00FF ) | ( ( ((WORD)byData) & 0x003F ) << 8 );
 #endif            
@@ -365,6 +370,16 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
       break;
 
     case 0x4000:  /* Sound */
+      if ( wAddr > 0x4017 )
+      {
+        /* $4018-$5FFF belongs to the cartridge. ( The switch below looks
+           at the low five bits only: without this a mapper register like
+           MMC5's $5114 was also a sprite DMA and $5117 the APU's frame
+           IRQ switch. ) */
+        MapperApu( wAddr, byData );
+        break;
+      }
+
       switch ( wAddr & 0x1f )
       {
         case 0x00:
@@ -458,16 +473,8 @@ static inline void K6502_Write( WORD wAddr, BYTE byData )
           break;
       }
 
-      if ( wAddr <= 0x4017 )
-      {
-        /* Write to APU Register */
-        APU_Reg[ wAddr & 0x1f ] = byData;
-      }
-      else
-      {
-        /* Write to APU */
-        MapperApu( wAddr, byData );
-      }
+      /* Write to APU Register */
+      APU_Reg[ wAddr & 0x1f ] = byData;
       break;
 
     case 0x6000:  /* SRAM */

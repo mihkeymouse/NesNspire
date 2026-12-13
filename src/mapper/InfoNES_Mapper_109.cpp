@@ -97,10 +97,10 @@ void Map109_Apu( WORD wAddr, BYTE byData )
       Map109_Set_PPU_Banks();
       break;
     case 5:
-      ROMBANK0 = ROMPAGE( ( ( byData & 0x07 ) + 0 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ( ( byData & 0x07 ) + 1 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK2 = ROMPAGE( ( ( byData & 0x07 ) + 2 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK3 = ROMPAGE( ( ( byData & 0x07 ) + 3 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ( ( byData & 0x07 ) + 0 ) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ( ( byData & 0x07 ) + 1 ) % ROM_8K_Banks );
+      ROMBANK2 = ROMPAGE( ( ( byData & 0x07 ) + 2 ) % ROM_8K_Banks );
+      ROMBANK3 = ROMPAGE( ( ( byData & 0x07 ) + 3 ) % ROM_8K_Banks );
       break;
     case 6:
       Map109_Chrmode1 = byData & 0x07;
@@ -121,10 +121,10 @@ void Map109_Apu( WORD wAddr, BYTE byData )
 void Map109_Set_PPU_Banks()
 {
   if ( NesHeader.byVRomSize > 0 ) {
-    PPUBANK[ 0 ] = VROMPAGE((Map109_Chr0) % (NesHeader.byVRomSize<<3) );
-    PPUBANK[ 1 ] = VROMPAGE((Map109_Chr1|((Map109_Chrmode1<<3)&0x8)) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 2 ] = VROMPAGE((Map109_Chr2|((Map109_Chrmode1<<2)&0x8)) % (NesHeader.byVRomSize<<3));
-    PPUBANK[ 3 ] = VROMPAGE((Map109_Chr3|((Map109_Chrmode1<<1)&0x8)|(Map109_Chrmode0*0x10)) % (NesHeader.byVRomSize<<3));
+    PPUBANK[ 0 ] = VROMPAGE((Map109_Chr0) % VROM_1K_Banks );
+    PPUBANK[ 1 ] = VROMPAGE((Map109_Chr1|((Map109_Chrmode1<<3)&0x8)) % VROM_1K_Banks);
+    PPUBANK[ 2 ] = VROMPAGE((Map109_Chr2|((Map109_Chrmode1<<2)&0x8)) % VROM_1K_Banks);
+    PPUBANK[ 3 ] = VROMPAGE((Map109_Chr3|((Map109_Chrmode1<<1)&0x8)|(Map109_Chrmode0*0x10)) % VROM_1K_Banks);
     PPUBANK[ 4 ] = VROMPAGE((NesHeader.byVRomSize<<3)-4);
     PPUBANK[ 5 ] = VROMPAGE((NesHeader.byVRomSize<<3)-3);
     PPUBANK[ 6 ] = VROMPAGE((NesHeader.byVRomSize<<3)-2);

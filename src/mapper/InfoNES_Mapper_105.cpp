@@ -114,27 +114,27 @@ void Map105_Write( WORD wAddr, BYTE byData )
     if(Map105_Reg[1] & 0x08) {
       if (Map105_Reg[0] & 0x08) {
 	if (Map105_Reg[0] & 0x04) {
-	  ROMBANK0 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 16) % ( NesHeader.byRomSize << 1 ) );
-	  ROMBANK1 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 17) % ( NesHeader.byRomSize << 1 ) );
-	  ROMBANK2 = ROMPAGE( 30 % ( NesHeader.byRomSize << 1 ) );
-	  ROMBANK3 = ROMPAGE( 31 % ( NesHeader.byRomSize << 1 ) );
+	  ROMBANK0 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 16) % ROM_8K_Banks );
+	  ROMBANK1 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 17) % ROM_8K_Banks );
+	  ROMBANK2 = ROMPAGE( 30 % ROM_8K_Banks );
+	  ROMBANK3 = ROMPAGE( 31 % ROM_8K_Banks );
 	} else {
-	  ROMBANK0 = ROMPAGE( 16 % ( NesHeader.byRomSize << 1 ) );
-	  ROMBANK1 = ROMPAGE( 17 % ( NesHeader.byRomSize << 1 ) );
-	  ROMBANK2 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 16) % ( NesHeader.byRomSize << 1 ) );
-	  ROMBANK3 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 17) % ( NesHeader.byRomSize << 1 ) );
+	  ROMBANK0 = ROMPAGE( 16 % ROM_8K_Banks );
+	  ROMBANK1 = ROMPAGE( 17 % ROM_8K_Banks );
+	  ROMBANK2 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 16) % ROM_8K_Banks );
+	  ROMBANK3 = ROMPAGE( ((Map105_Reg[3] & 0x07) * 2 + 17) % ROM_8K_Banks );
 	}
       } else {
-	ROMBANK0 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 16) % ( NesHeader.byRomSize << 1 ) );
-	ROMBANK1 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 17) % ( NesHeader.byRomSize << 1 ) );
-	ROMBANK2 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 18) % ( NesHeader.byRomSize << 1 ) );
-	ROMBANK3 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 19) % ( NesHeader.byRomSize << 1 ) );
+	ROMBANK0 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 16) % ROM_8K_Banks );
+	ROMBANK1 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 17) % ROM_8K_Banks );
+	ROMBANK2 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 18) % ROM_8K_Banks );
+	ROMBANK3 = ROMPAGE( ((Map105_Reg[3] & 0x06) * 2 + 19) % ROM_8K_Banks );
       }
     } else {
-      ROMBANK0 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 0) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 1) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK2 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 2) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK3 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 3) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 0) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 1) % ROM_8K_Banks );
+      ROMBANK2 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 2) % ROM_8K_Banks );
+      ROMBANK3 = ROMPAGE( ((Map105_Reg[1] & 0x06) * 2 + 3) % ROM_8K_Banks );
     }
     
     if( Map105_Reg[1] & 0x10 ) {

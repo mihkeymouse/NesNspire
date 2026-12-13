@@ -62,7 +62,8 @@ struct CoreState
   PtrRef rom_bank[ 4 ];
   PtrRef sram_bank;
   PtrRef ppu_bank[ 16 ];
-  uint32_t reserved[ 8 ];
+  uint32_t PPU_NameTableBank_Next, PPU_Addr_Set_Blank;
+  uint32_t reserved[ 6 ];
 };
 
 static uint32_t Sum( uint32_t dwSum, const BYTE *pbyData, size_t nBytes )
@@ -318,6 +319,7 @@ int NesState_Save( const char *pszPath, const uint16_t *pwThumb, uint32_t dwTime
   core.PPU_Increment = PPU_Increment; core.PPU_Scanline = PPU_Scanline;
   core.PPU_NameTableBank = PPU_NameTableBank; core.byVramWriteEnable = byVramWriteEnable;
   core.PPU_SP_Height = PPU_SP_Height; core.SpriteJustHit = SpriteJustHit;
+  core.PPU_NameTableBank_Next = PPU_NameTableBank_Next; core.PPU_Addr_Set_Blank = PPU_Addr_Set_Blank;
   core.FrameIRQ_Enable = FrameIRQ_Enable; core.FrameStep = FrameStep;
   core.PAD1_Latch = PAD1_Latch; core.PAD2_Latch = PAD2_Latch; core.PAD_System = PAD_System;
   core.PAD1_Bit = PAD1_Bit; core.PAD2_Bit = PAD2_Bit;
@@ -493,6 +495,7 @@ int NesState_Load( const char *pszPath )
   PPU_Increment = core.PPU_Increment; PPU_Scanline = core.PPU_Scanline;
   PPU_NameTableBank = core.PPU_NameTableBank; byVramWriteEnable = core.byVramWriteEnable;
   PPU_SP_Height = core.PPU_SP_Height; SpriteJustHit = core.SpriteJustHit;
+  PPU_NameTableBank_Next = core.PPU_NameTableBank_Next; PPU_Addr_Set_Blank = core.PPU_Addr_Set_Blank;
   FrameIRQ_Enable = core.FrameIRQ_Enable; FrameStep = core.FrameStep;
   PAD1_Latch = core.PAD1_Latch; PAD2_Latch = core.PAD2_Latch; PAD_System = core.PAD_System;
   PAD1_Bit = core.PAD1_Bit; PAD2_Bit = core.PAD2_Bit;

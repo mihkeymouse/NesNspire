@@ -73,12 +73,12 @@ void Map188_Write( WORD wAddr, BYTE byData )
     if ( byData & 0x10 )
     {
       byData = ( byData & 0x07 ) << 1;
-      ROMBANK0 = ROMPAGE( ( byData + 0 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ( byData + 1 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ( byData + 0 ) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ( byData + 1 ) % ROM_8K_Banks );
     } else {
       byData <<= 1;
-      ROMBANK0 = ROMPAGE( ( byData + 16 ) % ( NesHeader.byRomSize << 1 ) );
-      ROMBANK1 = ROMPAGE( ( byData + 17 ) % ( NesHeader.byRomSize << 1 ) );
+      ROMBANK0 = ROMPAGE( ( byData + 16 ) % ROM_8K_Banks );
+      ROMBANK1 = ROMPAGE( ( byData + 17 ) % ROM_8K_Banks );
     }
   } 
   else 

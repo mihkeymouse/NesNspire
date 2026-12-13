@@ -66,8 +66,8 @@ void Map232_Write( WORD wAddr, BYTE byData )
     Map232_Regs[1] = byData & 0x03;
   }
   
-  ROMBANK0= ROMPAGE((((Map232_Regs[0]|Map232_Regs[1])<<1)+0) % (NesHeader.byRomSize<<1));
-  ROMBANK1= ROMPAGE((((Map232_Regs[0]|Map232_Regs[1])<<1)+1) % (NesHeader.byRomSize<<1));
-  ROMBANK2= ROMPAGE((((Map232_Regs[0]|0x03)<<1)+0) % (NesHeader.byRomSize<<1));
-  ROMBANK3= ROMPAGE((((Map232_Regs[0]|0x03)<<1)+1) % (NesHeader.byRomSize<<1));
+  ROMBANK0= ROMPAGE((((Map232_Regs[0]|Map232_Regs[1])<<1)+0) % ROM_8K_Banks);
+  ROMBANK1= ROMPAGE((((Map232_Regs[0]|Map232_Regs[1])<<1)+1) % ROM_8K_Banks);
+  ROMBANK2= ROMPAGE((((Map232_Regs[0]|0x03)<<1)+0) % ROM_8K_Banks);
+  ROMBANK3= ROMPAGE((((Map232_Regs[0]|0x03)<<1)+1) % ROM_8K_Banks);
 }
