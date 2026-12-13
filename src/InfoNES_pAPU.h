@@ -118,6 +118,11 @@ void InfoNES_pAPUInit(void);
 void InfoNES_pAPUDone(void);
 void InfoNES_pAPUVsync(void);
 void InfoNES_pAPURestore( const BYTE *pbyReg );
+/* The sample of this sync that is due now ( for a cartridge's own sound ) */
+WORD InfoNES_pAPUNow(void);
+/* The Disk System's sound channel: the rest of a sync's samples, added to
+   the DPCM's ( src/mapper/InfoNES_Mapper_020_Sound.cpp ) */
+void Map20_SoundMix( BYTE *pbyWave, unsigned nSamples );
 
 /*-------------------------------------------------------------------*/
 /*  pAPU Quality resources                                           */
@@ -141,7 +146,8 @@ extern int ApuQuality;
    0.128, the noise at volume 15 0.074 and a step of the DPCM's 7 bits
    0.00335; in the bytes these are 255, 255, 165 ( 11 a volume step ) and
    1 / 8: the mix is the sum of the first four and APU_DPCM_WEIGHT times
-   the fifth. */
+   the fifth. ( A Disk System game's own channel is added to the fifth:
+   0-63 more, src/mapper/InfoNES_Mapper_020_Sound.cpp. ) */
 #define APU_DPCM_WEIGHT_SHIFT 3
 #define APU_MIX( w1, w2, w3, w4, w5 ) \
   ( (int)(w1) + (int)(w2) + (int)(w3) + (int)(w4) + ( (int)(w5) << APU_DPCM_WEIGHT_SHIFT ) )

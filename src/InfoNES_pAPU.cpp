@@ -99,6 +99,11 @@ static inline WORD ApuNow()
   return (WORD)( ( (DWORD)lines * ( ( APU_SAMPLES << 16 ) / APU_LINES ) ) >> 16 );
 }
 
+WORD InfoNES_pAPUNow(void)
+{
+  return ApuNow();
+}
+
 /* Queues a write to one of the sound registers $4000-$4013: the event's
    type is the register's number ( APUET_W_C1A to APUET_W_C5D ) */
 void ApuWriteSound(WORD addr, BYTE value)
@@ -928,6 +933,11 @@ void InfoNES_pAPUVsync(void)
   for ( ; event < cur_event; event++ )
     ApuEvent( &ApuEventQueue[event] );
   ApuCatchUp( 4, APU_SAMPLES );
+  if ( MapperNo == 20 )
+  {
+    Map20_SoundMix( ApuWave( 4 ), APU_SAMPLES );
+    ApuWaveAll[ 4 ] = -1;
+  }
 
   InfoNES_SoundOutput( APU_SAMPLES, 
 		      ApuWave( 0 ), ApuWave( 1 ), ApuWave( 2 ), 

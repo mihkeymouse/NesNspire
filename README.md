@@ -43,8 +43,9 @@ only one side of the disk is the one asked for, that side goes in by itself; oth
 puts the next side in, or takes the disk out (a game that waits for the disk to come out sees it come out). What a
 game writes to its disk is kept in `Game.fds.srm` beside it (beside the program for a game on a USB drive) and
 read back the next time; the `.fds` file itself is never changed. Save states keep the disk too. The Disk
-System's own sound channel is silent, as the cartridges' sound chips are (see Mappers). No commercial disk has
-been tried: the disk system has been checked with test disks made for it.
+System's own sound channel plays too (its wave, volume envelope and pitch modulator, written from the NESdev wiki's
+description), unlike the cartridges' sound chips (see Mappers). No commercial disk has been tried: the disk
+system has been checked with test disks made for it.
 
 ### USB flash drive
 With a USB flash drive plugged in (through an OTG adapter), the list has a "USB drive" row at the top: Enter opens

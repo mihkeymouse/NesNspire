@@ -4,7 +4,8 @@
  * adapter's rate, the volume, into the USB ring) or by Bluetooth's (dev/nspire_bt_glue.c).
  *
  * InfoNES gives a frame's sound as five channels of unsigned bytes (the two pulses and the triangle 0..255, the
- * noise 0..165, the DPCM's level 0..127, which weighs 8 times as much: InfoNES_pAPU.h, APU_MIX): their weighted sum,
+ * noise 0..165, the DPCM's level 0..127, which weighs 8 times as much: InfoNES_pAPU.h, APU_MIX; a Disk System game's
+ * own channel is added to the DPCM's, 0..63 more): their weighted sum,
  * less its slow average (the sum is never negative: without this the speaker would sit off centre and click at
  * every start and stop), times 2. With the layer's 16 that is tests/host_main.cpp's 32 a step. The layer clamps:
  * a pulse, the triangle and the noise at their loudest together stay inside (2 * 930 against 2047 less the

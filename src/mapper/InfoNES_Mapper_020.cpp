@@ -26,6 +26,7 @@
  */
 
 #include "NES_Disk.h"
+#include "InfoNES_pAPU.h"
 
 #define FDS_GAP_FIRST     3537    /* 28300 bits */
 #define FDS_GAP           122     /* 976 bits */
@@ -44,6 +45,37 @@
 /* Where the BIOS' routines come to this file ( InfoNES_Mapper_020_Bios.cpp ) */
 #define FDS_TRAP          0x402e  /* written: the stack pointer under the registers a routine was called with */
 #define FDS_TRAP_S        0x403e  /* read: the stack pointer to leave it with */
+
+/* The sound channel's ( InfoNES_Mapper_020_Sound.cpp; in Map20_Vars, which
+   is packed, but copied out to be used ) */
+struct Map20_Sound
+{
+  DWORD dwWaveAcc;      /* the wave's place: 6 bits of step, 18 below */
+  DWORD dwPitch;        /* what it moves by in a step: $4082/$4083 as the modulator has it */
+  DWORD dwGain;         /* the volume times the master volume */
+  DWORD dwTps;          /* steps of 16 clocks in a sample << 16 */
+  int   nVolTimer;      /* clocks to the envelopes' next steps */
+  int   nModTimer;
+  WORD  wFreq;          /* $4082, $4083 bits 0-3 */
+  WORD  wModFreq;       /* $4086, $4087 bits 0-3 */
+  WORD  wModAcc;        /* the modulator's 12 bits below its table's place */
+  WORD  wTickFrac;
+  WORD  wFilter;        /* the low pass's output << 8 */
+  WORD  wDone;          /* this sync's samples made */
+  BYTE  abyWave[ 64 ];
+  BYTE  abyModTable[ 32 ];
+  BYTE  byVolReg;       /* $4080 */
+  BYTE  byVolGain;
+  BYTE  byModReg;       /* $4084 */
+  BYTE  byModGain;
+  BYTE  byFreqHi;       /* $4083 */
+  BYTE  byModHi;        /* $4087 */
+  BYTE  byModPos;       /* the modulator table's place, 0-63 ( two steps an entry ) */
+  BYTE  byMaster;       /* $4089 */
+  BYTE  byEnvSpeed;     /* $408A */
+  BYTE  byLevel;        /* the last output */
+  signed char chModCounter;   /* $4085: -64 to 63 */
+};
 
 /* This mapper's variables are in the part of DRAM that it does not use as
    the game's RAM ( a state file keeps all of DRAM ): not one variable more
@@ -84,10 +116,17 @@ struct Map20_Vars
   BYTE  byAutoSide;       /* a game's request for another side is answered by putting it in */
   BYTE  byBootError;      /* what kept the game from starting ( a disk routine's error number ) */
   BYTE  byBootRetry;      /* a side was put in since */
+  struct Map20_Sound snd; /* the sound channel ( InfoNES_Mapper_020_Sound.cpp ) */
 } __attribute__(( packed ));
 
 #define MAP20_RAM_BYTES   0x6000
 #define MAP20             ( (struct Map20_Vars *)( DRAM + MAP20_RAM_BYTES ) )
+
+/* The sound channel's samples of a sync, behind the variables */
+#define MAP20_SND_BUF     ( DRAM + MAP20_RAM_BYTES + 0x400 )
+#define MAP20_SND_MAX     1024
+typedef char Map20_VarsFit[ sizeof( struct Map20_Vars ) <= 0x400 &&
+                            MAP20_RAM_BYTES + 0x400 + MAP20_SND_MAX <= DRAM_SIZE ? 1 : -1 ];
 
 #define Map20_TimerCnt    ( MAP20->nTimerCnt )
 #define Map20_Pos         ( MAP20->nPos )
@@ -129,6 +168,8 @@ void Map20_Trap( BYTE byS );
 /*-------------------------------------------------------------------*/
 /*  The interrupt line: the timer's and the byte's                   */
 /*-------------------------------------------------------------------*/
+#include "InfoNES_Mapper_020_Sound.cpp"
+
 static void Map20_Irq()
 {
   if ( ( Map20_Flags & FDS_F_TIMER ) || ( ( Map20_Flags & FDS_F_BYTE ) && ( Map20_Ctrl & 0x80 ) ) )
@@ -506,6 +547,7 @@ void Map20_Init()
   Map20_Side = 0xff;
   Map20_SetSide( 0 );
   InfoNES_Mirroring( 1 );
+  Map20_SoundInit();
 
   /* Set up wiring of the interrupt pin */
   K6502_Set_Int_Wiring( 1, 1 );
@@ -578,6 +620,11 @@ void Map20_Apu( WORD wAddr, BYTE byData )
     case FDS_TRAP:
       Map20_Trap( byData );
       break;
+
+    default:
+      if ( wAddr >= 0x4040 && wAddr <= 0x408a )
+        Map20_SoundWrite( wAddr, byData );
+      break;
   }
 }
 
@@ -616,6 +663,8 @@ BYTE Map20_ReadApu( WORD wAddr )
     case FDS_TRAP_S:
       return Map20_TrapS;
   }
+  if ( wAddr >= 0x4040 && wAddr <= 0x4097 )
+    return Map20_SoundRead( wAddr );
   return (BYTE)( wAddr >> 8 );
 }
 

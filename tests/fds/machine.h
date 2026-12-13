@@ -114,7 +114,7 @@ static void fds_rand_bytes( BYTE *p, size_t n )
  *      0  ID $00  "FIRST"    $6000  300 bytes to memory
  *      1  ID $10  "PATTERNS" $0800  512 bytes to the pattern tables
  *      2  ID $20  "NAMES"    $2100   96 bytes to the name tables
- *      3  ID $30  "LOWMEM"   $0180  256 bytes to memory, most of it where nothing is loaded to ( below $0200 )
+ *      3  ID $30  "LOWMEM"   $0180  256 bytes to memory from below $0200, where nothing is loaded to: none of it is stored
  *      4  ID $30  "SAMEID"   $6400   40 bytes to memory: the same ID once more
  *      5  ID $40  "WRAP"     $FFF0   64 bytes to memory, past the top of it: read and not stored
  *      6  ID $50  "ONEBYTE"  $6800    1 byte
