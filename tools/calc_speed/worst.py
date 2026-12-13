@@ -17,9 +17,9 @@ def frames(path):
             # every window of GROUP frames in a row
             return [sum(f[i:i + GROUP]) for i in range(len(f) - GROUP + 1)]
     return []
-print('%-12s %6s | %21s | %21s | %21s' % ('scene', 'frames', '396 MHz avg/1%/worst', '288 MHz avg/1%/worst', '132 MHz avg/1%/worst'))
+print('%-12s %6s | %27s | %27s | %27s' % ('scene', 'frames', '396: avg  1%  0.1%  worst', '288: avg  1%  0.1%  worst', '132: avg  1%  0.1%  worst'))
 worst = {396: 0, 288: 0, 132: 0}
-order = [l.split('|')[0].strip() for l in open('tests/scenes.txt') if l.strip() and not l.startswith('#')]
+order = [l.split('|')[0].strip() for l in open(os.environ.get('SCENES', 'tests/scenes.txt')) if l.strip() and not l.startswith('#')]
 for name in order:
     a, b = os.path.join(d, name + '.396.out'), os.path.join(d, name + '.132.out')
     if not (os.path.exists(a) and os.path.exists(b)): continue
@@ -27,12 +27,12 @@ for name in order:
     if not f396 or not f132: continue
     def stats(f, khz):
         s = sorted(f)
-        return sum(f) / len(f) / khz, s[int(len(s) * 0.99)] / khz, s[-1] / khz
+        return sum(f) / len(f) / khz, s[int(len(s) * 0.99)] / khz, s[min(len(s) - 1, int(len(s) * 0.999))] / khz, s[-1] / khz
     cols = []
     for mhz, f in ((396, f396), (288, f396), (132, f132)):
-        avg, p99, mx = stats(f, mhz * 1e3)
+        avg, p99, p999, mx = stats(f, mhz * 1e3)
         worst[mhz] = max(worst[mhz], mx)
-        cols.append('%5.2f %6.2f %6.2f%s' % (avg, p99, mx, ' ' if mx <= LIMIT else '!'))
+        cols.append('%5.2f %6.2f %6.2f %6.2f%s' % (avg, p99, p999, mx, ' ' if mx <= LIMIT else '!'))
     print('%-12s %6d | %s | %s | %s' % (name, len(f396), cols[0], cols[1], cols[2]))
 print('slowest frame anywhere: %.2f ms at 396 MHz (%.0f fps), %.2f ms at 288 MHz (%.0f fps), %.2f ms at 132 MHz (%.0f fps); the limit for 120 fps is %.2f ms' %
       (worst[396], GROUP * 1000 / worst[396], worst[288], GROUP * 1000 / worst[288], worst[132], GROUP * 1000 / worst[132], LIMIT))
