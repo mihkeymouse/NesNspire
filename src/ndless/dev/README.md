@@ -71,8 +71,15 @@ more.
 
 The PC's checks: `tests/unit/drive_*_test.c` and `rom_source_test.c` (NesNspire's rules over a drive made of
 memory, with nspire_drive.c the real file), `tests/drive.sh` (gpSP's own test of nspire_drive_os.c,
-`tests/drive/drive_os_tests.c`, a plain copy of its tests/host/drive_os_tests.c; the whole stack on FAT images;
-the library's own tests on the vendored copy), `tests/frontend/run.sh` (the list on a pretend drive).
+`tests/drive/drive_os_tests.c`, a plain copy of its tests/host/drive_os_tests.c; the whole stack on FAT16, FAT32
+and exFAT images, `tests/drive/stack_test.c`; the calculator build's own objects of that stack under qemu's
+ARM926 with the SDK's C library on the same images, `tests/drive/arm_test.c`; the library's own tests on the
+vendored copy), `tests/frontend/run.sh` (the list on a pretend drive).
+
+The run under qemu is there for the C library: the drive's file is a newlib fopencookie stream on the calculator
+and a glibc one on the PC, and they differ. The stream refuses a place past the file's end; glibc's fseek then
+says -1, newlib's says 0 and leaves the place where it was. `../rom_source.c` raw_seek therefore asks the place
+back after every seek.
 
 ## Bluetooth
 
