@@ -15,6 +15,7 @@ OBJS := \
 	src/ndless/menu/nspire_ui.o \
 	src/ndless/menu/nes_settings.o \
 	src/ndless/menu/nes_osd.o \
+	src/ndless/nes_sound.o \
 	src/InfoNES.o \
 	src/InfoNES_Mapper.o \
 	src/InfoNES_pAPU.o \
@@ -27,13 +28,50 @@ CFLAGS := -O3 -marm -Isrc -Wall -MMD -MP
 CXXFLAGS := $(CFLAGS) -fno-exceptions -fno-rtti
 LDFLAGS := -Wl,--gc-sections
 
+# ---- USB sound (and the USB port's care that comes with it): gpSP's device layer, vendored.
+# src/ndless/dev/README.md says which file is whose; third_party/README.md names the libraries' commits.
+# Rules that are not to be changed without reading those:
+#  - the device files are C (gnu99, -funsigned-char), never C++;
+#  - the sound driver's -DUA_NX=4 -DUA_NF=14 -DUA_START_ONE -DRING_FRAMES=16384 go to every object that includes
+#    pcm.h (all of DEV_OBJS get them);
+#  - exactly one nspire-usbshim/usbshim.c in the link: the one inside the pad library's usbpad_all.o;
+#  - usbpad_all.o is linked as a copy whose nspire_usbpad_active is renamed usbpad_lib_active (the glue has the
+#    name and calls the library's by the new one);
+#  - the libraries are built here, in third_party/*/build, never in their own repositories.
+DEV := src/ndless/dev
+TP := third_party
+OBJCOPY := arm-none-eabi-objcopy
+AR := arm-none-eabi-ar
+DEV_O3 := nspire_audio
+DEV_O2 := nspire_os nspire_usbport nspire_arbiter nspire_padstatus nspire_usbpad_glue dev_pace dev_host \
+          dev_link_stub devices_nspire
+DEV_OS := nspire_exit nspire_padlog nspire_usbcycle nspire_usbquiet nspire_bt_glue dev_log dev_exit_wraps
+DEV_OBJS := $(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O3) $(DEV_O2) $(DEV_OS))) \
+            $(DEV)/audio_pcm.o $(DEV)/audio_uac.o $(DEV)/audio_os.o
+USBPAD_LIB := $(TP)/nspire-usbpad/build/nspire/libusbpad.a
+USBPAD_OBJ := $(TP)/nspire-usbpad/build/nspire/usbpad_nes.o
+BUILD_ID := build/nes_build_id.h
+DEV_DEFS := -DNSPIRE_RUNTIME_AUDIO -DNSPIRE_NO_USBMS -DNSPIRE_NO_BT \
+            -DRING_FRAMES=16384 -DUA_NX=4 -DUA_NF=14 -DUA_START_ONE
+DEV_FLAGS := -marm -march=armv5te -mtune=arm926ej-s -std=gnu99 -msoft-float -funsigned-char -fno-common \
+             -fomit-frame-pointer -ffast-math -ffunction-sections -D_GNU_SOURCE -Wall -Wno-format-truncation -MMD -MP \
+             -Isrc/ndless -I$(DEV) -I$(DEV)/compat -Ibuild \
+             -I$(TP)/nspire-usbpad -I$(TP)/nspire-usbshim -I$(TP)/nspire-usbaudio/src $(DEV_DEFS)
+$(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O3))) $(DEV)/audio_pcm.o: DEV_OPT := -O3
+$(addprefix $(DEV)/,$(addsuffix .o,$(DEV_O2))) $(DEV)/audio_os.o: DEV_OPT := -O2
+$(addprefix $(DEV)/,$(addsuffix .o,$(DEV_OS))) $(DEV)/audio_uac.o: DEV_OPT := -Os -fdata-sections
+OBJS += $(DEV_OBJS)
+# abort() and the exit's watchdog backstop: src/ndless/dev/dev_exit_wraps.c
+LDFLAGS += -Wl,--wrap=nspire_os_backstop_arm,--wrap=abort
+
+.PHONY: all clean FORCE
 all: $(TARGET).tns
 
 $(TARGET).tns: $(TARGET).elf
 	$(GENZEHN) --input $^ --output $(TARGET).zehn --name $(TARGET)
 	$(MAKE_PRG) $(TARGET).zehn $@
 
-$(TARGET).elf: $(OBJS)
+$(TARGET).elf: $(OBJS) $(USBPAD_OBJ)
 	$(CXX) $^ -o $@ $(LDFLAGS)
 
 # The mapper file's variables stay in the order written: a save state keeps what lies between its two marks
@@ -42,6 +80,30 @@ src/InfoNES_Mapper.o: src/InfoNES_Mapper.cpp
 	$(CXX) $(CXXFLAGS) -fno-toplevel-reorder -c $< -o $@
 	tools/check_mapper_state.sh arm-none-eabi-nm $@
 
+$(DEV)/%.o: $(DEV)/%.c | $(BUILD_ID)
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+$(DEV)/audio_pcm.o: $(TP)/nspire-usbaudio/src/pcm.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+$(DEV)/audio_uac.o: $(TP)/nspire-usbaudio/src/uac.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+# ua_os.c through gpSP's wrapper: it leaves the PlayStation pads' audio interfaces to the pad driver
+$(DEV)/audio_os.o: $(DEV)/nspire_audio_os.c $(TP)/nspire-usbaudio/src/ua_os.c
+	$(GCC) $(DEV_FLAGS) $(DEV_OPT) -c $< -o $@
+
+# The pad library by its own Makefile (it says when it is out of date), with this tree's shim.
+$(USBPAD_LIB): FORCE
+	$(MAKE) -C $(TP)/nspire-usbpad build/nspire/libusbpad.a SHIM=../nspire-usbshim
+$(USBPAD_OBJ): $(USBPAD_LIB)
+	$(AR) p $< usbpad_all.o > $@
+	$(OBJCOPY) --redefine-sym nspire_usbpad_active=usbpad_lib_active $@
+
+# The commit and the time of the build, for the layer's logs (written again only when the commit changes)
+$(BUILD_ID): FORCE
+	@mkdir -p build
+	@sh $(DEV)/build_id.sh $@
+$(DEV)/nspire_padlog.o $(DEV)/dev_log.o $(DEV)/dev_host.o $(DEV)/nspire_bt_glue.o: $(BUILD_ID)
+FORCE:
+
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -49,6 +111,6 @@ src/InfoNES_Mapper.o: src/InfoNES_Mapper.cpp
 	$(GCC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f $(OBJS) $(OBJS:.o=.d) $(TARGET).elf $(TARGET).zehn $(TARGET).tns
+	rm -f $(OBJS) $(OBJS:.o=.d) $(TARGET).elf $(TARGET).zehn $(TARGET).tns $(USBPAD_OBJ) $(BUILD_ID)
 
 -include $(OBJS:.o=.d)

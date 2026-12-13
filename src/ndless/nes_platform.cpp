@@ -10,17 +10,27 @@
  * The timer. The first SP804 at 0x900C0000. On the CX II its clock select (0x900C0080) is shared with the OS's
  * USB timer and is never written: the timer is taken only if the OS does not run it, else its count is followed,
  * and its speed is timed against the CPU clock read from the clock register (ndspire's "own" and "borrowed").
- * On an older CX it is set to the 32768 Hz crystal as nSDL does and checked against the real-time clock while
- * the program runs (PocketSNES tickrate.h). Everything is put back at exit. */
+ * On an older CX it is set to the 32768 Hz crystal and checked against the real-time clock while the program runs
+ * (PocketSNES tickrate.h): only the timer's own two bits of the select are written (gpSP's R11t: the word's other
+ * half is the block's second timer's, which the OS's USB code times its waits by; the device layer lets that code
+ * run), the whole word 0xA as nSDL does only if the timer does not count that way. Everything is put back at
+ * exit: by the device layer's hand-back, the last thing the program does (plat_timer_hand_back), since its USB
+ * shutdowns are timed by this clock.
+ *
+ * The wait. While a USB device wants the OS (dev/nspire_os.h nspire_os_wanted: a sound adapter's queue, a
+ * controller's reports), the frame's spare time is slept in the OS a tick at a time; with nothing wanting it the
+ * wait is the spin it always was. */
 #include <os.h>
 #include <libndls.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 #include "nes_platform.h"
 #include "tickrate.h"
 extern "C" {
 #include "ptimer.h"
+#include "dev/nspire_os.h"
 }
 
 #define REG(a) (*(volatile uint32_t *) (a))
@@ -34,6 +44,7 @@ extern "C" {
 enum { TIMER_NONE, TIMER_OWN, TIMER_BORROWED, TIMER_CRYSTAL };
 static int timer_mode;
 static uint32_t saved_load, saved_control, saved_clock, raw_last, timer_rate;
+static int clock_whole, saved_raised;   /* an older CX: the whole select was written; the OS had the interrupt raised */
 static uint64_t scale32;        /* 32.32: ticks a count (ptimer.h) */
 static uint32_t ticks_acc, frac_acc, fallback_ticks;
 static uint32_t cpu_mhz;
@@ -79,17 +90,23 @@ static void timer_init(void)
     }
     /* an older CX: free running from the 32768 Hz crystal */
     saved_clock = T(0x80);
-    T(0x08) = 0;
-    T(0x80) = 0xA;
-    T(0x00) = 0xFFFFFFFFu;
-    T(0x08) = 0x82;
-    /* at 32 kHz it moves dozens of times during this loop */
-    uint32_t first = T(0x04);
+    saved_raised = (T(0x10) & 1) != 0;
     int moves = 0;
-    for (int i = 0; i < 400000 && !moves; i++) moves = T(0x04) != first;
+    for (int whole = 0; whole < 2 && !moves; whole++) {
+        uint32_t select = whole ? 0xAu : (saved_clock & ~3u) | 2u;   /* this timer's field: bits 1:0 */
+        T(0x08) = 0;
+        if (T(0x80) != select) T(0x80) = select;
+        clock_whole = whole;
+        T(0x00) = 0xFFFFFFFFu;
+        T(0x08) = 0x82;
+        /* at 32 kHz it moves dozens of times during this loop */
+        uint32_t first = T(0x04);
+        for (int i = 0; i < 400000 && !moves; i++) moves = T(0x04) != first;
+    }
     if (!moves) {
         T(0x08) = 0;
         T(0x80) = saved_clock;
+        if (!saved_raised) T(0x0C) = 1;
         T(0x00) = saved_load;
         T(0x08) = saved_control;
         return;
@@ -121,7 +138,10 @@ static void timer_restore(void)
         T(0x08) = saved_control;
     } else if (timer_mode == TIMER_CRYSTAL) {
         T(0x08) = 0;
-        T(0x80) = saved_clock;
+        /* the select: this timer's field as the OS had it, the rest as it is now (the whole word after 0xA) */
+        uint32_t now = T(0x80), back = clock_whole ? saved_clock : (now & ~3u) | (saved_clock & 3u);
+        if (back != now) T(0x80) = back;
+        if (!saved_raised) T(0x0C) = 1;   /* its raw interrupt, unless the OS had it raised (gpSP QUIT6) */
         T(0x00) = saved_load;
         T(0x08) = saved_control;
     }
@@ -129,6 +149,29 @@ static void timer_restore(void)
 }
 
 int plat_timer_runs(void) { return timer_mode != TIMER_NONE; }
+void plat_timer_hand_back(void) { timer_restore(); }
+uint32_t plat_rtc_seconds(void) { return RTC_SECONDS; }
+
+void plat_timer_text(char *text, unsigned size)
+{
+    static const char *const kind[] = { "none (the ticks move by waiting)", "own (the OS did not run it)",
+                                        "borrowed (the OS's count followed, nothing written)",
+                                        "the 32768 Hz crystal" };
+    snprintf(text, size, "timer 900C0000: %s; at start load %08lx control %08lx select %08lx%s; CPU %lu MHz",
+             kind[timer_mode], (unsigned long) saved_load, (unsigned long) saved_control, (unsigned long) saved_clock,
+             timer_mode == TIMER_CRYSTAL ? (clock_whole ? ", select written whole (0xA)" : ", select: own field only")
+                                         : ", select never written", (unsigned long) cpu_mhz);
+}
+
+void plat_timer_words(uint32_t w[6])
+{
+    w[0] = T(0x00);
+    w[1] = T(0x04);
+    w[2] = T(0x08);
+    w[3] = T(0x80);
+    w[4] = T(0x10);
+    w[5] = (uint32_t) timer_mode;
+}
 uint32_t plat_cpu_mhz(void) { return cpu_mhz; }
 uint32_t plat_time(void) { return (uint32_t) time(NULL); }
 
@@ -141,7 +184,16 @@ void plat_wait_until(uint32_t tick)
         return;
     }
     if ((int32_t) (tick - plat_ticks()) > (int32_t) TICK_HZ) return;
-    for (uint32_t i = 0; i < 20000000u && (int32_t) (tick - plat_ticks()) > 0; i++) {}
+    if (!nspire_os_wanted) {
+        for (uint32_t i = 0; i < 20000000u && (int32_t) (tick - plat_ticks()) > 0; i++) {}
+        return;
+    }
+    /* gpSP's rule (nspire/nspire.c nspire_wait_until): a device wants the OS: its tasks get the spare time, a
+     * tick's sleep whenever the OS's tick comes before 'tick' (those sleeps count as idle) */
+    nspire_os_idle = 1;
+    for (uint32_t i = 0; i < 20000000u && (int32_t) (tick - plat_ticks()) > 0; i++)
+        if (nspire_os_wanted) nspire_os_sleep_before(tick);
+    nspire_os_idle = 0;
 }
 
 /* ---------------------------------------------------------------- the keys ---- */
@@ -177,6 +229,17 @@ void plat_poll(void)
         }
         keys_now[3] = (keys_now[3] & 0xFF00FFFD) | arrows;
     }
+}
+
+int plat_keys_raw(void)
+{
+    volatile uint32_t *kp = (volatile uint32_t *) 0x900E0010;
+    if (kp[0] | kp[1] | kp[2] | kp[3]) return 1;
+    if (on_key_pressed()) return 1;
+    touchpad_report_t report;
+    memset(&report, 0, sizeof report);
+    touchpad_scan(&report);   /* (Ndless: nothing pressed without a touchpad) */
+    return report.pressed != 0;
 }
 
 int plat_key_down(int key)
@@ -320,10 +383,11 @@ void plat_resume(void)
     if (lcd_init(SCR_320x240_565)) screen_setup();
 }
 
+/* The screen back. The timer stays until the device layer's hand-back (plat_timer_hand_back, from the exit
+ * handler main's return runs last). */
 void plat_shutdown(void)
 {
     lcd_hand_back();
-    timer_restore();
 }
 
 int plat_layout(void) { return output == PLAT_PORTRAIT ? PLAT_PORTRAIT : PLAT_LANDSCAPE; }

@@ -2,7 +2,9 @@
 # NesNspire's calculator frontend on the PC: src/ndless/InfoNES_System_Ndless.cpp, the menu, the pacer and the
 # core as the calculator gets them, with tests/frontend/fake_platform.cpp for the hardware (a scripted keypad, a
 # clock, the LCD's two layouts) and the sanitizers on. Not a test of the hardware layer (src/ndless/
-# nes_platform.cpp), which only a calculator runs.
+# nes_platform.cpp), which only a calculator runs, nor of the USB device layer (src/ndless/dev): tests/frontend/
+# fake_devices.c stands in for it (a scripted sound adapter that takes what the frontend mixes, and a check of the
+# order of the frontend's calls into the layer).
 #   tests/frontend/run.sh       builds, runs the cases, writes build/frontend-shots/*.png; exits 1 on a failure
 set -u
 cd "$(dirname "$0")/../.."
@@ -14,8 +16,9 @@ rm -f $OUT/*.png $OUT/*.ppm
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
 M=src/ndless/menu
 set -e
-for c in $M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M/nes_osd.c src/ndless/pacer.c; do
-    gcc -std=gnu99 -O1 -g $SAN -w -c $c -o $B/$(basename $c .c).o
+for c in $M/nes_menu.c $M/nes_menu_screens.c $M/nspire_ui.c $M/nes_settings.c $M/nes_osd.c src/ndless/pacer.c \
+         src/ndless/nes_sound.c tests/frontend/fake_devices.c; do
+    gcc -std=gnu99 -O1 -g $SAN $([ "${c#src/ndless/menu}" = "$c" ] && echo -Wall || echo -w) -c $c -o $B/$(basename $c .c).o
 done
 # the mapper's variables are read and written as one block by NES_State: neither is instrumented
 g++ -O1 -g -w -Isrc -fno-toplevel-reorder -c src/InfoNES_Mapper.cpp -o $B/mapper.o
@@ -24,7 +27,8 @@ g++ -O1 -g -w -Isrc -c src/NES_State.cpp -o $B/state.o
 g++ -O1 -g $SAN -w -Isrc -Itests/frontend/fake -Dmain=frontend_main -c src/ndless/InfoNES_System_Ndless.cpp -o $B/frontend.o
 g++ -O1 -g $SAN -w -Isrc -o $B/frontend-test tests/frontend/fake_platform.cpp $B/frontend.o \
     src/InfoNES.cpp src/K6502.cpp src/InfoNES_pAPU.cpp src/NES_Video.cpp $B/mapper.o $B/state.o \
-    $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o
+    $B/nes_menu.o $B/nes_menu_screens.o $B/nspire_ui.o $B/nes_settings.o $B/nes_osd.o $B/pacer.o \
+    $B/nes_sound.o $B/fake_devices.o
 set +e
 
 bad=0
@@ -41,6 +45,10 @@ run() {
     local rc=$?
     if [ $rc != $want ]; then echo "frontend: $name FAILED (exit $rc)"; tail -15 $B/$name.out; bad=1
     else echo "frontend: $name ok: $(tail -1 $B/$name.out)"; fi
+    # every case: the frontend called the device layer in the order it requires (fake_devices.c)
+    if ! grep -q "devices: contract ok" $B/$name.out; then
+        echo "frontend: $name: the device calls"; grep "devices:" $B/$name.out; bad=1
+    fi
 }
 expect() {   # expect NAME WORDS: a line of the case's output or its log
     if ! grep -q -- "$2" $B/$1.out $B/calc-$1/InfoNES.log 2>/dev/null; then echo "frontend: $1: no '$2'"; bad=1; fi
@@ -87,6 +95,32 @@ expect games "ROM selected: .*Mario3.nes.tns"
 
 # A slow calculator with the counter on (the settings of sizes-p's folder are not this one's: set here)
 run slow-fps portrait 760 "$START,$TO_SETTINGS,10400:DOWN,10500:-,10700:ENTER,10800:-,11000:ESC,11100:-,11300:ESC,11400:-,16000:=s-fps,17000:HOME"
+
+# USB sound (fake_devices.c's pretend adapter). Mario with the adapter plugged in at 4 s: the chip's samples are
+# made from then on (735 a frame), not in the menu (9 to 10 s), on through fast forward (tab, 11 to 12.5 s), not
+# while the adapter is out (13 to 14 s), again after. The same keys with no adapter give the same pictures (the
+# sound chip switched on and off between frames changes nothing the game sees): compared 3 s after each message.
+SOUND="$START,8000:=X-play,9000:MENU,9100:-,9500:=X-menu,10000:ESC,10100:-,11000:RIGHT+TAB,12500:RIGHT,13500:-,17500:=X-end,18000:HOME"
+FAKE_DEVICES="4000:audio,13000:noaudio,14000:audio" FAKE_SOUND_OUT=$B/sound.s16 run sound landscape 300 "${SOUND//X/u}"
+run sound-none landscape 300 "${SOUND//X/v}"
+expect sound "devices: audio at 40[0-9][0-9] ms"
+expect sound "samples [1-9][0-9]* (a frame: 735..735), peak [1-9]"
+expect sound "(fast forward [1-9]"
+expect sound "clipped 0, left!=right 0"
+expect sound "sound switched [5-9] times, pushed while muted 0"
+expect sound-none "with sound 0 (fast forward 0), samples 0 "
+for shot in play end; do
+    cmp -s $OUT/u-$shot.ppm $OUT/v-$shot.ppm || { echo "frontend: sound: the picture at '$shot' differs from the run without sound"; bad=1; }
+done
+# what the adapter got is sound, not a constant: its spectrum has the music's notes (a rough look: many distinct values)
+python3 - $B/sound.s16 <<'PY' || bad=1
+import sys, array
+a = array.array('h'); a.frombytes(open(sys.argv[1], 'rb').read())
+left = a[0::2]
+if len(left) < 100000 or len(set(left)) < 200:
+    print('frontend: sound: %d samples, %d distinct values: not a game\'s sound' % (len(left), len(set(left)))); sys.exit(1)
+print('frontend: sound: %d samples taken, %d distinct values, mean %d' % (len(left), len(set(left)), sum(left) // len(left)))
+PY
 
 for f in $OUT/*.ppm; do [ -e "$f" ] && python3 -c "
 import sys

@@ -114,6 +114,8 @@ static void script_run(int keys)
 
 extern "C" {
 
+/* (fake_devices.c: the script's clock in ms, read without moving it: plat_ticks counts its calls) */
+uint32_t fake_ms(void) { return (uint32_t) ((uint64_t) (vt - 1000) * 1000 / TICK_HZ); }
 int plat_init(void) { return 1; }
 void plat_shutdown(void) {}
 void plat_suspend(void) {}

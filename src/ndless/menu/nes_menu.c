@@ -506,7 +506,7 @@ static const char *set_help(int i)
 
   switch (i)
   {
-    case SET_VOLUME: return "Needs a USB sound adapter";
+    case SET_VOLUME: return host && host->sound_status && host->sound_status() ? host->sound_status() : "Needs a USB sound adapter";
     case SET_SCREEN: return screen[v < 3 ? v : 2];
     case SET_FRAMESKIP: return skip[v < 5 ? v : 0];
     case SET_PALETTE: return v ? "The colours of an NTSC television." : "InfoNES's own colours.";
