@@ -29,7 +29,7 @@ typedef unsigned short WORD;
 BYTE RAM[0x800];
 BYTE SRAM[0x2000];
 BYTE *SRAMBANK;
-BYTE *ROMBANK[4];
+extern BYTE *ROMBANK[4];        // in K6502_arm.S, next to the registers
 BYTE ROM_SRAM;
 extern WORD PC;
 extern BYTE SP, F, A, X, Y;

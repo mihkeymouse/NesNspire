@@ -59,8 +59,11 @@ BYTE *ROM;
 /* SRAM BANK ( 8Kb ) */
 BYTE *SRAMBANK;
 
-/* ROM BANK ( 8Kb * 4 ) */
+/* ROM BANK ( 8Kb * 4 ): with K6502_ASM in K6502_arm.S, next to the
+   CPU's registers */
+#ifndef K6502_ASM
 BYTE *ROMBANK[ 4 ];
+#endif
 
 /*-------------------------------------------------------------------*/
 /*  PPU resources                                                    */
